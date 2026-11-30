@@ -565,11 +565,27 @@ function loadImportSheet(sheetName){
  importMessage("");
 }
 async function initSettings(){
- await restoreNativeSession();requireSession();
+ // Do not let a stalled Capacitor Preferences bridge prevent the import UI
+ // from being initialized. Login already stores the session in browser storage.
+ if(!token()){
+  try{
+   await Promise.race([
+    restoreNativeSession(),
+    new Promise(resolve=>setTimeout(resolve,3000))
+   ]);
+  }catch(error){
+   console.warn("Native session restore unavailable on settings:",error);
+  }
+ }
+ requireSession();
+ if(!token())return;
  try{
   const access=await api("admin_status");
   if(!access.is_admin){location.replace("dashboard.html");return;}
- }catch(_){location.replace("index.html");return;}
+ }catch(error){
+  importMessage(error.message||"تعذر التحقق من صلاحية المدير. تحقق من الاتصال ثم أعد المحاولة.","error");
+  return;
+ }
  const fileInput=$("excel-file");
  fileInput?.addEventListener("change",async()=>{
   const file=fileInput.files?.[0];if(!file)return;
@@ -579,7 +595,15 @@ async function initSettings(){
   try{
    if(!window.XLSX)throw new Error("تعذّر تحميل قارئ ملفات Excel. تحقق من اتصال الإنترنت.");
    if(file.size>15*1024*1024)throw new Error("حجم الملف يتجاوز 15 ميجابايت.");
-   importWorkbook=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:false});
+   const fileBuffer=typeof file.arrayBuffer==="function"
+    ?await file.arrayBuffer()
+    :await new Promise((resolve,reject)=>{
+      const reader=new FileReader();
+      reader.onload=()=>resolve(reader.result);
+      reader.onerror=()=>reject(reader.error||new Error("تعذرت قراءة الملف من الجهاز."));
+      reader.readAsArrayBuffer(file);
+    });
+   importWorkbook=XLSX.read(fileBuffer,{type:"array",cellDates:false});
    const select=$("worksheet-select");
    select.innerHTML=importWorkbook.SheetNames.map(name=>'<option value="'+escapeHtml(name)+'">'+escapeHtml(name)+'</option>').join("");
    $("worksheet-wrap").classList.remove("hidden");
