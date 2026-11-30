@@ -17,42 +17,112 @@ on:
       - "capacitor.config.json"
       - ".github/workflows/build-android.yml"
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "21"
+
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+
       - name: Build web assets
         run: npm run build
+
       - name: Generate Android project
         run: npx cap add android
+
       - name: Declare Android camera permission
         run: |
           python3 - <<'PY'
           from pathlib import Path
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           content = manifest.read_text()
-          permission = '    <uses-permission android:name="android.permission.CAMERA" />\n'
+          permission = '    <uses-permission android:name="android.permission.CAMERA" />\\n'
           if "android.permission.CAMERA" not in content:
               content = content.replace("<application", permission + "    <application", 1)
               manifest.write_text(content)
           PY
+
       - name: Sync Capacitor plugins
         run: npx cap sync android
-      - name: Build debug APK
+
+      - name: Restore release signing key and configure Gradle
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          python3 - <<'PY'
+          import base64
+          import os
+          import re
+          from pathlib import Path
+
+          encoded = os.environ.get("ANDROID_KEYSTORE_BASE64", "").strip()
+          if not encoded:
+              raise SystemExit("Missing GitHub Secret: ANDROID_KEYSTORE_BASE64")
+
+          key_path = Path("android/app/stock-release.jks")
+          key_path.write_bytes(base64.b64decode(encoded, validate=True))
+
+          gradle = Path("android/app/build.gradle")
+          source = gradle.read_text()
+          match = re.search(r"(?m)^(\\s*)buildTypes\\s*\\{", source)
+          if not match:
+              raise SystemExit("Could not locate Android buildTypes block")
+
+          indent = match.group(1)
+          signing = (
+              indent + "signingConfigs {\\n" +
+              indent + "    release {\\n" +
+              indent + '        storeFile file("stock-release.jks")\\n' +
+              indent + '        storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")\\n' +
+              indent + '        keyAlias System.getenv("ANDROID_KEY_ALIAS")\\n' +
+              indent + '        keyPassword System.getenv("ANDROID_KEY_PASSWORD")\\n' +
+              indent + "    }\\n" +
+              indent + "}\\n\\n"
+          )
+          source = source[:match.start()] + signing + source[match.start():]
+
+          build_types = re.search(r"(?m)^" + re.escape(indent) + r"buildTypes\\s*\\{", source)
+          release = re.search(r"(?m)^(\\s*)release\\s*\\{", source[build_types.end():])
+          if not release:
+              raise SystemExit("Could not locate release build type")
+          release_start = build_types.end() + release.start()
+          release_indent = release.group(1)
+          opening = source.find("{", release_start) + 1
+          source = source[:opening] + (
+              "\\n" + release_indent + "    signingConfig signingConfigs.release"
+          ) + source[opening:]
+
+          gradle.write_text(source)
+          PY
+
+      - name: Build signed release APK
         working-directory: android
-        run: chmod +x gradlew && ./gradlew assembleDebug
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)/apksigner" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk
+
       - uses: actions/upload-artifact@v4
         with:
-          name: Stock-Android-debug
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: Stock-Android-Release
+          path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
+          retention-days: 30
