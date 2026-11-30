@@ -91,14 +91,15 @@ export async function replaceRemoteInventory(items) {
 
 export async function getPendingPriceChanges() {
   await initLocalStock();
-  return rows("SELECT id,sale_price,discount_price FROM stock_items WHERE pending_sync=1 ORDER BY local_updated_at,id");
+  return rows("SELECT id,sale_price,discount_price,local_updated_at FROM stock_items WHERE pending_sync=1 ORDER BY local_updated_at,id");
 }
 export async function upsertRemoteItem(item) {
   await initLocalStock();
   await run(UPSERT_SQL, rowValues(cleanItem(item)));
 }
-export async function markPriceSynced(id) {
-  await run("UPDATE stock_items SET pending_sync=0 WHERE id=?", [id]);
+export async function markPriceSynced(id, localUpdatedAt = null) {
+  if (localUpdatedAt) await run("UPDATE stock_items SET pending_sync=0 WHERE id=? AND local_updated_at=?", [id, localUpdatedAt]);
+  else await run("UPDATE stock_items SET pending_sync=0 WHERE id=?", [id]);
 }
 export async function updateLocalPrices(id, salePrice, discountPrice) {
   await initLocalStock();
@@ -214,7 +215,7 @@ export async function syncLocalStock(apiCall) {
       sale_price: change.sale_price,
       discount_price: change.discount_price
     });
-    await markPriceSynced(change.id);
+    await markPriceSynced(change.id, change.local_updated_at);
     synced++;
   }
   const snapshot = await apiCall("inventory_snapshot");
