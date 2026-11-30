@@ -50,7 +50,7 @@ jobs:
           from pathlib import Path
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           content = manifest.read_text()
-          permission = '    <uses-permission android:name="android.permission.CAMERA" />\\n'
+          permission = '    <uses-permission android:name="android.permission.CAMERA" />\n'
           if "android.permission.CAMERA" not in content:
               content = content.replace("<application", permission + "    <application", 1)
               manifest.write_text(content)
@@ -78,32 +78,32 @@ jobs:
 
           gradle = Path("android/app/build.gradle")
           source = gradle.read_text()
-          match = re.search(r"(?m)^(\\s*)buildTypes\\s*\\{", source)
+          match = re.search(r"(?m)^(\s*)buildTypes\s*\{", source)
           if not match:
               raise SystemExit("Could not locate Android buildTypes block")
 
           indent = match.group(1)
           signing = (
-              indent + "signingConfigs {\\n" +
-              indent + "    release {\\n" +
-              indent + '        storeFile file("stock-release.jks")\\n' +
-              indent + '        storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")\\n' +
-              indent + '        keyAlias System.getenv("ANDROID_KEY_ALIAS")\\n' +
-              indent + '        keyPassword System.getenv("ANDROID_KEY_PASSWORD")\\n' +
-              indent + "    }\\n" +
-              indent + "}\\n\\n"
+              indent + "signingConfigs {\n" +
+              indent + "    release {\n" +
+              indent + '        storeFile file("stock-release.jks")\n' +
+              indent + '        storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")\n' +
+              indent + '        keyAlias System.getenv("ANDROID_KEY_ALIAS")\n' +
+              indent + '        keyPassword System.getenv("ANDROID_KEY_PASSWORD")\n' +
+              indent + "    }\n" +
+              indent + "}\n\n"
           )
           source = source[:match.start()] + signing + source[match.start():]
 
-          build_types = re.search(r"(?m)^" + re.escape(indent) + r"buildTypes\\s*\\{", source)
-          release = re.search(r"(?m)^(\\s*)release\\s*\\{", source[build_types.end():])
+          build_types = re.search(r"(?m)^" + re.escape(indent) + r"buildTypes\s*\{", source)
+          release = re.search(r"(?m)^(\s*)release\s*\{", source[build_types.end():])
           if not release:
               raise SystemExit("Could not locate release build type")
           release_start = build_types.end() + release.start()
           release_indent = release.group(1)
           opening = source.find("{", release_start) + 1
           source = source[:opening] + (
-              "\\n" + release_indent + "    signingConfig signingConfigs.release"
+              "\n" + release_indent + "    signingConfig signingConfigs.release"
           ) + source[opening:]
 
           gradle.write_text(source)
