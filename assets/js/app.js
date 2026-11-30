@@ -1,3 +1,4 @@
+import * as XLSX from "xlsx";
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "../../data/supabase-config.js";
 import {
   isNativeApp, initLocalStock, localStockApi, replaceRemoteInventory, replaceLocalInventory,
@@ -27,7 +28,9 @@ async function remoteApi(action, payload = {}) {
     if (!response.ok) {
       if (response.status === 401 && action !== "login") {
         sessionStorage.removeItem("stock_session");
+        sessionStorage.removeItem("stock_is_admin");
         localStorage.removeItem("stock_session");
+        localStorage.removeItem("stock_is_admin");
         clearNativeSession().catch(()=>{});
         location.href = "index.html";
       }
@@ -129,7 +132,9 @@ function setupLogout(){
     // Preferences delays prevent the user from leaving the dashboard.
     api("logout").catch(error=>console.warn("Server logout deferred:",error));
     sessionStorage.removeItem("stock_session");
+    sessionStorage.removeItem("stock_is_admin");
     localStorage.removeItem("stock_session");
+    localStorage.removeItem("stock_is_admin");
     clearNativeSession().catch(error=>console.warn("Native session cleanup deferred:",error));
     location.replace("index.html");
   });
@@ -156,6 +161,7 @@ async function initLogin(){
     try{
       const result=await api("login",{password});
       sessionStorage.setItem("stock_session",result.token);
+      sessionStorage.setItem("stock_is_admin",result.is_admin?"1":"0");
       localStorage.setItem("stock_session",result.token);
       // Browser storage is the immediate login source. Do not wait for the
       // native Preferences bridge before entering the dashboard.
@@ -308,6 +314,8 @@ async function initManualSyncControls() {
       const state = await getLocalSyncStatus();
       if (state.pendingFullImport) {
         statusText.textContent = "يوجد استيراد محلي ينتظر الإرسال إلى السيرفر.";
+      } else if (state.needsRefresh) {
+        statusText.textContent = "تم الإرسال إلى السيرفر. استخدم «مزامنة من السيرفر» لتحديث أرقام الأصناف المحلية.";
       } else if (state.pendingCount) {
         statusText.textContent = "تعديلات محلية غير مزامنة: " + number(state.pendingCount);
       } else if (state.count) {
@@ -346,6 +354,15 @@ async function initManualSyncControls() {
         statusText.textContent = successMessage(result);
       }
       await refreshStatus();
+      if (result.fullImport) {
+        statusText.textContent = "تم إرسال " + number(result.count) + " صنف إلى السيرفر." +
+          (result.batchId ? " النسخة الاحتياطية: " + result.batchId + "." : ".") +
+          (result.refreshed ? " تم تحديث SQLite أيضاً." : " اضغط «مزامنة من السيرفر» لتحديث SQLite.");
+      } else if (button === fromButton) {
+        statusText.textContent = "تم تنزيل " + number(result.count) + " صنف من السيرفر إلى SQLite.";
+      } else if (result.synced > 0) {
+        statusText.textContent = "تم إرسال " + number(result.synced) + " تعديل إلى السيرفر.";
+      }
     } catch (error) {
       statusText.textContent = error.message || "فشلت المزامنة.";
     } finally {
@@ -413,10 +430,16 @@ async function initDashboard(){
 
   // Admin visibility is independent of inventory rendering; do not make the
   // first data requests wait for this extra network round-trip.
-  api("admin_status").then(access => {
-    const button = $("settings-link");
-    if (button) button.classList.toggle("hidden", !access.is_admin);
-  }).catch(error => console.warn("Could not verify admin access:", error));
+  const settingsButton = $("settings-link");
+  if (settingsButton) {
+    settingsButton.classList.toggle("hidden", sessionStorage.getItem("stock_is_admin") !== "1");
+  }
+  if (navigator.onLine) {
+    api("admin_status").then(access => {
+      sessionStorage.setItem("stock_is_admin", access.is_admin ? "1" : "0");
+      if (settingsButton) settingsButton.classList.toggle("hidden", !access.is_admin);
+    }).catch(error => console.warn("Could not verify admin access:", error));
+  }
 
   prepareNativeStock().then(() => initManualSyncControls())
     .catch(error => console.warn("Native stock preparation deferred:", error));
@@ -700,11 +723,17 @@ async function initSettings(){
  }
  requireSession();
  if(!token())return;
- try{
-  const access=await api("admin_status");
-  if(!access.is_admin){location.replace("dashboard.html");return;}
- }catch(error){
-  importMessage(error.message||"تعذر التحقق من صلاحية المدير. تحقق من الاتصال ثم أعد المحاولة.","error");
+ if(navigator.onLine){
+  try{
+   const access=await api("admin_status");
+   sessionStorage.setItem("stock_is_admin",access.is_admin?"1":"0");
+   if(!access.is_admin){location.replace("dashboard.html");return;}
+  }catch(error){
+   importMessage(error.message||"تعذر التحقق من صلاحية المدير. تحقق من الاتصال ثم أعد المحاولة.","error");
+   return;
+  }
+ }else if(sessionStorage.getItem("stock_is_admin")!=="1"){
+  importMessage("يلزم التحقق من صلاحية المدير عند الاتصال بالإنترنت قبل الاستيراد دون اتصال.","error");
   return;
  }
  const fileInput=$("excel-file");
@@ -714,7 +743,6 @@ async function initSettings(){
   $("import-file-info").classList.remove("hidden");
   importMessage("جارٍ قراءة الملف...");
   try{
-   if(!window.XLSX)throw new Error("تعذّر تحميل قارئ ملفات Excel. تحقق من اتصال الإنترنت.");
    if(file.size>15*1024*1024)throw new Error("حجم الملف يتجاوز 15 ميجابايت.");
    const fileBuffer=typeof file.arrayBuffer==="function"
     ?await file.arrayBuffer()
@@ -748,6 +776,10 @@ async function initSettings(){
   });
   const invalid=rows.filter(row=>REQUIRED_IMPORT.some(key=>!String(row[key]??"").trim()));
   if(invalid.length){importMessage("يوجد "+invalid.length+" صفاً ينقصه أحد الحقول المطلوبة. صحح الملف ثم أعد اختياره.","error");return;}
+  if(!isNativeApp && !navigator.onLine){
+   importMessage("الاستيراد دون اتصال متاح داخل تطبيق Android فقط.","error");
+   return;
+  }
   const offlineNative = isNativeApp && !navigator.onLine;
   const confirmText = offlineNative
    ? "سيتم استبدال نسخة SQLite المحلية فقط بعد تأكيدك. لن تتغير بيانات السيرفر الآن. عند الاتصال يمكنك إرسالها بزر «مزامنة إلى السيرفر». عدد الصفوف: "+rows.length+". هل تريد المتابعة؟"
