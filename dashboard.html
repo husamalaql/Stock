@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101827"><title>Stock | لوحة التحكم</title><link rel="stylesheet" href="assets/css/style.css?v=20261130-6"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101827"><title>Stock | لوحة التحكم</title><link rel="stylesheet" href="assets/css/style.css?v=20261130-7"></head>
 <body data-page="dashboard">
 <header class="topbar compact-topbar"><strong>المخزون · 2026</strong><button class="logout-btn" id="logout-btn">خروج</button></header>
 <main class="page-wrap">
@@ -9,7 +9,13 @@
 <button id="camera-btn" class="camera-btn" type="button" title="تصوير الباركود" aria-label="تصوير الباركود"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h3l1.5-2h7L17 7h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/></svg></button></div>
 <div class="search-meta"><span id="search-status" aria-live="polite"></span><span id="result-count"></span></div><div id="results-grid" class="results-grid"></div></section>
   <section class="stats-grid" id="stats-grid"><div class="loading-card">جارٍ تحميل ملخص الجرد...</div></section>
-  <div class="analysis-direct"><div class="dimension-picker"><button id="dimension-toggle" class="dimension-trigger" type="button" aria-expanded="false" aria-controls="dimension-menu"><span id="dimension-trigger-label">فئة الصنف</span><svg viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg></button><div id="dimension-menu" class="dimension-menu hidden"><div class="dimension-options" id="dimension-options"></div></div></div><div id="analysis-summary" class="analysis-summary hidden"></div><div id="analysis-tree" class="analysis-tree"><div class="loading-card">جارٍ تحميل الإجماليات...</div></div></div>
+  <div class="analysis-direct">
+    <div class="analysis-actions"><button type="button" id="sort-by-btn" class="analysis-action-btn">فرز حسب</button><button type="button" id="filter-by-btn" class="analysis-action-btn">تصفية حسب</button></div>
+    <div id="analysis-summary" class="analysis-summary hidden"></div>
+    <div id="analysis-tree" class="analysis-tree"><div class="loading-card">جارٍ تحميل الإجماليات...</div></div>
+  </div>
+  <div id="sort-modal" class="analysis-modal hidden"><div class="analysis-dialog sort-dialog" id="sort-dialog"><div id="sort-options" class="sort-options"></div><button type="button" id="sort-done" class="analysis-done-btn">تم</button></div></div>
+  <div id="filter-modal" class="analysis-modal hidden"><div class="analysis-dialog filter-dialog" id="filter-dialog"><input id="filter-search-input" class="filter-search-input" type="text" autocomplete="off"><div id="filter-suggestions" class="filter-suggestions"></div><div id="filter-chips" class="filter-chips"></div><button type="button" id="filter-done" class="analysis-done-btn">تم</button></div></div>
   
 </main>
 <div class="scanner-modal hidden" id="scanner-modal"><div class="scanner-card"><div class="scanner-head"><div><p class="eyebrow">قارئ الباركود</p><h3>وجّه الكاميرا نحو الباركود</h3></div><button id="close-scanner" class="icon-btn" aria-label="إغلاق">×</button></div><video id="scanner-video" playsinline muted></video><p id="scanner-status" class="muted small">جارٍ تشغيل الكاميرا...</p></div></div>
