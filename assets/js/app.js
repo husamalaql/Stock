@@ -2,8 +2,8 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "../../data/supabase-conf
 
 const API = SUPABASE_URL + "/functions/v1/stock-api";
 const $ = (id) => document.getElementById(id);
-const money = (v) => new Intl.NumberFormat("ar-YE",{maximumFractionDigits:2}).format(Number(v||0)) + " ر.ي";
-const number = (v) => new Intl.NumberFormat("ar-YE",{maximumFractionDigits:0}).format(Number(v||0));
+const money = (v) => new Intl.NumberFormat("en-US",{maximumFractionDigits:2}).format(Number(v||0)) + " ر.ي";
+const number = (v) => new Intl.NumberFormat("en-US",{maximumFractionDigits:0}).format(Number(v||0));
 const token = () => sessionStorage.getItem("stock_session") || "";
 
 async function api(action, payload = {}) {
@@ -52,8 +52,21 @@ function initLogin(){
   });
 }
 
+function iconSvg(name){
+  const paths={
+    inventory:'<path d="M3 7.5 12 3l9 4.5-9 4.5-9-4.5Z"/><path d="M3 12l9 4.5 9-4.5M3 16.5 12 21l9-4.5M12 12v9"/>',
+    boxes:'<path d="m12 3 9 4.5v9L12 21l-9-4.5v-9L12 3Z"/><path d="m3.3 7.7 8.7 4.4 8.7-4.4M12 12v9"/>',
+    cost:'<circle cx="12" cy="12" r="9"/><path d="M16 8.5c-.7-.8-1.8-1.2-3.2-1.2-1.7 0-2.8.8-2.8 2s1 1.8 2.8 2.2l.8.2c1.7.4 2.8 1 2.8 2.3s-1.2 2.3-3.2 2.3c-1.5 0-2.8-.5-3.7-1.5M12 5.5v13"/>',
+    sales:'<path d="M4 17 10 11l4 4 6-8"/><path d="M14 7h6v6"/>',
+    discount:'<path d="M19 5 5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>',
+    in:'<path d="M12 19V5m-6 6 6-6 6 6"/>',
+    out:'<path d="M12 5v14m-6-6 6 6 6-6"/>',
+    negative:'<circle cx="12" cy="12" r="9"/><path d="M7 12h10"/>'
+  };
+  return '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+(paths[name]||paths.inventory)+'</svg>';
+}
 function statCard(title,value,note,icon){
-  return `<article class="stat-card"><div class="stat-top"><span>${title}</span><span class="stat-icon">${icon}</span></div><div class="stat-value">${value}</div><div class="stat-note">${note}</div></article>`;
+  return `<article class="stat-card"><div class="stat-top"><span>${title}</span><span class="stat-icon">${iconSvg(icon)}</span></div><div class="stat-value">${value}</div><div class="stat-note">${note}</div></article>`;
 }
 function reportRows(items){
   if(!items.length)return '<tr><td colspan="9">لا توجد بيانات.</td></tr>';
@@ -75,14 +88,14 @@ async function initDashboard(){
     const result=await api("summary");
     const s=result.summary.overall;
     $("stats-grid").innerHTML=[
-      statCard("عدد الأصناف",number(s.items),"عدد السجلات في الجرد","▤"),
-      statCard("إجمالي الكمية",number(s.quantity),"إجمالي الوحدات المتوفرة","▦"),
-      statCard("إجمالي التكلفة",money(s.total_cost),"قيمة المخزون بالتكلفة","◈"),
-      statCard("إجمالي قيمة البيع",money(s.total_sale_price),"قيمة المخزون بسعر البيع","↗"),
-      statCard("إجمالي قيمة التخفيض",money(s.total_discount_price),"قيمة المخزون بسعر التخفيض","％"),
-      statCard("إجمالي الكميات الداخلة",number(s.qty_in),"مجموع حركة الإدخال","↓"),
-      statCard("إجمالي الكميات الخارجة",number(s.qty_out),"مجموع حركة الإخراج","↑"),
-      statCard("إجمالي الكمية السالبة",number(s.negative_qty),"الكمية المسجلة بالسالب","−")
+      statCard("عدد الأصناف",number(s.items),"عدد السجلات في الجرد","inventory"),
+      statCard("إجمالي الكمية",number(s.quantity),"إجمالي الوحدات المتوفرة","boxes"),
+      statCard("إجمالي التكلفة",money(s.total_cost),"قيمة المخزون بالتكلفة","cost"),
+      statCard("إجمالي قيمة البيع",money(s.total_sale_price),"قيمة المخزون بسعر البيع","sales"),
+      statCard("إجمالي قيمة التخفيض",money(s.total_discount_price),"قيمة المخزون بسعر التخفيض","discount"),
+      statCard("إجمالي الكميات الداخلة",number(s.qty_in),"مجموع حركة الإدخال","in"),
+      statCard("إجمالي الكميات الخارجة",number(s.qty_out),"مجموع حركة الإخراج","out"),
+      statCard("إجمالي الكمية السالبة",number(s.negative_qty),"الكمية المسجلة بالسالب","negative")
     ].join("");
     $("groups-body").innerHTML=reportRows(result.summary.groups);
     $("categories-body").innerHTML=reportRows(result.summary.categories);
