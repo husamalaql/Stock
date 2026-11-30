@@ -323,13 +323,13 @@ async function initItem(){
 const IMPORT_TARGETS=[
  ["row_no","رقم الصف"],["group_name","المجموعة"],["barcode","الباركود"],["item_no","رقم الصنف"],
  ["item_name","اسم الصنف"],["unit","الوحدة"],["quantity","الكمية"],["cost","تكلفة الوحدة"],
- ["total_cost","إجمالي التكلفة"],["sale_price","سعر البيع"],["total_sale_price","إجمالي البيع"],
+ ["sale_price","سعر البيع"],
  ["brand","الماركة"],["negative_qty","الكمية السالبة"],["qty_in","الكميات الداخلة"],
- ["qty_out","الكميات الخارجة"],["discount_price","سعر التخفيض"],["total_discount_price","إجمالي التخفيض"],
+ ["qty_out","الكميات الخارجة"],["discount_price","سعر التخفيض"],
  ["item_category","الفئة"],["item_status","الحالة"]
 ];
 const REQUIRED_IMPORT=["group_name","barcode","item_no","item_name","item_category","item_status"];
-const NUMERIC_IMPORT=new Set(["row_no","item_no","quantity","cost","total_cost","sale_price","total_sale_price","negative_qty","qty_in","qty_out","discount_price","total_discount_price"]);
+const NUMERIC_IMPORT=new Set(["row_no","item_no","quantity","cost","sale_price","negative_qty","qty_in","qty_out","discount_price"]);
 let importWorkbook=null,importHeaders=[],importData=[],importMapping={};
 function importMessage(message,type=""){const el=$("import-message");if(el){el.textContent=message;el.className="import-message "+type;}}
 function renderImportPreview(){
