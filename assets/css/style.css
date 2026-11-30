@@ -633,3 +633,6 @@ th{background:#e9eef5;color:#33445c}
 .import-result{display:grid;gap:8px;margin-top:16px;padding:14px;border:1px solid #b9ddc9;background:#f0faf4;border-radius:11px;color:#176b46;font-size:12px}
 .import-result code{direction:ltr;overflow-wrap:anywhere;font-size:10px;color:#355c49}
 @media(max-width:560px){.settings-section{padding:13px}.worksheet-wrap{align-items:stretch;flex-direction:column;gap:7px}.import-table{min-width:680px}.settings-link{width:36px;height:36px}}
+
+/* Keep the import action hidden until the worksheet is mapped */
+.confirm-import-btn.hidden{display:none!important}
