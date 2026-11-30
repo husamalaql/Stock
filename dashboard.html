@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101827"><title>Stock | لوحة التحكم</title><link rel="stylesheet" href="assets/css/style.css"></head>
+<body data-page="dashboard">
+<header class="topbar"><a class="brand" href="dashboard.html"><span class="brand-mini">S</span><span>STOCK <small>إدارة المخزون</small></span></a><div class="top-actions"><span class="live-label"><i></i> متصل بقاعدة البيانات</span><button class="logout-btn" id="logout-btn">تسجيل الخروج <span>↗</span></button></div></header>
+<main class="page-wrap">
+  <section class="welcome-row"><div><p class="eyebrow">لوحة المعلومات · جرد 2026</p><h1>نظرة عامة على المخزون</h1><p class="muted">ملخص القيم والكميات وحركة الأصناف في المستودع.</p></div><div class="updated-chip"><span>●</span> بيانات مباشرة</div></section>
+  <section class="stats-grid" id="stats-grid"><div class="loading-card">جارٍ تحميل ملخص الجرد...</div></section>
+  <section class="report-grid">
+    <article class="panel report-panel"><div class="panel-head"><div><p class="eyebrow">تحليل المخزون</p><h2>حسب المجموعة</h2></div><span class="panel-icon">▦</span></div><div class="table-scroll"><table><thead><tr><th>المجموعة</th><th>الأصناف</th><th>الكمية</th><th>الداخل</th><th>الخارج</th><th>التكلفة</th><th>التخفيض</th></tr></thead><tbody id="groups-body"><tr><td colspan="7">جارٍ التحميل...</td></tr></tbody></table></div></article>
+    <article class="panel report-panel"><div class="panel-head"><div><p class="eyebrow">تصنيف الأصناف</p><h2>حسب الفئة</h2></div><span class="panel-icon">◫</span></div><div class="table-scroll"><table><thead><tr><th>الفئة</th><th>الأصناف</th><th>الكمية</th><th>الداخل</th><th>الخارج</th><th>التكلفة</th><th>التخفيض</th></tr></thead><tbody id="categories-body"><tr><td colspan="7">جارٍ التحميل...</td></tr></tbody></table></div></article>
+  </section>
+  <section class="panel search-panel">
+    <div class="panel-head search-heading"><div><p class="eyebrow">البحث في قاعدة البيانات</p><h2>ابحث عن صنف</h2><p class="muted small">بالباركود أو رقم الصنف أو الاسم أو الماركة أو الفئة أو المجموعة.</p></div><span class="panel-icon">⌕</span></div>
+    <div class="search-bar"><span class="search-symbol">⌕</span><input id="search-input" type="search" placeholder="اكتب كلمة البحث أو امسح الباركود..." autocomplete="off"><button id="camera-btn" class="camera-btn" type="button" title="قراءة الباركود بالكاميرا"><span>▣</span><b>مسح باركود</b></button></div>
+    <div class="search-meta"><span id="search-status">ابدأ بكتابة كلمة للبحث في الأصناف.</span><span id="result-count"></span></div>
+    <div id="results-grid" class="results-grid"></div>
+  </section>
+  <footer class="app-footer"><span>STOCK · إدارة المخزون</span><span>جرد 2026</span></footer>
+</main>
+<div class="scanner-modal hidden" id="scanner-modal"><div class="scanner-card"><div class="scanner-head"><div><p class="eyebrow">قارئ الباركود</p><h3>وجّه الكاميرا نحو الباركود</h3></div><button id="close-scanner" class="icon-btn" aria-label="إغلاق">×</button></div><video id="scanner-video" playsinline muted></video><p id="scanner-status" class="muted small">جارٍ تشغيل الكاميرا...</p></div></div>
+<script type="module" src="assets/js/app.js"></script></body></html>
