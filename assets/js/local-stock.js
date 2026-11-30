@@ -14,6 +14,7 @@ let sqlite;
 let db;
 let initPromise;
 let Preferences;
+let localSnapshotAvailability;
 async function preferences() {
   if (!Preferences) Preferences = (await import("@capacitor/preferences")).Preferences;
   return Preferences;
@@ -105,8 +106,11 @@ export async function replaceRemoteInventory(items) {
   const count = await writeInventory(items, false);
   const prefs = await preferences();
   await prefs.set({ key: "stock_last_sync", value: new Date().toISOString() });
+  await prefs.set({ key: "stock_last_sync_count", value: String(count) });
   await prefs.remove({ key: "stock_pending_full_import" }).catch(() => {});
   await prefs.remove({ key: "stock_needs_refresh" }).catch(() => {});
+  await prefs.remove({ key: "stock_has_pending_changes" }).catch(() => {});
+  localSnapshotAvailability = count > 0;
   return count;
 }
 
@@ -114,12 +118,14 @@ export async function replaceLocalInventory(items) {
   await initLocalStock();
   const prefs = await preferences();
   await prefs.set({ key: "stock_pending_full_import", value: "1" });
+  await prefs.set({ key: "stock_has_pending_changes", value: "1" });
   const localRows = items.map((item, index) => ({
     ...item,
     id: Number(item.id) > 0 ? Number(item.id) : index + 1
   }));
   try {
     const count = await writeInventory(localRows, true);
+    localSnapshotAvailability = count > 0;
     return { count, pendingSync: true };
   } catch (error) {
     await prefs.remove({ key: "stock_pending_full_import" }).catch(() => {});
@@ -131,6 +137,27 @@ export async function hasPendingFullImport() {
   const prefs = await preferences();
   const pending = await prefs.get({ key: "stock_pending_full_import" });
   return pending.value === "1";
+}
+
+export async function hasLocalInventorySnapshot() {
+  if (!isNativeApp) return false;
+  if (localSnapshotAvailability !== undefined) return localSnapshotAvailability;
+  await initLocalStock();
+  const prefs = await preferences();
+  const [expected, pendingFull, countRow, pendingRows] = await Promise.all([
+    prefs.get({ key: "stock_last_sync_count" }),
+    prefs.get({ key: "stock_pending_full_import" }),
+    rows("SELECT COUNT(*) AS count FROM stock_items"),
+    rows("SELECT COUNT(*) AS count FROM stock_items WHERE pending_sync=1")
+  ]);
+  const count = Number(countRow[0]?.count || 0);
+  const pending = Number(pendingRows[0]?.count || 0);
+  localSnapshotAvailability = count > 0 && (
+    pendingFull.value === "1" ||
+    pending > 0 ||
+    Number(expected.value || 0) === count
+  );
+  return localSnapshotAvailability;
 }
 
 export async function getLocalSyncStatus() {
@@ -172,6 +199,9 @@ export async function updateLocalPrices(id, salePrice, discountPrice) {
     "pending_sync=1,local_updated_at=? WHERE id=?",
     [salePrice, discountPrice, salePrice * quantity, discountPrice * quantity, new Date().toISOString(), id]
   );
+  const prefs = await preferences();
+  await prefs.set({ key: "stock_has_pending_changes", value: "1" });
+  localSnapshotAvailability = true;
   return (await rows("SELECT * FROM stock_items WHERE id=? LIMIT 1", [id]))[0];
 }
 async function allItems() {
@@ -294,7 +324,10 @@ export async function syncLocalChangesToServer(apiCall) {
     const result = await apiCall("import_inventory", { rows: rowsToSend });
     await run("UPDATE stock_items SET pending_sync=0,local_updated_at=NULL");
     await prefs.remove({ key: "stock_pending_full_import" });
+    await prefs.remove({ key: "stock_has_pending_changes" });
+    await prefs.remove({ key: "stock_last_sync_count" });
     await prefs.set({ key: "stock_needs_refresh", value: "1" });
+    localSnapshotAvailability = false;
     let refreshed = false;
     try {
       const snapshot = await apiCall("inventory_snapshot");
@@ -324,6 +357,12 @@ export async function syncLocalChangesToServer(apiCall) {
     await markPriceSynced(change.id, change.local_updated_at);
     if (result.item) await upsertRemoteItem(result.item);
     synced++;
+  }
+  if (synced) {
+    const remaining = await rows("SELECT COUNT(*) AS count FROM stock_items WHERE pending_sync=1");
+    if (Number(remaining[0]?.count || 0) === 0) {
+      await prefs.remove({ key: "stock_has_pending_changes" }).catch(() => {});
+    }
   }
   return { fullImport: false, synced };
 }
