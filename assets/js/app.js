@@ -208,31 +208,58 @@ function initScanner(input){
 }
 
 function detailCell(label,value,ltr=false){
-  return `<div class="detail-cell"><span>${label}</span><strong class="${ltr?"ltr":""}">${escapeHtml(value??"—")}</strong></div>`;
+  if(value===null||value===undefined||value==="")return "";
+  return `<div class="detail-cell"><span>${label}</span><strong class="${ltr?"ltr":""}">${escapeHtml(value)}</strong></div>`;
 }
 async function initItem(){
   requireSession();setupLogout();
   const id=new URLSearchParams(location.search).get("id");
-  if(!id){$("item-content").innerHTML='<div class="loading-card">لم يتم تحديد الصنف.</div>';return;}
+  if(!id){$("item-content").innerHTML='<div class="loading-card">—</div>';return;}
   try{
     const {item}=await api("item",{id});
-    $("item-title").textContent=item.item_name||"تفاصيل الصنف";
-    $("item-subtitle").textContent=(item.group_name||"")+(item.item_category?" · "+item.item_category:"");
-    $("item-id-chip").textContent="رقم السجل #"+item.id;
     const fields=[
-      ["الباركود",item.barcode,true],["رقم الصنف",item.item_no,true],["اسم الصنف",item.item_name],["المجموعة",item.group_name],["الفئة",item.item_category],["حالة الصنف",item.item_status],["الماركة",item.brand],["الوحدة",item.unit],["الكمية",number(item.quantity)],["الكمية السالبة",number(item.negative_qty)],["الكميات الداخلة",number(item.qty_in)],["الكميات الخارجة",number(item.qty_out)],["تكلفة الوحدة",money(item.cost)],["إجمالي التكلفة",money(item.total_cost)],["سعر البيع",money(item.sale_price)],["إجمالي سعر البيع",money(item.total_sale_price)],["إجمالي سعر التخفيض",money(item.total_discount_price)],["ترتيب الصف في الجرد",item.row_no,true]
+      ["رقم الصنف",item.item_no,true],["الباركود",item.barcode,true],
+      ["المجموعة",item.group_name],["الفئة",item.item_category],
+      ["حالة الصنف",item.item_status],["الماركة",item.brand],["الوحدة",item.unit],
+      ["الكمية",number(item.quantity)],["الكمية السالبة",number(item.negative_qty)],
+      ["الكميات الداخلة",number(item.qty_in)],["الكميات الخارجة",number(item.qty_out)],
+      ["تكلفة الوحدة",money(item.cost)],["إجمالي التكلفة",money(item.total_cost)],
+      ["إجمالي سعر البيع",money(item.total_sale_price)],
+      ["إجمالي سعر التخفيض",money(item.total_discount_price)],
+      ["ترتيب الصف",item.row_no,true]
     ];
-    $("item-content").innerHTML=`<div class="item-layout"><article class="panel detail-panel"><h2>بيانات الصنف</h2><div class="detail-grid">${fields.map(f=>detailCell(f[0],f[1],f[2])).join("")}</div></article><aside class="panel edit-panel"><h2>تعديل سعر التخفيض</h2><div class="price-highlight"><span>سعر البيع الحالي</span><strong>${money(item.sale_price)}</strong></div><form id="discount-form" class="edit-form"><label for="discount-price">سعر التخفيض الجديد</label><input id="discount-price" type="number" min="0" step="0.01" value="${Number(item.discount_price||0)}" required><button class="save-btn" type="submit" id="save-discount">حفظ التعديل</button><p class="save-message" id="save-message" role="status"></p></form><p class="muted small">سيتم تحديث سعر التخفيض والإجمالي المحسوب تلقائياً في قاعدة البيانات.</p></aside></div>`;
+    $("item-content").innerHTML=`
+      <section class="item-price-panel">
+        <h1 class="item-product-name">${escapeHtml(item.item_name||"—")}</h1>
+        <div class="item-prices">
+          <div class="item-sale-price"><span>سعر البيع</span><strong>${money(item.sale_price)}</strong></div>
+          <form id="discount-form" class="item-discount-form">
+            <label for="discount-price">سعر التخفيض</label>
+            <div class="discount-edit-row">
+              <input id="discount-price" type="number" min="0" step="0.01" value="${Number(item.discount_price||0)}" required>
+              <button class="discount-save-icon" type="submit" id="save-discount" aria-label="حفظ سعر التخفيض" title="حفظ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3h2Zm2 0v6h10V3M7 21v-7h10v7"/></svg></button>
+            </div>
+            <span class="save-message" id="save-message" role="status" aria-live="polite"></span>
+          </form>
+        </div>
+      </section>
+      <section class="panel item-details-panel">
+        <div class="detail-grid">${fields.map(f=>detailCell(f[0],f[1],f[2])).join("")}</div>
+      </section>`;
     $("discount-form").addEventListener("submit",async(e)=>{
-      e.preventDefault();const btn=$("save-discount"),msg=$("save-message"),price=Number($("discount-price").value);
-      if(!Number.isFinite(price)||price<0){msg.textContent="أدخل سعراً صحيحاً.";return;}
-      btn.disabled=true;btn.textContent="جارٍ الحفظ...";msg.textContent="";
+      e.preventDefault();
+      const btn=$("save-discount"),msg=$("save-message"),price=Number($("discount-price").value);
+      if(!Number.isFinite(price)||price<0)return;
+      btn.disabled=true;msg.textContent="";
       try{
         const updated=await api("update_discount",{id:item.id,discount_price:price});
-        item.discount_price=updated.item.discount_price;item.total_discount_price=updated.item.total_discount_price;
-        msg.textContent="تم حفظ سعر التخفيض بنجاح.";msg.style.color="#12825e";
-      }catch(error){msg.textContent=error.message;msg.style.color="#c43b4d";}
-      btn.disabled=false;btn.textContent="حفظ التعديل";
+        item.discount_price=updated.item.discount_price;
+        item.total_discount_price=updated.item.total_discount_price;
+        msg.textContent="✓";msg.className="save-message saved";
+        const totalCell=[...document.querySelectorAll(".detail-cell")].find(x=>x.querySelector("span")?.textContent==="إجمالي سعر التخفيض");
+        if(totalCell)totalCell.querySelector("strong").textContent=money(item.total_discount_price);
+      }catch(error){msg.textContent="!";msg.className="save-message failed";msg.title=error.message;}
+      btn.disabled=false;
     });
   }catch(error){$("item-content").innerHTML=`<div class="loading-card">${escapeHtml(error.message)}</div>`;}
 }
