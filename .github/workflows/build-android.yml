@@ -116,20 +116,20 @@ jobs:
 
           gradle = Path("android/app/build.gradle")
           source = gradle.read_text()
-          default_config = re.search(r"(?m)^(\s*)defaultConfig\s*\\{", source)
+          default_config = re.search(r"(?m)^(\s*)defaultConfig\s*\{", source)
           if not default_config:
               raise SystemExit("Could not locate Android defaultConfig block")
           indent = default_config.group(1)
-          source = re.sub(r"(?m)^\s*versionCode\s+\\d+\s*$", "", source)
+          source = re.sub(r"(?m)^\s*versionCode\s+\d+\s*$", "", source)
           source = re.sub(r"""(?m)^\s*versionName\s+['"][^'"]*['"]\s*$""", "", source)
-          default_config = re.search(r"(?m)^(\s*)defaultConfig\s*\\{", source)
+          default_config = re.search(r"(?m)^(\s*)defaultConfig\s*\{", source)
           insert_at = default_config.end()
           source = source[:insert_at] + (
               f"\n{indent}    versionCode {version_code}\n"
               f'{indent}    versionName "{version}"\n'
           ) + source[insert_at:]
 
-          build_types = re.search(r"(?m)^(\s*)buildTypes\s*\\{", source)
+          build_types = re.search(r"(?m)^(\s*)buildTypes\s*\{", source)
           if not build_types:
               raise SystemExit("Could not locate Android buildTypes block")
           signing = f'''{indent}signingConfigs {{
@@ -152,7 +152,7 @@ jobs:
 
           '''
           source = source[:build_types.start()] + signing + source[build_types.start():]
-          release = re.search(r"(?m)^\s*release\s*\\{", source[build_types.end() + len(signing):])
+          release = re.search(r"(?m)^\s*release\s*\{", source[build_types.end() + len(signing):])
           if not release:
               raise SystemExit("Could not locate release build type")
           release_pos = build_types.end() + len(signing) + release.end()
