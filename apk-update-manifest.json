@@ -1,0 +1,6 @@
+{
+  "version": "1.0.1",
+  "required": false,
+  "notes": "إضافة تثبيت تحديثات APK من داخل التطبيق مع الحفاظ على بيانات SQLite.",
+  "apk": "https://github.com/husamalaql/Stock/releases/download/apk-latest/Stock-Android-Release.apk"
+}
