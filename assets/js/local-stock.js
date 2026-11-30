@@ -90,6 +90,10 @@ export async function getPendingPriceChanges() {
   await initLocalStock();
   return rows("SELECT id,sale_price,discount_price FROM stock_items WHERE pending_sync=1 ORDER BY local_updated_at,id");
 }
+export async function upsertRemoteItem(item) {
+  await initLocalStock();
+  await run(UPSERT_SQL, rowValues(cleanItem(item)));
+}
 export async function markPriceSynced(id) {
   await run("UPDATE stock_items SET pending_sync=0 WHERE id=?", [id]);
 }
@@ -214,6 +218,33 @@ export async function syncLocalStock(apiCall) {
   if (!Array.isArray(snapshot.items)) throw new Error("استجابة مزامنة الأصناف غير صالحة.");
   await replaceRemoteInventory(snapshot.items);
   return { synced, count: snapshot.items.length };
+}
+
+export async function saveNativeSession(token, expiresAt, isAdmin = false) {
+  if (!isNativeApp) return;
+  await Preferences.set({ key: "stock_session", value: token });
+  await Preferences.set({ key: "stock_session_expiry", value: expiresAt || "" });
+  await Preferences.set({ key: "stock_is_admin", value: isAdmin ? "1" : "0" });
+}
+export async function restoreNativeSession() {
+  if (!isNativeApp) return;
+  const [saved, expiry] = await Promise.all([
+    Preferences.get({ key: "stock_session" }),
+    Preferences.get({ key: "stock_session_expiry" })
+  ]);
+  if (saved.value && expiry.value && Date.parse(expiry.value) > Date.now()) {
+    sessionStorage.setItem("stock_session", saved.value);
+  } else {
+    await clearNativeSession();
+  }
+}
+export async function clearNativeSession() {
+  if (!isNativeApp) return;
+  await Promise.all([
+    Preferences.remove({ key: "stock_session" }),
+    Preferences.remove({ key: "stock_session_expiry" }),
+    Preferences.remove({ key: "stock_is_admin" })
+  ]);
 }
 
 export async function getLocalInventoryCount() {
