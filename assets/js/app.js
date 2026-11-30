@@ -354,7 +354,8 @@ function renderImportPreview(){
 function updateImportReadiness(){
  const missing=REQUIRED_IMPORT.filter(key=>!Object.values(importMapping).includes(key));
  const button=$("confirm-import");
- if(button)button.disabled=!importData.length||missing.length>0;
+ const coreMapped=Object.values(importMapping).includes("barcode")&&Object.values(importMapping).includes("item_name");
+ if(button){button.classList.toggle("hidden",!importData.length||!importHeaders.length||!coreMapped);button.disabled=!importData.length||missing.length>0;}
  const status=$("mapping-status");
  if(status)status.textContent=missing.length?"اربط الحقول المطلوبة: "+missing.map(k=>IMPORT_TARGETS.find(x=>x[0]===k)[1]).join("، "):"تم ربط الحقول المطلوبة. راجع المعاينة قبل الاستيراد.";
 }
@@ -371,12 +372,11 @@ function loadImportSheet(sheetName){
  importMessage("اختر الحقل المناسب من القائمة أعلى كل عمود في الملف.");
 }
 async function initSettings(){
- requireSession();setupLogout();
+ requireSession();
  try{
   const access=await api("admin_status");
   if(!access.is_admin){location.replace("dashboard.html");return;}
  }catch(_){location.replace("index.html");return;}
- $("settings-back")?.addEventListener("click",()=>location.href="dashboard.html");
  const fileInput=$("excel-file");
  fileInput?.addEventListener("change",async()=>{
   const file=fileInput.files?.[0];if(!file)return;
