@@ -1,6 +1,6 @@
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "../../data/supabase-config.js";
 import {
-  isNativeApp, initLocalStock, localStockApi, syncLocalStock, getLocalInventoryCount,
+  isNativeApp, initLocalStock, localStockApi, syncLocalStockIfNeeded, getLocalInventoryCount,
   updateLocalPrices, markPriceSynced, upsertRemoteItem, saveNativeSession,
   restoreNativeSession, clearNativeSession
 } from "./local-stock.js";
@@ -91,17 +91,17 @@ async function prepareNativeStock() {
     await initLocalStock();
     if (!nativeSyncListenerReady) {
       window.addEventListener("online", () => {
-        syncLocalStock(remoteApi).then(result => {
-          window.dispatchEvent(new CustomEvent("stock-sync-complete", { detail:result }));
+        syncLocalStockIfNeeded(remoteApi).then(result => {
+          if (!result.skipped) window.dispatchEvent(new CustomEvent("stock-sync-complete", { detail:result }));
         }).catch(error => console.warn("Stock sync deferred:", error));
       });
       nativeSyncListenerReady = true;
     }
-    const count = await getLocalInventoryCount();
+    // Avoid downloading and rewriting the entire inventory on every page visit.
+    // Refresh the offline copy at most once every five minutes.
     if (navigator.onLine) {
-      if (count === 0) await syncLocalStock(remoteApi);
-      else syncLocalStock(remoteApi).then(result => {
-        window.dispatchEvent(new CustomEvent("stock-sync-complete", { detail:result }));
+      syncLocalStockIfNeeded(remoteApi).then(result => {
+        if (!result.skipped) window.dispatchEvent(new CustomEvent("stock-sync-complete", { detail:result }));
       }).catch(error => console.warn("Stock sync deferred:", error));
     }
     return true;
@@ -328,13 +328,12 @@ async function initDashboard(){
     return;
   }
 
-  try {
-    const access = await api("admin_status");
+  // Admin visibility is independent of inventory rendering; do not make the
+  // first data requests wait for this extra network round-trip.
+  api("admin_status").then(access => {
     const button = $("settings-link");
     if (button) button.classList.toggle("hidden", !access.is_admin);
-  } catch (error) {
-    console.warn("Could not verify admin access:", error);
-  }
+  }).catch(error => console.warn("Could not verify admin access:", error));
 
   prepareNativeStock().catch(error => console.warn("Native stock preparation deferred:", error));
 
