@@ -198,3 +198,25 @@ body{background:#f3f5f8;color:#142033}
   .result-bottom-row .result-data-cell span{font-size:10px}
   .result-bottom-row .result-data-cell strong{font-size:12px}
 }
+
+
+/* Tighter inventory cards with stronger values and a cyan barcode cell */
+.results-grid .result-card{padding:0}
+.result-top-row .result-data-cell{min-height:32px;padding:3px 5px;gap:4px}
+.result-top-row .result-data-cell:first-child{background:#dff7fc}
+.result-top-row .result-data-cell span{font-size:11px}
+.result-top-row .result-data-cell strong{font-size:18px}
+.result-name-row{min-height:34px;padding:4px 7px;font-size:17px;line-height:1.35}
+.result-bottom-row{grid-template-columns:1fr 2fr 2fr}
+.result-bottom-row .result-data-cell{min-height:34px;padding:3px 4px;gap:4px}
+.result-bottom-row .result-data-cell span{font-size:11px}
+.result-bottom-row .result-data-cell strong{font-size:18px}
+@media(max-width:420px){
+  .result-top-row .result-data-cell{min-height:30px;padding:2px 3px;gap:3px}
+  .result-top-row .result-data-cell span{font-size:10px}
+  .result-top-row .result-data-cell strong{font-size:16px}
+  .result-name-row{min-height:32px;padding:3px 5px;font-size:16px}
+  .result-bottom-row .result-data-cell{min-height:32px;padding:2px 2px;gap:3px}
+  .result-bottom-row .result-data-cell span{font-size:10px}
+  .result-bottom-row .result-data-cell strong{font-size:16px}
+}
