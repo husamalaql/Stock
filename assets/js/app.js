@@ -124,10 +124,11 @@ async function initLogin(){
       const result=await api("login",{password});
       sessionStorage.setItem("stock_session",result.token);
       localStorage.setItem("stock_session",result.token);
-      try{
-        await saveNativeSession(result.token,result.expires_at,result.is_admin);
-      }catch(storageError){
-        console.warn("Native session backup unavailable:",storageError);
+      // Browser storage is the immediate login source. Do not wait for the
+      // native Preferences bridge before entering the dashboard.
+      if(isNativeApp){
+        saveNativeSession(result.token,result.expires_at,result.is_admin)
+          .catch(storageError=>console.warn("Native session backup unavailable:",storageError));
       }
       location.replace("dashboard.html");
     }catch(error){
