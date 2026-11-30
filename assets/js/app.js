@@ -287,33 +287,10 @@ function setupAnalysisControls(){
  document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeModal("sort-modal");closeModal("filter-modal");}});
 }
 async function initDashboard(){
-  try { await restoreNativeSession(); } catch (error) { console.warn("Native session restore unavailable:", error); }
-  requireSession();
+  // Bind every dashboard control before any asynchronous native or network work.
   setupLogout();
-  try {
-    const access = await api("admin_status");
-    const button = $("settings-link");
-    if (button) button.classList.toggle("hidden", !access.is_admin);
-  } catch (error) {
-    console.warn("Could not verify admin access:", error);
-  }
   setupAnalysisControls();
-  prepareNativeStock().catch(error => console.warn("Native stock preparation deferred:", error));
-  try{
-    const result=await api("summary");
-    const s=result.summary.overall;
-    $("stats-grid").innerHTML=[
-      statCard("عدد الأصناف",number(s.items),"عدد السجلات في الجرد","inventory"),
-      statCard("إجمالي الكمية",number(s.quantity),"إجمالي الوحدات المتوفرة","boxes"),
-      statCard("إجمالي التكلفة",money(s.total_cost),"قيمة المخزون بالتكلفة","cost"),
-      statCard("إجمالي قيمة البيع",money(s.total_sale_price),"قيمة المخزون بسعر البيع","sales"),
-      statCard("إجمالي قيمة التخفيض",money(s.total_discount_price),"قيمة المخزون بسعر التخفيض","discount"),
-      statCard("إجمالي الكميات الداخلة",number(s.qty_in),"مجموع حركة الإدخال","in"),
-      statCard("إجمالي الكميات الخارجة",number(s.qty_out),"مجموع حركة الإخراج","out"),
-      statCard("إجمالي الكمية السالبة",number(s.negative_qty),"الكمية المسجلة بالسالب","negative")
-    ].join("");
-  }catch(error){$("stats-grid").innerHTML='<div class="loading-card">'+escapeHtml(error.message)+'</div>';}
-  loadAnalysis();
+
   const input=$("search-input"),grid=$("results-grid"),status=$("search-status"),count=$("result-count");
   let timer;
   async function search(){
@@ -330,8 +307,55 @@ async function initDashboard(){
       });
     }catch(error){status.textContent=error.message;}
   }
-  input.addEventListener("input",()=>{clearTimeout(timer);timer=setTimeout(search,250);});
+  input?.addEventListener("input",()=>{clearTimeout(timer);timer=setTimeout(search,250);});
   initScanner(input);
+
+  // A token written by the login page is already available in browser storage.
+  // Only attempt Preferences restoration when no browser token exists, and cap
+  // the wait so a stalled native bridge cannot freeze the dashboard.
+  if(!token()){
+    try{
+      await Promise.race([
+        restoreNativeSession(),
+        new Promise(resolve=>setTimeout(resolve,3000))
+      ]);
+    }catch(error){
+      console.warn("Native session restore unavailable:",error);
+    }
+  }
+  if(!token()){
+    requireSession();
+    return;
+  }
+
+  try {
+    const access = await api("admin_status");
+    const button = $("settings-link");
+    if (button) button.classList.toggle("hidden", !access.is_admin);
+  } catch (error) {
+    console.warn("Could not verify admin access:", error);
+  }
+
+  prepareNativeStock().catch(error => console.warn("Native stock preparation deferred:", error));
+
+  // Load inventory and analysis independently; a slow summary must not block controls.
+  loadAnalysis();
+  try{
+    const result=await api("summary");
+    const s=result.summary.overall;
+    $("stats-grid").innerHTML=[
+      statCard("عدد الأصناف",number(s.items),"عدد السجلات في الجرد","inventory"),
+      statCard("إجمالي الكمية",number(s.quantity),"إجمالي الوحدات المتوفرة","boxes"),
+      statCard("إجمالي التكلفة",money(s.total_cost),"قيمة المخزون بالتكلفة","cost"),
+      statCard("إجمالي قيمة البيع",money(s.total_sale_price),"قيمة المخزون بسعر البيع","sales"),
+      statCard("إجمالي قيمة التخفيض",money(s.total_discount_price),"قيمة المخزون بسعر التخفيض","discount"),
+      statCard("إجمالي الكميات الداخلة",number(s.qty_in),"مجموع حركة الإدخال","in"),
+      statCard("إجمالي الكميات الخارجة",number(s.qty_out),"مجموع حركة الإخراج","out"),
+      statCard("إجمالي الكمية السالبة",number(s.negative_qty),"الكمية المسجلة بالسالب","negative")
+    ].join("");
+  }catch(error){
+    $("stats-grid").innerHTML='<div class="loading-card">'+escapeHtml(error.message)+'</div>';
+  }
 }
 function initScanner(input){
   const modal=$("scanner-modal"),video=$("scanner-video"),status=$("scanner-status");
