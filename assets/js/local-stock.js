@@ -15,17 +15,22 @@ export async function initLocalStock(){
   const consistency=await sqlite.checkConnectionsConsistency(),connected=(await sqlite.isConnection(DB_NAME,false)).result;
   db=consistency.result&&connected?await sqlite.retrieveConnection(DB_NAME,false):await sqlite.createConnection(DB_NAME,false,"no-encryption",DB_VERSION,false);
   await db.open();
-  await db.execute(
-   "CREATE TABLE IF NOT EXISTS stock_items (id INTEGER PRIMARY KEY NOT NULL,row_no INTEGER,group_name TEXT,barcode TEXT,item_no TEXT,item_name TEXT,unit TEXT,quantity REAL,cost REAL,total_cost REAL,sale_price REAL,total_sale_price REAL,brand TEXT,negative_qty REAL,qty_in REAL,qty_out REAL,discount_price REAL,total_discount_price REAL,item_category TEXT,item_status TEXT);" +
-   "CREATE TABLE IF NOT EXISTS users (user_id INTEGER PRIMARY KEY NOT NULL,username TEXT NOT NULL UNIQUE,password_hash TEXT NOT NULL,user_status INTEGER NOT NULL DEFAULT 1,is_admin INTEGER NOT NULL DEFAULT 0);" +
-   "CREATE TABLE IF NOT EXISTS pass_log (id INTEGER PRIMARY KEY NOT NULL,user_id INTEGER NOT NULL,login_date TEXT NOT NULL,login_time TEXT NOT NULL);" +
-   "CREATE TABLE IF NOT EXISTS app_sessions (session_id TEXT PRIMARY KEY NOT NULL,user_id INTEGER NOT NULL,created_at TEXT NOT NULL,last_activity TEXT NOT NULL,active INTEGER NOT NULL DEFAULT 1);" +
-   "CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY NOT NULL,value TEXT NOT NULL);" +
-   "CREATE INDEX IF NOT EXISTS idx_stock_barcode ON stock_items(barcode);" +
-   "CREATE INDEX IF NOT EXISTS idx_stock_item_no ON stock_items(item_no);" +
-   "CREATE INDEX IF NOT EXISTS idx_stock_item_name ON stock_items(item_name);" +
-   "CREATE INDEX IF NOT EXISTS idx_pass_log_user ON pass_log(user_id);"
-  );
+  // Create each object separately: SQLite execute may stop after the first statement on some native plugin versions.
+  const schemaStatements=[
+   "CREATE TABLE IF NOT EXISTS stock_items (id INTEGER PRIMARY KEY NOT NULL,row_no INTEGER,group_name TEXT,barcode TEXT,item_no TEXT,item_name TEXT,unit TEXT,quantity REAL,cost REAL,total_cost REAL,sale_price REAL,total_sale_price REAL,brand TEXT,negative_qty REAL,qty_in REAL,qty_out REAL,discount_price REAL,total_discount_price REAL,item_category TEXT,item_status TEXT)",
+   "CREATE TABLE IF NOT EXISTS users (user_id INTEGER PRIMARY KEY NOT NULL,username TEXT NOT NULL UNIQUE,password_hash TEXT NOT NULL,user_status INTEGER NOT NULL DEFAULT 1,is_admin INTEGER NOT NULL DEFAULT 0)",
+   "CREATE TABLE IF NOT EXISTS pass_log (id INTEGER PRIMARY KEY NOT NULL,user_id INTEGER NOT NULL,login_date TEXT NOT NULL,login_time TEXT NOT NULL)",
+   "CREATE TABLE IF NOT EXISTS app_sessions (session_id TEXT PRIMARY KEY NOT NULL,user_id INTEGER NOT NULL,created_at TEXT NOT NULL,last_activity TEXT NOT NULL,active INTEGER NOT NULL DEFAULT 1)",
+   "CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY NOT NULL,value TEXT NOT NULL)",
+   "CREATE INDEX IF NOT EXISTS idx_stock_barcode ON stock_items(barcode)",
+   "CREATE INDEX IF NOT EXISTS idx_stock_item_no ON stock_items(item_no)",
+   "CREATE INDEX IF NOT EXISTS idx_stock_item_name ON stock_items(item_name)",
+   "CREATE INDEX IF NOT EXISTS idx_pass_log_user ON pass_log(user_id)"
+  ];
+  for(const statement of schemaStatements) await db.execute(statement);
+  // Verify metadata table exists before checking or importing the initial seed.
+  const metaCheck=await rows("SELECT name FROM sqlite_master WHERE type='table' AND name='app_meta'");
+  if(!metaCheck.length) throw new Error("تعذر إنشاء جدول بيانات التطبيق app_meta في SQLite.");
   const info=await rows("PRAGMA table_info(stock_items)");
   if(info.some(c=>c.name==="pending_sync"||c.name==="local_updated_at")){
    await db.execute("CREATE TABLE stock_items_clean (id INTEGER PRIMARY KEY NOT NULL,row_no INTEGER,group_name TEXT,barcode TEXT,item_no TEXT,item_name TEXT,unit TEXT,quantity REAL,cost REAL,total_cost REAL,sale_price REAL,total_sale_price REAL,brand TEXT,negative_qty REAL,qty_in REAL,qty_out REAL,discount_price REAL,total_discount_price REAL,item_category TEXT,item_status TEXT);" +
