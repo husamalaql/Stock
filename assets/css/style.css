@@ -655,3 +655,28 @@ th{background:#e9eef5;color:#33445c}
  .import-actions .import-open-btn,.import-actions .confirm-import-btn{min-height:50px;padding:8px;font-size:12px}
  .import-preview{margin-top:16px}
 }
+
+
+/* File name and worksheet selector side by side */
+.import-file-row{display:flex;align-items:stretch;gap:10px;margin-top:14px}
+.import-file-row .import-file-info,
+.import-file-row .worksheet-wrap{
+  flex:1 1 0;min-width:0;min-height:54px;margin:0;
+  display:flex;align-items:center;gap:9px;
+  padding:10px 12px;border:1px solid #cbd6e4;border-radius:10px;background:#fff;
+}
+.import-file-row .import-file-info{overflow:hidden}
+.import-file-row .import-file-info strong{
+  display:block;min-width:0;width:100%;font-size:12px;font-weight:800;
+  color:#1b2b42;overflow-wrap:anywhere;line-height:1.5;
+}
+.import-file-row .worksheet-wrap label{flex:none;font-size:12px}
+.import-file-row .worksheet-wrap .settings-select{width:100%;min-width:0;flex:1}
+@media(max-width:560px){
+  .import-file-row{gap:7px}
+  .import-file-row .import-file-info,
+  .import-file-row .worksheet-wrap{min-height:50px;padding:8px}
+  .import-file-row .worksheet-wrap{gap:6px}
+  .import-file-row .worksheet-wrap label{font-size:11px}
+  .import-file-row .import-file-info strong{font-size:11px}
+}
