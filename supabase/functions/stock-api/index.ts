@@ -77,6 +77,30 @@ function aggregateDimensions(rows:any[],dimensions:string[]){
  const nodes=Array.from(groups.entries()).map(([key,items])=>{const values=JSON.parse(key);return {name:values.join(" "),filters:dimensions.map((dimension,index)=>({dimension,value:values[index]})),...metrics(items)};}).sort((a,b)=>b.quantity-a.quantity||a.name.localeCompare(b.name,"ar"));
  return {dimensions,nodes,overall:metrics(rows),count:rows.length};
 }
+let inventoryCache: { rows: any[]; expiresAt: number } | null = null;
+let inventoryLoad: Promise<any[]> | null = null;
+async function getInventoryRows(db: any) {
+  if (inventoryCache && inventoryCache.expiresAt > Date.now()) return inventoryCache.rows;
+  if (!inventoryLoad) {
+    inventoryLoad = (async () => {
+      const rows: any[] = [];
+      const pageSize = 1000;
+      for (let from = 0; ; from += pageSize) {
+        const { data, error } = await db.from("2026").select(columns)
+          .order("row_no", { ascending: true }).range(from, from + pageSize - 1);
+        if (error) throw error;
+        const batch = data || [];
+        rows.push(...batch);
+        if (batch.length < pageSize) break;
+      }
+      inventoryCache = { rows, expiresAt: Date.now() + 15000 };
+      return rows;
+    })().finally(() => { inventoryLoad = null; });
+  }
+  return await inventoryLoad;
+}
+function invalidateInventoryCache() { inventoryCache = null; }
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -121,19 +145,18 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true });
     }
 
-    if (action === "summary" || action === "search" || action === "analysis" || action === "filtered_items" || action === "filter_options") {
-      // Supabase may cap each REST response at 1000 rows even when limit is higher.
-      // Read deterministic pages so reports and searches always include the full inventory.
-      const rows: any[] = [];
-      const pageSize = 500;
-      for (let from = 0; ; from += pageSize) {
-        const { data, error } = await db.from("2026").select(columns)
-          .order("row_no", { ascending: true }).range(from, from + pageSize - 1);
-        if (error) throw error;
-        const batch = data || [];
-        rows.push(...batch);
-        if (batch.length < pageSize) break;
-      }
+    if (action === "search") {
+      const q = String(body.query || "").trim().toLocaleLowerCase().replace(/[(),%_*\\\\]/g, " ").trim();
+      if (!q) return json({ items: [] });
+      const { data, error } = await db.from("2026").select(columns)
+        .or(["barcode","item_no","item_name","brand","item_category","group_name"].map((column) => column + ".ilike.*" + q + "*").join(","))
+        .order("row_no", { ascending: true }).limit(80);
+      if (error) throw error;
+      return json({ items: data || [] });
+    }
+
+    if (action === "summary" || action === "analysis" || action === "filtered_items" || action === "filter_options") {
+      const rows = await getInventoryRows(db);
       if (action === "summary") return json({ summary: summarize(rows), count: rows.length });
       if (action === "analysis") {
         const requested=Array.isArray(body.dimensions)?body.dimensions.map((v:any)=>String(v)):[];
@@ -191,6 +214,7 @@ Deno.serve(async (req: Request) => {
       if (!Number.isInteger(id) || Object.keys(updates).length === 0) return json({ error: "بيانات الأسعار غير صحيحة." }, 400);
       const { data, error } = await db.from("2026").update(updates).eq("id", id).select(columns).single();
       if (error) throw error;
+      invalidateInventoryCache();
       return json({ item: data, message: "تم حفظ الأسعار." });
     }
 
