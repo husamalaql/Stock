@@ -37,7 +37,7 @@ async function remoteApi(action, payload = {}) {
 }
 const LOCAL_ACTIONS = new Set(["search","summary","analysis","filtered_items","filter_options","item"]);
 async function api(action, payload = {}) {
-  if (isNativeApp) {
+  if (isNativeApp && (LOCAL_ACTIONS.has(action) || action === "update_prices")) {
     await initLocalStock();
     if (action === "update_prices") {
       const local = await localStockApi(action, payload);
