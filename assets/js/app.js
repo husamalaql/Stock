@@ -116,15 +116,22 @@ function closeModal(id){$(id).classList.add("hidden");}
 function renderSortChecks(){
  $("sort-options").innerHTML=DIMENSION_ORDER.map(key=>'<label class="sort-option"><input type="checkbox" value="'+key+'" '+(selectedDimensions.includes(key)?"checked":"")+'><span>'+ANALYSIS_DIMENSIONS[key]+'</span></label>').join("");
 }
-function renderSelectedFilters(){
- $("filter-chips").innerHTML=selectedFilters.map((f,i)=>'<button type="button" class="filter-chip" data-index="'+i+'"><span>'+ANALYSIS_DIMENSIONS[f.dimension]+' · '+escapeHtml(f.value)+'</span><b>×</b></button>').join("");
+function renderFilterFields(){
+ DIMENSION_ORDER.forEach(dimension=>{
+  const field=$("filter-input-"+dimension),chosen=selectedFilters.find(f=>f.dimension===dimension);
+  if(field)field.value=chosen?chosen.value:"";
+  const host=$("filter-suggestions-"+dimension);if(host)host.innerHTML="";
+ });
 }
 let filterSuggestTimer;
-async function loadFilterSuggestions(query){
- const host=$("filter-suggestions");host.innerHTML="";
+async function loadFilterSuggestions(dimension,query){
+ const host=$("filter-suggestions-"+dimension);if(!host)return;host.innerHTML="";
+ if(!query)return;
  try{
-  const result=await api("filter_options",{query,filters:selectedFilters});
-  host.innerHTML=result.options.length?result.options.map(option=>'<button type="button" class="filter-suggestion" data-dimension="'+option.dimension+'" data-value="'+escapeHtml(option.value)+'"><span>'+ANALYSIS_DIMENSIONS[option.dimension]+'</span><strong>'+escapeHtml(option.value)+'</strong></button>').join(""):'<div class="filter-no-options"></div>';
+  const filters=selectedFilters.filter(f=>f.dimension!==dimension);
+  const result=await api("filter_options",{query,filters});
+  const options=result.options.filter(option=>option.dimension===dimension);
+  host.innerHTML=options.length?options.map(option=>'<button type="button" class="filter-suggestion" data-dimension="'+dimension+'" data-value="'+escapeHtml(option.value)+'"><strong>'+escapeHtml(option.value)+'</strong></button>').join(""):'<div class="filter-no-options">لا توجد نتائج مطابقة</div>';
  }catch(_){host.innerHTML="";}
 }
 function setupAnalysisControls(){
@@ -136,19 +143,23 @@ function setupAnalysisControls(){
   selectedDimensions=DIMENSION_ORDER.filter(k=>selectedDimensions.includes(k));
  });
  $("sort-done").addEventListener("click",()=>{if(!selectedDimensions.length){selectedDimensions=["item_category"];renderSortChecks();}closeModal("sort-modal");loadAnalysis();});
- $("filter-by-btn").addEventListener("click",()=>{renderSelectedFilters();$("filter-search-input").value="";openModal("filter-modal");loadFilterSuggestions("");setTimeout(()=>$("filter-search-input").focus(),50);});
- $("filter-search-input").addEventListener("input",()=>{clearTimeout(filterSuggestTimer);filterSuggestTimer=setTimeout(()=>loadFilterSuggestions($("filter-search-input").value.trim()),180);});
- $("filter-suggestions").addEventListener("click",e=>{
-  const option=e.target.closest(".filter-suggestion");if(!option)return;
-  const dimension=option.dataset.dimension,value=option.dataset.value;
-  if(!selectedFilters.some(f=>f.dimension===dimension))selectedFilters.push({dimension,value});
-  renderSelectedFilters();$("filter-search-input").value="";loadFilterSuggestions("");loadAnalysis();
+ $("filter-by-btn").addEventListener("click",()=>{renderFilterFields();openModal("filter-modal");});
+ DIMENSION_ORDER.forEach(dimension=>{
+  const field=$("filter-input-"+dimension),host=$("filter-suggestions-"+dimension);
+  field.addEventListener("input",()=>{
+   selectedFilters=selectedFilters.filter(f=>f.dimension!==dimension);
+   clearTimeout(filterSuggestTimer);
+   filterSuggestTimer=setTimeout(()=>loadFilterSuggestions(dimension,field.value.trim()),180);
+  });
+  host.addEventListener("click",e=>{
+   const option=e.target.closest(".filter-suggestion");if(!option)return;
+   const value=option.dataset.value;
+   selectedFilters=selectedFilters.filter(f=>f.dimension!==dimension);
+   selectedFilters.push({dimension,value});
+   field.value=value;host.innerHTML="";
+  });
  });
- $("filter-chips").addEventListener("click",e=>{
-  const chip=e.target.closest(".filter-chip");if(!chip)return;
-  selectedFilters.splice(Number(chip.dataset.index),1);renderSelectedFilters();loadFilterSuggestions($("filter-search-input").value.trim());loadAnalysis();
- });
- $("filter-done").addEventListener("click",()=>closeModal("filter-modal"));
+ $("filter-done").addEventListener("click",()=>{closeModal("filter-modal");loadAnalysis();});
  ["sort-modal","filter-modal"].forEach(id=>$(id).addEventListener("click",e=>{if(e.target.id===id)closeModal(id);}));
  document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeModal("sort-modal");closeModal("filter-modal");}});
 }
