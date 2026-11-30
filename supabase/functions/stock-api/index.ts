@@ -223,6 +223,12 @@ Deno.serve(async (req: Request) => {
         updates.discount_price = discountPrice;
       }
       if (!Number.isInteger(id) || Object.keys(updates).length === 0) return json({ error: "بيانات الأسعار غير صحيحة." }, 400);
+      const { data: current, error: readError } = await db.from("2026").select("quantity").eq("id", id).maybeSingle();
+      if (readError) throw readError;
+      if (!current) return json({ error: "الصنف غير موجود." }, 404);
+      const quantity = Number(current.quantity || 0);
+      if (updates.sale_price !== undefined) updates.total_sale_price = Math.round(updates.sale_price * quantity * 100) / 100;
+      if (updates.discount_price !== undefined) updates.total_discount_price = Math.round(updates.discount_price * quantity * 100) / 100;
       const { data, error } = await db.from("2026").update(updates).eq("id", id).select(columns).single();
       if (error) throw error;
       invalidateInventoryCache();
