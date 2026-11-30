@@ -1,4 +1,9 @@
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "../../data/supabase-config.js";
+import {
+  isNativeApp, initLocalStock, localStockApi, syncLocalStock, getLocalInventoryCount,
+  updateLocalPrices, markPriceSynced, upsertRemoteItem, saveNativeSession,
+  restoreNativeSession, clearNativeSession
+} from "./local-stock.js";
 
 const API = SUPABASE_URL + "/functions/v1/stock-api";
 const $ = (id) => document.getElementById(id);
@@ -6,21 +11,80 @@ const money = (v) => new Intl.NumberFormat("en-US",{maximumFractionDigits:2}).fo
 const number = (v) => new Intl.NumberFormat("en-US",{maximumFractionDigits:0}).format(Number(v||0));
 const token = () => sessionStorage.getItem("stock_session") || "";
 
-async function api(action, payload = {}) {
-  const response = await fetch(API, {
-    method:"POST",
-    headers:{"Content-Type":"application/json","apikey":SUPABASE_PUBLISHABLE_KEY,...(token()?{"Authorization":"Bearer "+token()}:{})},
-    body:JSON.stringify({action,...payload})
-  });
-  const data = await response.json().catch(()=>({error:"تعذّر قراءة استجابة الخادم."}));
-  if (!response.ok) {
-    if (response.status === 401 && action !== "login") {
-      sessionStorage.removeItem("stock_session");
-      location.href = "index.html";
+async function remoteApi(action, payload = {}) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
+  try {
+    const response = await fetch(API, {
+      method:"POST",
+      headers:{"Content-Type":"application/json","apikey":SUPABASE_PUBLISHABLE_KEY,...(token()?{"Authorization":"Bearer "+token()}:{})},
+      body:JSON.stringify({action,...payload}),
+      signal:controller.signal
+    });
+    const data = await response.json().catch(()=>({error:"تعذّر قراءة استجابة الخادم."}));
+    if (!response.ok) {
+      if (response.status === 401 && action !== "login") {
+        sessionStorage.removeItem("stock_session");
+        clearNativeSession().catch(()=>{});
+        location.href = "index.html";
+      }
+      throw new Error(data.error || "حدث خطأ غير متوقع.");
     }
-    throw new Error(data.error || "حدث خطأ غير متوقع.");
+    return data;
+  } finally {
+    clearTimeout(timeout);
   }
-  return data;
+}
+const LOCAL_ACTIONS = new Set(["search","summary","analysis","filtered_items","filter_options","item"]);
+async function api(action, payload = {}) {
+  if (isNativeApp) {
+    await initLocalStock();
+    if (action === "update_prices") {
+      const local = await localStockApi(action, payload);
+      if (!navigator.onLine) return local;
+      try {
+        const remote = await remoteApi(action, payload);
+        await markPriceSynced(Number(payload.id));
+        if (remote.item) await upsertRemoteItem(remote.item);
+        return { ...remote, pending_sync:false };
+      } catch (_) {
+        return local;
+      }
+    }
+    if (LOCAL_ACTIONS.has(action)) {
+      const count = await getLocalInventoryCount();
+      if (count > 0) return localStockApi(action, payload);
+    }
+  }
+  try {
+    return await remoteApi(action, payload);
+  } catch (error) {
+    if (isNativeApp && LOCAL_ACTIONS.has(action)) {
+      const count = await getLocalInventoryCount().catch(()=>0);
+      if (count > 0) return localStockApi(action, payload);
+    }
+    throw error;
+  }
+}
+let nativeSyncListenerReady = false;
+async function prepareNativeStock() {
+  if (!isNativeApp) return;
+  await initLocalStock();
+  if (!nativeSyncListenerReady) {
+    window.addEventListener("online", () => {
+      syncLocalStock(remoteApi).then(result => {
+        window.dispatchEvent(new CustomEvent("stock-sync-complete", { detail:result }));
+      }).catch(error => console.warn("Stock sync deferred:", error));
+    });
+    nativeSyncListenerReady = true;
+  }
+  const count = await getLocalInventoryCount();
+  if (navigator.onLine) {
+    if (count === 0) await syncLocalStock(remoteApi);
+    else syncLocalStock(remoteApi).then(result => {
+      window.dispatchEvent(new CustomEvent("stock-sync-complete", { detail:result }));
+    }).catch(error => console.warn("Stock sync deferred:", error));
+  }
 }
 
 function requireSession(){
@@ -31,11 +95,13 @@ function setupLogout(){
   if(btn) btn.addEventListener("click",async()=>{
     try{await api("logout")}catch(_){}
     sessionStorage.removeItem("stock_session");
+    await clearNativeSession();
     location.replace("index.html");
   });
 }
 
-function initLogin(){
+async function initLogin(){
+  await restoreNativeSession();
   if(token()){location.replace("dashboard.html");return;}
   $("toggle-password")?.addEventListener("click",()=>{
     const p=$("password");p.type=p.type==="password"?"text":"password";
@@ -47,6 +113,7 @@ function initLogin(){
     try{
       const result=await api("login",{password});
       sessionStorage.setItem("stock_session",result.token);
+      await saveNativeSession(result.token,result.expires_at,result.is_admin);
       location.href="dashboard.html";
     }catch(error){err.textContent=error.message;btn.disabled=false;btn.innerHTML='تسجيل الدخول <span>←</span>';}
   });
@@ -166,7 +233,7 @@ function setupAnalysisControls(){
  document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeModal("sort-modal");closeModal("filter-modal");}});
 }
 async function initDashboard(){
-  requireSession();setupLogout();
+  await restoreNativeSession();requireSession();await prepareNativeStock();setupLogout();
   try{const access=await api("admin_status");if(access.is_admin){const button=$("settings-link");if(button)button.classList.remove("hidden");}}catch(_){}setupAnalysisControls();
   try{
     const result=await api("summary");
@@ -230,7 +297,7 @@ function detailCell(label,value,ltr=false){
   return `<div class="detail-cell"><span>${label}</span><strong class="${ltr?"ltr":""}">${escapeHtml(value)}</strong></div>`;
 }
 async function initItems(){
-  requireSession();setupLogout();
+  await restoreNativeSession();requireSession();await prepareNativeStock();setupLogout();
   const host=$("filtered-items-grid"),heading=$("filtered-items-title"),count=$("filtered-items-count");
   let filters=[];
   try{
@@ -261,7 +328,7 @@ async function initItems(){
 }
 
 async function initItem(){
-  requireSession();setupLogout();
+  await restoreNativeSession();requireSession();await prepareNativeStock();setupLogout();
   const id=new URLSearchParams(location.search).get("id");
   if(!id){$("item-content").innerHTML='<div class="loading-card">—</div>';return;}
   try{
@@ -307,7 +374,7 @@ async function initItem(){
       try{
         const updated=await api("update_prices",{id:item.id,sale_price:salePrice,discount_price:discountPrice});
         Object.assign(item,updated.item);
-        msg.textContent="تم الحفظ";msg.className="save-message saved";
+        msg.textContent=updated.pending_sync?"تم الحفظ محلياً، وستتم المزامنة عند عودة الاتصال.":"تم الحفظ";msg.className="save-message saved";
         const totals={"إجمالي سعر البيع":money(item.total_sale_price),"إجمالي سعر التخفيض":money(item.total_discount_price)};
         document.querySelectorAll(".item-detail-table .detail-cell").forEach(cell=>{
           const label=cell.querySelector("span")?.textContent;
@@ -370,7 +437,7 @@ function loadImportSheet(sheetName){
  importMessage("");
 }
 async function initSettings(){
- requireSession();
+ await restoreNativeSession();requireSession();
  try{
   const access=await api("admin_status");
   if(!access.is_admin){location.replace("dashboard.html");return;}
@@ -414,6 +481,7 @@ async function initSettings(){
   try{
    const result=await api("import_inventory",{rows});
    importMessage("اكتمل الاستيراد. عدد الصفوف: "+number(result.result.imported_count)+" — النسخة الاحتياطية: "+result.result.batch_id,"success");
+   if(isNativeApp) await syncLocalStock(remoteApi);
    $("import-result").classList.remove("hidden");
    $("import-result-count").textContent=number(result.result.imported_count);
    $("import-backup-id").textContent=result.result.batch_id;
