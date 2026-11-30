@@ -1,6 +1,6 @@
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "../../data/supabase-config.js";
 import {
-  isNativeApp, initLocalStock, localStockApi, syncLocalStockIfNeeded, getLocalInventoryCount,
+  isNativeApp, initLocalStock, localStockApi, syncLocalStockIfNeeded, hasFreshLocalInventory, getLocalInventoryCount,
   updateLocalPrices, markPriceSynced, upsertRemoteItem, saveNativeSession,
   restoreNativeSession, clearNativeSession
 } from "./local-stock.js";
@@ -56,8 +56,21 @@ async function api(action, payload = {}) {
     }
   }
 
-  // While online, Supabase is the source of truth. Do not let an old or
-  // partially synchronized SQLite snapshot hide current inventory data.
+  // Serve a recently synchronized local copy immediately on Android.
+  // This avoids a network round-trip on each page transition while keeping
+  // the cache window short; pending local price edits remain visible as well.
+  if (isNativeApp && LOCAL_ACTIONS.has(action) && navigator.onLine) {
+    try {
+      if (await hasFreshLocalInventory(60 * 1000)) {
+        const local = await localStockApi(action, payload);
+        if (local !== null) return local;
+      }
+    } catch (localError) {
+      console.warn("Fresh local inventory unavailable; using Supabase:", localError);
+    }
+  }
+
+  // When offline, use the local inventory if a complete snapshot exists.
   if (isNativeApp && LOCAL_ACTIONS.has(action) && !navigator.onLine) {
     try {
       await initLocalStock();
