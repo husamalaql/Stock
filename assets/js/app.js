@@ -1,193 +1,39 @@
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "../../data/supabase-config.js";
-import {
-  isNativeApp, initLocalStock, localStockApi, replaceRemoteInventory, replaceLocalInventory,
-  hasLocalInventorySnapshot, getLocalSyncStatus,
-  syncLocalStockFromServer, syncLocalChangesToServer,
-  upsertRemoteItem, saveNativeSession,
-  restoreNativeSession, clearNativeSession
-} from "./local-stock.js";
+import { isNativeApp, initLocalStock, localStockApi } from "./local-stock.js";
 
-const API = SUPABASE_URL + "/functions/v1/stock-api";
-const $ = (id) => document.getElementById(id);
+const $ =const $ = (id) => document.getElementById(id);
 const money = (v) => new Intl.NumberFormat("en-US",{maximumFractionDigits:2}).format(Number(v||0)) + " ر.ي";
 const number = (v) => new Intl.NumberFormat("en-US",{maximumFractionDigits:0}).format(Number(v||0));
-const token = () => sessionStorage.getItem("stock_session") || localStorage.getItem("stock_session") || "";
+const token=()=>sessionStorage.getItem("stock_session")||"";
+async function api(action,payload={}){await initLocalStock();return localStockApi(action,{...payload,sessionId:token()});}
 
-async function remoteApi(action, payload = {}) {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 12000);
-  try {
-    const response = await fetch(API, {
-      method:"POST",
-      headers:{"Content-Type":"application/json","apikey":SUPABASE_PUBLISHABLE_KEY,...(token()?{"Authorization":"Bearer "+token()}:{})},
-      body:JSON.stringify({action,...payload}),
-      signal:controller.signal
-    });
-    const data = await response.json().catch(()=>({error:"تعذّر قراءة استجابة الخادم."}));
-    if (!response.ok) {
-      if (response.status === 401 && action !== "login") {
-        sessionStorage.removeItem("stock_session");
-        sessionStorage.removeItem("stock_is_admin");
-        localStorage.removeItem("stock_session");
-        localStorage.removeItem("stock_is_admin");
-        clearNativeSession().catch(()=>{});
-        location.href = "index.html";
-      }
-      throw new Error(data.error || "حدث خطأ غير متوقع.");
-    }
-    return data;
-  } finally {
-    clearTimeout(timeout);
-  }
-}
-const LOCAL_ACTIONS = new Set(["search","summary","analysis","filtered_items","filter_options","item"]);
-async function api(action, payload = {}) {
-  if (isNativeApp && action === "import_inventory") {
-    if (!navigator.onLine) {
-      const local = await replaceLocalInventory(payload.rows || []);
-      return { local_only: true, result: { imported_count: local.count, batch_id: null } };
-    }
-    const status = await getLocalSyncStatus().catch(() => null);
-    if (status && (status.pendingFullImport || status.pendingCount > 0)) {
-      throw new Error("توجد تعديلات محلية غير مزامنة. استخدم «مزامنة إلى السيرفر» أولاً.");
-    }
-    const remote = await remoteApi(action, payload);
-    try {
-      const snapshot = await remoteApi("inventory_snapshot");
-      if (Array.isArray(snapshot.items) && snapshot.items.length === Number(snapshot.count)) {
-        await replaceRemoteInventory(snapshot.items);
-      }
-    } catch (error) {
-      console.warn("Import succeeded remotely; local refresh can be done manually:", error);
-      remote.local_refresh_pending = true;
-    }
-    return remote;
-  }
-
-  if (isNativeApp && action === "update_prices") {
-    if (!navigator.onLine) {
-      await initLocalStock();
-      return localStockApi(action, payload);
-    }
-    try {
-      const status = await getLocalSyncStatus();
-      if (status.pendingFullImport || status.pendingCount > 0) {
-        throw new Error("توجد تعديلات محلية غير مزامنة. استخدم «مزامنة إلى السيرفر» أولاً.");
-      }
-    } catch (error) {
-      if (String(error.message || "").includes("توجد تعديلات محلية")) throw error;
-      console.warn("Could not inspect local pending changes; saving price online:", error);
-    }
-    const remote = await remoteApi(action, payload);
-    if (remote.item) {
-      try { await upsertRemoteItem(remote.item); }
-      catch (error) { console.warn("Could not refresh local price copy:", error); }
-    }
-    return remote;
-  }
-
-  // Once the user has explicitly downloaded a complete snapshot, SQLite
-  // becomes the fast read source until the next manual "from server" action.
-  if (isNativeApp && LOCAL_ACTIONS.has(action)) {
-    try {
-      if (await hasLocalInventorySnapshot()) return await localStockApi(action, payload);
-    } catch (localError) {
-      console.warn("Local inventory snapshot unavailable:", localError);
-    }
-    if (!navigator.onLine) {
-      throw new Error("لا توجد نسخة محلية مكتملة. اتصل بالإنترنت ثم استخدم «مزامنة من السيرفر».");
-    }
-  }
-
-  try {
-    return await remoteApi(action, payload);
-  } catch (error) {
-    if (isNativeApp && LOCAL_ACTIONS.has(action)) {
-      try {
-        await initLocalStock();
-        const count = await getLocalInventoryCount();
-        if (count > 0) return await localStockApi(action, payload);
-      } catch (localError) {
-        console.warn("Local stock fallback unavailable:", localError);
-      }
-    }
-    throw error;
-  }
-}
-async function prepareNativeStock() {
-  if (!isNativeApp) return false;
-  try {
-    await initLocalStock();
-    return true;
-  } catch (error) {
-    console.warn("Native local inventory unavailable:", error);
-    return false;
-  }
-}
-
-function requireSession(){
+function requireSession(){function requireSession(){
   if(!token()) location.replace("index.html");
 }
 function setupLogout(){
-  const btn=$("logout-btn");
-  if(btn) btn.addEventListener("click",()=>{
-    // Start server-side invalidation, but never let network or native
-    // Preferences delays prevent the user from leaving the dashboard.
-    api("logout").catch(error=>console.warn("Server logout deferred:",error));
-    sessionStorage.removeItem("stock_session");
-    sessionStorage.removeItem("stock_is_admin");
-    localStorage.removeItem("stock_session");
-    localStorage.removeItem("stock_is_admin");
-    clearNativeSession().catch(error=>console.warn("Native session cleanup deferred:",error));
-    location.replace("index.html");
-  });
+ const btn=$("logout-btn");
+ if(btn)btn.addEventListener("click",async()=>{await api("logout").catch(()=>{});sessionStorage.removeItem("stock_session");sessionStorage.removeItem("stock_is_admin");location.replace("index.html");});
 }
-
+let sessionGuardStarted=false,lastActivityWrite=0;
+function endLocalSession(){sessionStorage.removeItem("stock_session");sessionStorage.removeItem("stock_is_admin");location.replace("index.html");}
+function startSessionGuard(){
+ if(sessionGuardStarted)return;sessionGuardStarted=true;
+ const activity=()=>{if(Date.now()-lastActivityWrite<10000)return;lastActivityWrite=Date.now();api("touch_session").then(r=>{if(!r.valid)endLocalSession();}).catch(()=>endLocalSession());};
+ ["pointerdown","keydown","touchstart","scroll"].forEach(t=>document.addEventListener(t,activity,{passive:true}));
+ setInterval(()=>api("session_status").then(r=>{if(!r.valid)endLocalSession();}).catch(()=>endLocalSession()),15000);
+ if(isNativeApp)import("@capacitor/app").then(({App})=>App.addListener("appStateChange",async({isActive})=>{if(!isActive){await api("logout").catch(()=>{});sessionStorage.removeItem("stock_session");sessionStorage.removeItem("stock_is_admin");}})).catch(()=>{});
+}
 async function initLogin(){
-  const form=$("login-form");
-  const button=$("login-btn");
-  const errorBox=$("login-error");
-
-  // Bind login immediately; native preference restoration must never block the form.
-  $("toggle-password")?.addEventListener("click",()=>{
-    const password=$("password");
-    password.type=password.type==="password"?"text":"password";
-  });
-
-  form?.addEventListener("submit",async(event)=>{
-    event.preventDefault();
-    if(!button||button.disabled)return;
-    const password=$("password")?.value||"";
-    button.disabled=true;
-    button.textContent="جارٍ التحقق...";
-    if(errorBox)errorBox.textContent="";
-    try{
-      const result=await api("login",{password});
-      sessionStorage.setItem("stock_session",result.token);
-      sessionStorage.setItem("stock_is_admin",result.is_admin?"1":"0");
-      localStorage.setItem("stock_session",result.token);
-      // Browser storage is the immediate login source. Do not wait for the
-      // native Preferences bridge before entering the dashboard.
-      if(isNativeApp){
-        saveNativeSession(result.token,result.expires_at,result.is_admin)
-          .catch(storageError=>console.warn("Native session backup unavailable:",storageError));
-      }
-      location.replace("dashboard.html");
-    }catch(error){
-      if(errorBox)errorBox.textContent=error.message||"تعذر تسجيل الدخول.";
-      button.disabled=false;
-      button.textContent="دخول";
-    }
-  });
-
-  // A failed or unavailable native Preferences plugin must not prevent login.
-  try{
-    await restoreNativeSession();
-  }catch(storageError){
-    console.warn("Could not restore native session; continuing with web storage:",storageError);
-  }
-
-  if(token())location.replace("dashboard.html");
+ const form=$("login-form"),button=$("login-btn"),errorBox=$("login-error");
+ try{
+  await initLocalStock();
+  if(token()){const state=await api("session_status");if(state.valid){location.replace("dashboard.html");return;}sessionStorage.removeItem("stock_session");sessionStorage.removeItem("stock_is_admin");}
+ }catch(e){if(errorBox)errorBox.textContent=e.message||"تعذر فتح قاعدة SQLite.";return;}
+ form?.addEventListener("submit",async event=>{
+  event.preventDefault();if(!button||button.disabled)return;
+  const password=$("password")?.value||"";button.disabled=true;button.textContent="جارٍ التحقق...";if(errorBox)errorBox.textContent="";
+  try{const result=await api("login",{password});sessionStorage.setItem("stock_session",result.token);sessionStorage.setItem("stock_is_admin",result.is_admin?"1":"0");location.replace("dashboard.html");}
+  catch(e){if(errorBox)errorBox.textContent=e.message||"تعذر تسجيل الدخول.";button.disabled=false;button.textContent="دخول";}
+ });
 }
 
 function iconSvg(name){
@@ -303,168 +149,32 @@ function setupAnalysisControls(){
  ["sort-modal","filter-modal"].forEach(id=>$(id).addEventListener("click",e=>{if(e.target.id===id)closeModal(id);}));
  document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeModal("sort-modal");closeModal("filter-modal");}});
 }
-async function initManualSyncControls() {
-  if (!isNativeApp) return;
-  const panel = $("sync-controls");
-  const fromButton = $("sync-from-server");
-  const toButton = $("sync-to-server");
-  const statusText = $("sync-status");
-  if (!panel || !fromButton || !toButton || !statusText) return;
-  panel.classList.remove("hidden");
-
-  const refreshStatus = async () => {
-    try {
-      const state = await getLocalSyncStatus();
-      if (state.pendingFullImport) {
-        statusText.textContent = "يوجد استيراد محلي ينتظر الإرسال إلى السيرفر.";
-      } else if (state.needsRefresh) {
-        statusText.textContent = "تم الإرسال إلى السيرفر. استخدم «مزامنة من السيرفر» لتحديث أرقام الأصناف المحلية.";
-      } else if (state.pendingCount) {
-        statusText.textContent = "تعديلات محلية غير مزامنة: " + number(state.pendingCount);
-      } else if (state.count) {
-        statusText.textContent = "النسخة المحلية: " + number(state.count) + " صنف — لا توجد تعديلات معلقة.";
-      } else {
-        statusText.textContent = "لا توجد نسخة محلية. استخدم «مزامنة من السيرفر».";
-      }
-    } catch (error) {
-      statusText.textContent = "تعذّر قراءة حالة SQLite.";
-      console.warn("Local sync status unavailable:", error);
-    }
-  };
-
-  const run = async (button, operation, successMessage) => {
-    if (button.disabled) return;
-    if (!navigator.onLine) {
-      statusText.textContent = "لا يوجد اتصال بالإنترنت.";
-      return;
-    }
-    fromButton.disabled = true;
-    toButton.disabled = true;
-    fromButton.textContent = "جارٍ التنفيذ...";
-    toButton.textContent = "جارٍ التنفيذ...";
-    statusText.textContent = "جارٍ تنفيذ المزامنة. لا تغلق التطبيق...";
-    try {
-      const result = await operation();
-      if (result.fullImport) {
-        statusText.textContent = "تم إرسال " + number(result.count) + " صنف إلى السيرفر." +
-          (result.batchId ? " رقم النسخة الاحتياطية: " + result.batchId : "") +
-          (result.refreshed ? " وتم تحديث SQLite." : " حدّث النسخة المحلية من السيرفر عند الحاجة.");
-      } else if (typeof result.synced === "number") {
-        statusText.textContent = result.synced
-          ? "تم إرسال " + number(result.synced) + " تعديل إلى السيرفر."
-          : "لا توجد تعديلات محلية لإرسالها.";
-      } else {
-        statusText.textContent = successMessage(result);
-      }
-      await refreshStatus();
-      if (result.fullImport) {
-        statusText.textContent = "تم إرسال " + number(result.count) + " صنف إلى السيرفر." +
-          (result.batchId ? " النسخة الاحتياطية: " + result.batchId + "." : ".") +
-          (result.refreshed ? " تم تحديث SQLite أيضاً." : " اضغط «مزامنة من السيرفر» لتحديث SQLite.");
-      } else if (button === fromButton) {
-        statusText.textContent = "تم تنزيل " + number(result.count) + " صنف من السيرفر إلى SQLite.";
-      } else if (result.synced > 0) {
-        statusText.textContent = "تم إرسال " + number(result.synced) + " تعديل إلى السيرفر.";
-      }
-    } catch (error) {
-      statusText.textContent = error.message || "فشلت المزامنة.";
-    } finally {
-      fromButton.disabled = false;
-      toButton.disabled = false;
-      fromButton.textContent = "مزامنة من السيرفر";
-      toButton.textContent = "مزامنة إلى السيرفر";
-    }
-  };
-
-  fromButton.addEventListener("click", () => run(
-    fromButton,
-    () => syncLocalStockFromServer(remoteApi),
-    result => "تم تنزيل " + number(result.count) + " صنف من السيرفر إلى SQLite."
-  ));
-  toButton.addEventListener("click", () => run(
-    toButton,
-    () => syncLocalChangesToServer(remoteApi),
-    () => "اكتملت المزامنة إلى السيرفر."
-  ));
-  await refreshStatus();
-}
-
 async function initDashboard(){
-  // Bind every dashboard control before any asynchronous native or network work.
-  setupLogout();
-  setupAnalysisControls();
-
-  const input=$("search-input"),grid=$("results-grid"),status=$("search-status"),count=$("result-count");
-  let timer;
-  async function search(){
-    const q=input.value.trim();
-    if(!q){grid.innerHTML="";status.textContent="";count.textContent="";return;}
-    status.textContent="";count.textContent="";grid.innerHTML="";
-    try{
-      const result=await api("search",{query:q});
-      grid.innerHTML=result.items.length?result.items.map(renderCard).join(""):'<div class="empty-state">لا توجد أصناف مطابقة لعبارة البحث.</div>';
-      count.textContent=number(result.items.length)+" نتيجة";
-      grid.querySelectorAll(".result-card").forEach(card=>{
-        const open=()=>location.href="item.html?id="+encodeURIComponent(card.dataset.id);
-        card.addEventListener("click",open);card.addEventListener("keydown",e=>{if(e.key==="Enter")open();});
-      });
-    }catch(error){status.textContent=error.message;}
-  }
-  input?.addEventListener("input",()=>{clearTimeout(timer);timer=setTimeout(search,250);});
-  initScanner(input);
-
-  // A token written by the login page is already available in browser storage.
-  // Only attempt Preferences restoration when no browser token exists, and cap
-  // the wait so a stalled native bridge cannot freeze the dashboard.
-  if(!token()){
-    try{
-      await Promise.race([
-        restoreNativeSession(),
-        new Promise(resolve=>setTimeout(resolve,3000))
-      ]);
-    }catch(error){
-      console.warn("Native session restore unavailable:",error);
-    }
-  }
-  if(!token()){
-    requireSession();
-    return;
-  }
-
-  // Admin visibility is independent of inventory rendering; do not make the
-  // first data requests wait for this extra network round-trip.
-  const settingsButton = $("settings-link");
-  if (settingsButton) {
-    settingsButton.classList.toggle("hidden", sessionStorage.getItem("stock_is_admin") !== "1");
-  }
-  if (navigator.onLine) {
-    api("admin_status").then(access => {
-      sessionStorage.setItem("stock_is_admin", access.is_admin ? "1" : "0");
-      if (settingsButton) settingsButton.classList.toggle("hidden", !access.is_admin);
-    }).catch(error => console.warn("Could not verify admin access:", error));
-  }
-
-  prepareNativeStock().then(() => initManualSyncControls())
-    .catch(error => console.warn("Native stock preparation deferred:", error));
-
-  // Load inventory and analysis independently; a slow summary must not block controls.
-  loadAnalysis();
-  try{
-    const result=await api("summary");
-    const s=result.summary.overall;
-    $("stats-grid").innerHTML=[
-      statCard("عدد الأصناف",number(s.items),"عدد السجلات في الجرد","inventory"),
-      statCard("إجمالي الكمية",number(s.quantity),"إجمالي الوحدات المتوفرة","boxes"),
-      statCard("إجمالي التكلفة",money(s.total_cost),"قيمة المخزون بالتكلفة","cost"),
-      statCard("إجمالي قيمة البيع",money(s.total_sale_price),"قيمة المخزون بسعر البيع","sales"),
-      statCard("إجمالي قيمة التخفيض",money(s.total_discount_price),"قيمة المخزون بسعر التخفيض","discount"),
-      statCard("إجمالي الكميات الداخلة",number(s.qty_in),"مجموع حركة الإدخال","in"),
-      statCard("إجمالي الكميات الخارجة",number(s.qty_out),"مجموع حركة الإخراج","out"),
-      statCard("إجمالي الكمية السالبة",number(s.negative_qty),"الكمية المسجلة بالسالب","negative")
-    ].join("");
-  }catch(error){
-    $("stats-grid").innerHTML='<div class="loading-card">'+escapeHtml(error.message)+'</div>';
-  }
+ if(!await ensurePageSession())return;
+ setupLogout();setupAnalysisControls();
+ const input=$("search-input"),grid=$("results-grid"),status=$("search-status"),count=$("result-count");let timer;
+ async function search(){
+  const q=input.value.trim();if(!q){grid.innerHTML="";status.textContent="";count.textContent="";return;}
+  status.textContent="";count.textContent="";grid.innerHTML="";
+  try{const result=await api("search",{query:q});grid.innerHTML=result.items.length?result.items.map(renderCard).join(""):'<div class="empty-state">لا توجد أصناف مطابقة لعبارة البحث.</div>';count.textContent=number(result.items.length)+" نتيجة";
+   grid.querySelectorAll(".result-card").forEach(card=>{const open=()=>location.href="item.html?id="+encodeURIComponent(card.dataset.id);card.addEventListener("click",open);card.addEventListener("keydown",e=>{if(e.key==="Enter")open();});});
+  }catch(e){status.textContent=e.message;}
+ }
+ input?.addEventListener("input",()=>{clearTimeout(timer);timer=setTimeout(search,250);});initScanner(input);
+ const settingsButton=$("settings-link");if(settingsButton)settingsButton.classList.toggle("hidden",sessionStorage.getItem("stock_is_admin")!=="1");
+ loadAnalysis();
+ try{const result=await api("summary"),s=result.summary.overall;
+  $("stats-grid").innerHTML=[
+   statCard("عدد الأصناف",number(s.items),"عدد السجلات في الجرد","inventory"),
+   statCard("إجمالي الكمية",number(s.quantity),"إجمالي الوحدات المتوفرة","boxes"),
+   statCard("إجمالي التكلفة",money(s.total_cost),"قيمة المخزون بالتكلفة","cost"),
+   statCard("إجمالي قيمة البيع",money(s.total_sale_price),"قيمة المخزون بسعر البيع","sales"),
+   statCard("إجمالي قيمة التخفيض",money(s.total_discount_price),"قيمة المخزون بسعر التخفيض","discount"),
+   statCard("إجمالي الكميات الداخلة",number(s.qty_in),"مجموع حركة الإدخال","in"),
+   statCard("إجمالي الكميات الخارجة",number(s.qty_out),"مجموع حركة الإخراج","out"),
+   statCard("إجمالي الكمية السالبة",number(s.negative_qty),"الكمية المسجلة بالسالب","negative")
+  ].join("");
+ }catch(e){$("stats-grid").innerHTML='<div class="loading-card">'+escapeHtml(e.message)+'</div>';}
 }
 function showToast(message){
   let toast=$("stock-toast");
@@ -551,26 +261,16 @@ function detailCell(label,value,ltr=false){
   return `<div class="detail-cell"><span>${label}</span><strong class="${ltr?"ltr":""}">${escapeHtml(value)}</strong></div>`;
 }
 async function ensurePageSession(){
-  if(!token()){
-    try{
-      await Promise.race([
-        restoreNativeSession(),
-        new Promise(resolve=>setTimeout(resolve,3000))
-      ]);
-    }catch(error){
-      console.warn("Native session restore unavailable:",error);
-    }
-  }
-  if(!token()){
-    requireSession();
-    return false;
-  }
-  return true;
+ try{
+  await initLocalStock();const id=token();if(!id){requireSession();return false;}
+  const state=await localStockApi("session_status",{sessionId:id});
+  if(!state.valid){sessionStorage.removeItem("stock_session");sessionStorage.removeItem("stock_is_admin");requireSession();return false;}
+  sessionStorage.setItem("stock_is_admin",state.is_admin?"1":"0");startSessionGuard();return true;
+ }catch(e){console.warn("SQLite session check failed:",e);requireSession();return false;}
 }
 async function initItems(){
   setupLogout();
   if(!await ensurePageSession())return;
-  prepareNativeStock().catch(error=>console.warn("Native stock preparation deferred:",error));
   const host=$("filtered-items-grid"),heading=$("filtered-items-title"),count=$("filtered-items-count");
   let filters=[];
   try{
@@ -603,7 +303,6 @@ async function initItems(){
 async function initItem(){
   setupLogout();
   if(!await ensurePageSession())return;
-  prepareNativeStock().catch(error=>console.warn("Native stock preparation deferred:",error));
   const id=new URLSearchParams(location.search).get("id");
   if(!id){$("item-content").innerHTML='<div class="empty-state">لم يتم تحديد الصنف المطلوب.</div>';return;}
   try{
@@ -649,7 +348,7 @@ async function initItem(){
       try{
         const updated=await api("update_prices",{id:item.id,sale_price:salePrice,discount_price:discountPrice});
         Object.assign(item,updated.item);
-        msg.textContent=updated.pending_sync?"تم الحفظ محلياً، وستتم المزامنة عند عودة الاتصال.":"تم الحفظ";msg.className="save-message saved";
+        msg.textContent="تم الحفظ في SQLite";msg.className="save-message saved";
         const totals={"إجمالي سعر البيع":money(item.total_sale_price),"إجمالي سعر التخفيض":money(item.total_discount_price)};
         document.querySelectorAll(".item-detail-table .detail-cell").forEach(cell=>{
           const label=cell.querySelector("span")?.textContent;
@@ -712,99 +411,28 @@ function loadImportSheet(sheetName){
  importMessage("");
 }
 async function initSettings(){
- // Do not let a stalled Capacitor Preferences bridge prevent the import UI
- // from being initialized. Login already stores the session in browser storage.
- if(!token()){
-  try{
-   await Promise.race([
-    restoreNativeSession(),
-    new Promise(resolve=>setTimeout(resolve,3000))
-   ]);
-  }catch(error){
-   console.warn("Native session restore unavailable on settings:",error);
-  }
- }
- requireSession();
- if(!token())return;
- if(navigator.onLine){
-  try{
-   const access=await api("admin_status");
-   sessionStorage.setItem("stock_is_admin",access.is_admin?"1":"0");
-   if(!access.is_admin){location.replace("dashboard.html");return;}
-  }catch(error){
-   importMessage(error.message||"تعذر التحقق من صلاحية المدير. تحقق من الاتصال ثم أعد المحاولة.","error");
-   return;
-  }
- }else if(sessionStorage.getItem("stock_is_admin")!=="1"){
-  importMessage("يلزم التحقق من صلاحية المدير عند الاتصال بالإنترنت قبل الاستيراد دون اتصال.","error");
-  return;
- }
+ if(!await ensurePageSession())return;setupLogout();
+ try{const access=await api("admin_status");if(!access.is_admin){location.replace("dashboard.html");return;}}
+ catch(e){importMessage(e.message||"تعذر التحقق من صلاحية المدير المحلية.","error");return;}
  const fileInput=$("excel-file");
  fileInput?.addEventListener("change",async()=>{
-  const file=fileInput.files?.[0];if(!file)return;
-  $("selected-file-name").textContent=file.name;
-  $("import-file-info").classList.remove("hidden");
-  importMessage("جارٍ قراءة الملف...");
+  const file=fileInput.files?.[0];if(!file)return;$("selected-file-name").textContent=file.name;$("import-file-info").classList.remove("hidden");importMessage("جارٍ قراءة الملف...");
   try{
    if(file.size>15*1024*1024)throw new Error("حجم الملف يتجاوز 15 ميجابايت.");
-   const fileBuffer=typeof file.arrayBuffer==="function"
-    ?await file.arrayBuffer()
-    :await new Promise((resolve,reject)=>{
-      const reader=new FileReader();
-      reader.onload=()=>resolve(reader.result);
-      reader.onerror=()=>reject(reader.error||new Error("تعذرت قراءة الملف من الجهاز."));
-      reader.readAsArrayBuffer(file);
-    });
-   const XLSX=await import("xlsx");
-   importWorkbook=XLSX.read(fileBuffer,{type:"array",cellDates:false});
-   const select=$("worksheet-select");
-   select.innerHTML=importWorkbook.SheetNames.map(name=>'<option value="'+escapeHtml(name)+'">'+escapeHtml(name)+'</option>').join("");
-   $("worksheet-wrap").classList.remove("hidden");
-   loadImportSheet(select.value);
-  }catch(error){importWorkbook=null;importMessage(error.message||"تعذرت قراءة الملف.","error");}
+   const buffer=typeof file.arrayBuffer==="function"?await file.arrayBuffer():await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error||new Error("تعذرت قراءة الملف من الجهاز."));reader.readAsArrayBuffer(file);});
+   const XLSX=await import("xlsx");importWorkbook=XLSX.read(buffer,{type:"array",cellDates:false});
+   const select=$("worksheet-select");select.innerHTML=importWorkbook.SheetNames.map(name=>'<option value="'+escapeHtml(name)+'">'+escapeHtml(name)+'</option>').join("");$("worksheet-wrap").classList.remove("hidden");loadImportSheet(select.value);
+  }catch(e){importWorkbook=null;importMessage(e.message||"تعذرت قراءة الملف.","error");}
  });
  $("worksheet-select")?.addEventListener("change",e=>loadImportSheet(e.target.value));
  $("confirm-import")?.addEventListener("click",async()=>{
-  if(!importData.length)return;
-  const missing=REQUIRED_IMPORT.filter(key=>!Object.values(importMapping).includes(key));
-  if(missing.length){importMessage("أكمل ربط الحقول المطلوبة أولاً.","error");return;}
-  const rows=importData.map((source,index)=>{
-   const target={};
-   Object.entries(importMapping).forEach(([sourceIndex,key])=>{
-    let value=String(source[Number(sourceIndex)]??"").trim();
-    if(NUMERIC_IMPORT.has(key))value=value.replace(/[٬,\s]/g,"").replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[٫]/g,".");
-    if(value!=="")target[key]=value;
-   });
-   target.row_no=target.row_no||String(index+1);
-   return target;
-  });
-  const invalid=rows.filter(row=>REQUIRED_IMPORT.some(key=>!String(row[key]??"").trim()));
-  if(invalid.length){importMessage("يوجد "+invalid.length+" صفاً ينقصه أحد الحقول المطلوبة. صحح الملف ثم أعد اختياره.","error");return;}
-  if(!isNativeApp && !navigator.onLine){
-   importMessage("الاستيراد دون اتصال متاح داخل تطبيق Android فقط.","error");
-   return;
-  }
-  const offlineNative = isNativeApp && !navigator.onLine;
-  const confirmText = offlineNative
-   ? "سيتم استبدال نسخة SQLite المحلية فقط بعد تأكيدك. لن تتغير بيانات السيرفر الآن. عند الاتصال يمكنك إرسالها بزر «مزامنة إلى السيرفر». عدد الصفوف: "+rows.length+". هل تريد المتابعة؟"
-   : (isNativeApp
-      ? "سيتم استبدال جميع بيانات جدول 2026 على السيرفر بعد حفظ نسخة احتياطية تلقائياً، ثم تحديث SQLite في التطبيق. عدد الصفوف: "+rows.length+". هل تريد المتابعة؟"
-      : "سيتم استبدال جميع بيانات جدول 2026 على السيرفر بعد حفظ نسخة احتياطية تلقائياً. عدد الصفوف: "+rows.length+". هل تريد المتابعة؟");
-  if(!confirm(confirmText))return;
-  const button=$("confirm-import");button.disabled=true;button.textContent="جارٍ الاستيراد...";
-  importMessage(offlineNative ? "جارٍ استيراد الملف إلى SQLite..." : "جارٍ استيراد الملف إلى السيرفر...");
-  try{
-   const result=await api("import_inventory",{rows});
-   const imported=number(result.result.imported_count);
-   if(result.local_only){
-    importMessage("تم استيراد "+imported+" صنف إلى SQLite فقط. لم تتغير بيانات السيرفر. عند توفر الإنترنت استخدم «مزامنة إلى السيرفر».","success");
-   }else{
-    importMessage("تم استيراد "+imported+" صنف إلى السيرفر وحفظ النسخة الاحتياطية."+ (result.local_refresh_pending ? " تعذر تحديث SQLite؛ استخدم «مزامنة من السيرفر»." : " وتم تحديث SQLite."),"success");
-   }
-   $("import-result").classList.remove("hidden");
-   $("import-result-count").textContent=imported;
-   $("import-backup-id").textContent=result.result.batch_id || "استيراد محلي — لم تُنشأ نسخة على السيرفر";
-  }catch(error){importMessage(error.message||"فشل الاستيراد. لم تُعتمد العملية.","error");}
+  if(!importData.length)return;const missing=REQUIRED_IMPORT.filter(k=>!Object.values(importMapping).includes(k));if(missing.length){importMessage("أكمل ربط الحقول المطلوبة أولاً.","error");return;}
+  const rows=importData.map((source,index)=>{const target={};Object.entries(importMapping).forEach(([sourceIndex,key])=>{let value=String(source[Number(sourceIndex)]??"").trim();if(NUMERIC_IMPORT.has(key))value=value.replace(/[٬,\s]/g,"").replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[٫]/g,".");if(value!=="")target[key]=value;});target.row_no=target.row_no||String(index+1);return target;});
+  const invalid=rows.filter(row=>REQUIRED_IMPORT.some(k=>!String(row[k]??"").trim()));if(invalid.length){importMessage("يوجد "+invalid.length+" صفاً ينقصه أحد الحقول المطلوبة. صحح الملف ثم أعد اختياره.","error");return;}
+  if(!confirm("سيتم استبدال بيانات الأصناف الحالية في SQLite على هذا الجهاز فقط. لا يمكن التراجع بعد التأكيد. عدد الصفوف: "+rows.length+". هل تريد المتابعة؟"))return;
+  const button=$("confirm-import");button.disabled=true;button.textContent="جارٍ الاستيراد...";importMessage("جارٍ استيراد البيانات إلى SQLite...");
+  try{const result=await api("import_inventory",{rows}),count=number(result.result.imported_count);importMessage("تم استيراد "+count+" صنف إلى قاعدة SQLite المحلية على هذا الجهاز.","success");$("import-result").classList.remove("hidden");$("import-result-count").textContent=count;}
+  catch(e){importMessage(e.message||"فشل الاستيراد. لم تُعتمد العملية.","error");}
   finally{button.textContent="استيراد البيانات";updateImportReadiness();}
  });
 }

@@ -8,12 +8,6 @@
   "plugins": {
     "CapacitorSQLite": {
       "androidIsEncryption": false
-    },
-    "LiveUpdate": {
-      "autoBlockRolledBackBundles": true,
-      "autoDeleteBundles": true,
-      "autoUpdateStrategy": "none",
-      "readyTimeout": 15000
     }
   }
 }

@@ -1,407 +1,152 @@
-
-const DB_NAME = "stock_local";
-const DB_VERSION = 1;
-const COLUMNS = [
-  "id","row_no","group_name","barcode","item_no","item_name","unit","quantity",
-  "cost","total_cost","sale_price","total_sale_price","brand","negative_qty",
-  "qty_in","qty_out","discount_price","total_discount_price","item_category","item_status"
-];
-const NUMERIC = new Set([
-  "id","row_no","quantity","cost","total_cost","sale_price","total_sale_price",
-  "negative_qty","qty_in","qty_out","discount_price","total_discount_price"
-]);
-let sqlite;
-let db;
-let initPromise;
-let Preferences;
-let localSnapshotAvailability;
-async function preferences() {
-  if (!Preferences) Preferences = (await import("@capacitor/preferences")).Preferences;
-  return Preferences;
-}
-export const isNativeApp = !!(window.Capacitor?.isNativePlatform?.() || window.Capacitor?.getPlatform?.() === "android");
-
-export async function initLocalStock() {
-  if (!isNativeApp) return false;
-  if (db) return true;
-  if (initPromise) return initPromise;
-  initPromise = (async () => {
-    const { CapacitorSQLite, SQLiteConnection } = await import("@capacitor-community/sqlite");
-    sqlite = new SQLiteConnection(CapacitorSQLite);
-    const consistency = await sqlite.checkConnectionsConsistency();
-    const connected = (await sqlite.isConnection(DB_NAME, false)).result;
-    db = consistency.result && connected
-      ? await sqlite.retrieveConnection(DB_NAME, false)
-      : await sqlite.createConnection(DB_NAME, false, "no-encryption", DB_VERSION, false);
-    await db.open();
-    await db.execute(
-      "CREATE TABLE IF NOT EXISTS stock_items (" +
-      "id INTEGER PRIMARY KEY NOT NULL,row_no INTEGER,group_name TEXT,barcode TEXT,item_no TEXT," +
-      "item_name TEXT,unit TEXT,quantity REAL,cost REAL,total_cost REAL,sale_price REAL," +
-      "total_sale_price REAL,brand TEXT,negative_qty REAL,qty_in REAL,qty_out REAL," +
-      "discount_price REAL,total_discount_price REAL,item_category TEXT,item_status TEXT," +
-      "pending_sync INTEGER NOT NULL DEFAULT 0,local_updated_at TEXT" +
-      ");" +
-      "CREATE INDEX IF NOT EXISTS idx_stock_barcode ON stock_items(barcode);" +
-      "CREATE INDEX IF NOT EXISTS idx_stock_item_no ON stock_items(item_no);" +
-      "CREATE INDEX IF NOT EXISTS idx_stock_item_name ON stock_items(item_name);"
-    );
-    return true;
-  })().catch(error => {
-    db = null;
-    throw error;
-  }).finally(() => { initPromise = null; });
-  return initPromise;
-}
-
-async function rows(sql, values = []) {
-  const result = await db.query(sql, values);
-  return result.values || [];
-}
-async function run(sql, values = []) {
-  return db.run(sql, values);
-}
-function cleanItem(item) {
-  const result = {};
-  for (const key of COLUMNS) result[key] = item[key] ?? null;
-  return result;
-}
-function rowValues(item) {
-  return COLUMNS.map(key => item[key] ?? null);
-}
-const UPSERT_SQL = "INSERT INTO stock_items (" + COLUMNS.join(",") + ") VALUES (" +
-  COLUMNS.map(() => "?").join(",") + ") ON CONFLICT(id) DO UPDATE SET " +
-  COLUMNS.filter(key => key !== "id").map(key => key + "=excluded." + key).join(",") +
-  " WHERE stock_items.pending_sync=0";
-
-async function writeInventory(items, pendingSync) {
-  await initLocalStock();
-  await db.beginTransaction();
-  try {
-    await db.run("DELETE FROM stock_items", [], false);
-    const chunkSize = 150;
-    for (let i = 0; i < items.length; i += chunkSize) {
-      const set = items.slice(i, i + chunkSize).map(item => ({
-        statement: UPSERT_SQL,
-        values: rowValues(cleanItem(item))
-      }));
-      await db.executeSet(set, false);
-    }
-    if (pendingSync) {
-      await db.run(
-        "UPDATE stock_items SET pending_sync=1,local_updated_at=?",
-        [new Date().toISOString()],
-        false
-      );
-    }
-    await db.commitTransaction();
-  } catch (error) {
-    try { await db.rollbackTransaction(); } catch (_) {}
-    throw error;
-  }
-  return items.length;
-}
-
-export async function replaceRemoteInventory(items) {
-  const count = await writeInventory(items, false);
-  const prefs = await preferences();
-  await prefs.set({ key: "stock_last_sync", value: new Date().toISOString() });
-  await prefs.set({ key: "stock_last_sync_count", value: String(count) });
-  await prefs.remove({ key: "stock_pending_full_import" }).catch(() => {});
-  await prefs.remove({ key: "stock_needs_refresh" }).catch(() => {});
-  await prefs.remove({ key: "stock_has_pending_changes" }).catch(() => {});
-  localSnapshotAvailability = count > 0;
-  return count;
-}
-
-export async function replaceLocalInventory(items) {
-  await initLocalStock();
-  const prefs = await preferences();
-  await prefs.set({ key: "stock_pending_full_import", value: "1" });
-  await prefs.set({ key: "stock_has_pending_changes", value: "1" });
-  const localRows = items.map((item, index) => ({
-    ...item,
-    id: Number(item.id) > 0 ? Number(item.id) : index + 1
-  }));
-  try {
-    const count = await writeInventory(localRows, true);
-    localSnapshotAvailability = count > 0;
-    return { count, pendingSync: true };
-  } catch (error) {
-    await prefs.remove({ key: "stock_pending_full_import" }).catch(() => {});
-    throw error;
-  }
-}
-
-export async function hasPendingFullImport() {
-  const prefs = await preferences();
-  const pending = await prefs.get({ key: "stock_pending_full_import" });
-  return pending.value === "1";
-}
-
-export async function hasLocalInventorySnapshot() {
-  if (!isNativeApp) return false;
-  if (localSnapshotAvailability !== undefined) return localSnapshotAvailability;
-  await initLocalStock();
-  const prefs = await preferences();
-  const [expected, pendingFull, countRow, pendingRows] = await Promise.all([
-    prefs.get({ key: "stock_last_sync_count" }),
-    prefs.get({ key: "stock_pending_full_import" }),
-    rows("SELECT COUNT(*) AS count FROM stock_items"),
-    rows("SELECT COUNT(*) AS count FROM stock_items WHERE pending_sync=1")
-  ]);
-  const count = Number(countRow[0]?.count || 0);
-  const pending = Number(pendingRows[0]?.count || 0);
-  localSnapshotAvailability = count > 0 && (
-    pendingFull.value === "1" ||
-    pending > 0 ||
-    Number(expected.value || 0) === count
+import seedData from "../../data/local-seed.json";
+const DB_NAME="stock_local",DB_VERSION=2,SESSION_TIMEOUT_MS=300000;
+const COLUMNS=["id","row_no","group_name","barcode","item_no","item_name","unit","quantity","cost","total_cost","sale_price","total_sale_price","brand","negative_qty","qty_in","qty_out","discount_price","total_discount_price","item_category","item_status"];
+const NUMERIC=new Set(["id","row_no","quantity","cost","total_cost","sale_price","total_sale_price","negative_qty","qty_in","qty_out","discount_price","total_discount_price"]);
+const DIMENSIONS=["item_category","group_name","brand","item_status"];
+let sqlite,db,initPromise,bcryptPromise;
+export const isNativeApp=!!(window.Capacitor?.isNativePlatform?.()||window.Capacitor?.getPlatform?.()==="android");
+async function bcrypt(){if(!bcryptPromise)bcryptPromise=import("bcryptjs").then(m=>m.default||m);return bcryptPromise;}
+export async function initLocalStock(){
+ if(!isNativeApp)throw new Error("يجب تشغيل Stock داخل تطبيق Android لاستخدام قاعدة SQLite المحلية.");
+ if(db)return true;if(initPromise)return initPromise;
+ initPromise=(async()=>{
+  const {CapacitorSQLite,SQLiteConnection}=await import("@capacitor-community/sqlite");
+  sqlite=new SQLiteConnection(CapacitorSQLite);
+  const consistency=await sqlite.checkConnectionsConsistency(),connected=(await sqlite.isConnection(DB_NAME,false)).result;
+  db=consistency.result&&connected?await sqlite.retrieveConnection(DB_NAME,false):await sqlite.createConnection(DB_NAME,false,"no-encryption",DB_VERSION,false);
+  await db.open();
+  await db.execute(
+   "CREATE TABLE IF NOT EXISTS stock_items (id INTEGER PRIMARY KEY NOT NULL,row_no INTEGER,group_name TEXT,barcode TEXT,item_no TEXT,item_name TEXT,unit TEXT,quantity REAL,cost REAL,total_cost REAL,sale_price REAL,total_sale_price REAL,brand TEXT,negative_qty REAL,qty_in REAL,qty_out REAL,discount_price REAL,total_discount_price REAL,item_category TEXT,item_status TEXT);" +
+   "CREATE TABLE IF NOT EXISTS users (user_id INTEGER PRIMARY KEY NOT NULL,username TEXT NOT NULL UNIQUE,password_hash TEXT NOT NULL,user_status INTEGER NOT NULL DEFAULT 1,is_admin INTEGER NOT NULL DEFAULT 0);" +
+   "CREATE TABLE IF NOT EXISTS pass_log (id INTEGER PRIMARY KEY NOT NULL,user_id INTEGER NOT NULL,login_date TEXT NOT NULL,login_time TEXT NOT NULL);" +
+   "CREATE TABLE IF NOT EXISTS app_sessions (session_id TEXT PRIMARY KEY NOT NULL,user_id INTEGER NOT NULL,created_at TEXT NOT NULL,last_activity TEXT NOT NULL,active INTEGER NOT NULL DEFAULT 1);" +
+   "CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY NOT NULL,value TEXT NOT NULL);" +
+   "CREATE INDEX IF NOT EXISTS idx_stock_barcode ON stock_items(barcode);" +
+   "CREATE INDEX IF NOT EXISTS idx_stock_item_no ON stock_items(item_no);" +
+   "CREATE INDEX IF NOT EXISTS idx_stock_item_name ON stock_items(item_name);" +
+   "CREATE INDEX IF NOT EXISTS idx_pass_log_user ON pass_log(user_id);"
   );
-  return localSnapshotAvailability;
-}
-
-export async function getLocalSyncStatus() {
-  await initLocalStock();
-  const prefs = await preferences();
-  const [count, pendingRows, pendingFullImport, needsRefresh] = await Promise.all([
-    getLocalInventoryCount(),
-    rows("SELECT COUNT(*) AS count FROM stock_items WHERE pending_sync=1"),
-    hasPendingFullImport(),
-    prefs.get({ key: "stock_needs_refresh" })
-  ]);
-  return {
-    count,
-    pendingCount: Number(pendingRows[0]?.count || 0),
-    pendingFullImport,
-    needsRefresh: needsRefresh.value === "1"
-  };
-}
-
-export async function getPendingPriceChanges() {
-  await initLocalStock();
-  return rows("SELECT id,sale_price,discount_price,local_updated_at FROM stock_items WHERE pending_sync=1 ORDER BY local_updated_at,id");
-}
-export async function upsertRemoteItem(item) {
-  await initLocalStock();
-  await run(UPSERT_SQL, rowValues(cleanItem(item)));
-}
-export async function markPriceSynced(id, localUpdatedAt = null) {
-  if (localUpdatedAt) await run("UPDATE stock_items SET pending_sync=0 WHERE id=? AND local_updated_at=?", [id, localUpdatedAt]);
-  else await run("UPDATE stock_items SET pending_sync=0 WHERE id=?", [id]);
-}
-export async function updateLocalPrices(id, salePrice, discountPrice) {
-  await initLocalStock();
-  const before = (await rows("SELECT * FROM stock_items WHERE id=? LIMIT 1", [id]))[0];
-  if (!before) throw new Error("الصنف غير موجود في قاعدة البيانات المحلية.");
-  const quantity = Number(before.quantity || 0);
-  await run(
-    "UPDATE stock_items SET sale_price=?,discount_price=?,total_sale_price=?,total_discount_price=?," +
-    "pending_sync=1,local_updated_at=? WHERE id=?",
-    [salePrice, discountPrice, salePrice * quantity, discountPrice * quantity, new Date().toISOString(), id]
-  );
-  const prefs = await preferences();
-  await prefs.set({ key: "stock_has_pending_changes", value: "1" });
-  localSnapshotAvailability = true;
-  return (await rows("SELECT * FROM stock_items WHERE id=? LIMIT 1", [id]))[0];
-}
-async function allItems() {
-  return rows("SELECT * FROM stock_items ORDER BY row_no,id");
-}
-function sumItems(items) {
-  const result = { items: items.length, quantity: 0, qty_in: 0, qty_out: 0, negative_qty: 0,
-    total_cost: 0, total_sale_price: 0, total_discount_price: 0 };
-  for (const item of items) {
-    for (const key of ["quantity","qty_in","qty_out","negative_qty","total_cost","total_sale_price","total_discount_price"]) {
-      result[key] += Number(item[key] || 0);
-    }
+  const info=await rows("PRAGMA table_info(stock_items)");
+  if(info.some(c=>c.name==="pending_sync"||c.name==="local_updated_at")){
+   await db.execute("CREATE TABLE stock_items_clean (id INTEGER PRIMARY KEY NOT NULL,row_no INTEGER,group_name TEXT,barcode TEXT,item_no TEXT,item_name TEXT,unit TEXT,quantity REAL,cost REAL,total_cost REAL,sale_price REAL,total_sale_price REAL,brand TEXT,negative_qty REAL,qty_in REAL,qty_out REAL,discount_price REAL,total_discount_price REAL,item_category TEXT,item_status TEXT);" +
+    "INSERT INTO stock_items_clean ("+COLUMNS.join(",")+") SELECT "+COLUMNS.join(",")+" FROM stock_items;DROP TABLE stock_items;ALTER TABLE stock_items_clean RENAME TO stock_items;" +
+    "CREATE INDEX IF NOT EXISTS idx_stock_barcode ON stock_items(barcode);CREATE INDEX IF NOT EXISTS idx_stock_item_no ON stock_items(item_no);CREATE INDEX IF NOT EXISTS idx_stock_item_name ON stock_items(item_name);");
   }
-  for (const key of ["total_cost","total_sale_price","total_discount_price"]) result[key] = Math.round(result[key] * 100) / 100;
-  return result;
+  await seedInitialData();return true;
+ })().catch(e=>{db=null;throw e;}).finally(()=>{initPromise=null;});
+ return initPromise;
 }
-function dimValue(item, dimension) {
-  const column = dimension;
-  const value = String(item[column] ?? "").trim();
-  return value || (dimension === "item_category" ? "غير مصنف" : "غير محدد");
+async function rows(sql,values=[]){const r=await db.query(sql,values);return r.values||[];}
+async function run(sql,values=[]){return db.run(sql,values);}
+function cleanItem(item,index=0){
+ const x={};for(const k of COLUMNS){let v=item[k]??null;if(NUMERIC.has(k)&&v!==null&&v!=="")v=Number(v);x[k]=v;}
+ if(!(Number(x.id)>0))x.id=index+1;x.row_no=Number(x.row_no)||index+1;
+ x.quantity=Number(x.quantity||0);x.cost=Number(x.cost||0);x.sale_price=Number(x.sale_price||0);x.discount_price=Number(x.discount_price||0);
+ x.total_cost=item.total_cost==null||item.total_cost===""?x.cost*x.quantity:Number(item.total_cost||0);
+ x.total_sale_price=item.total_sale_price==null||item.total_sale_price===""?x.sale_price*x.quantity:Number(item.total_sale_price||0);
+ x.total_discount_price=item.total_discount_price==null||item.total_discount_price===""?x.discount_price*x.quantity:Number(item.total_discount_price||0);
+ return x;
 }
-function applyFilters(items, filters = []) {
-  return items.filter(item => filters.every(filter => dimValue(item, filter.dimension) === filter.value));
+const UPSERT="INSERT INTO stock_items ("+COLUMNS.join(",")+") VALUES ("+COLUMNS.map(()=>"?").join(",")+") ON CONFLICT(id) DO UPDATE SET "+COLUMNS.filter(k=>k!=="id").map(k=>k+"=excluded."+k).join(",");
+function valuesOf(item){return COLUMNS.map(k=>item[k]??null);}
+async function writeInventory(items){
+ await db.beginTransaction();
+ try{
+  await db.run("DELETE FROM stock_items",[],false);
+  for(let i=0;i<items.length;i+=150)await db.executeSet(items.slice(i,i+150).map((x,j)=>({statement:UPSERT,values:valuesOf(cleanItem(x,i+j))})),false);
+  await db.commitTransaction();
+ }catch(e){try{await db.rollbackTransaction();}catch(_){}throw e;}
+ return items.length;
 }
-function aggregate(items, dimensions) {
-  const map = new Map();
-  for (const item of items) {
-    const values = dimensions.map(d => dimValue(item, d));
-    const key = JSON.stringify(values);
-    if (!map.has(key)) map.set(key, []);
-    map.get(key).push(item);
-  }
-  const nodes = Array.from(map.entries()).map(([key, group]) => {
-    const values = JSON.parse(key);
-    return {
-      name: values.join(" "),
-      filters: dimensions.map((dimension, i) => ({ dimension, value: values[i] })),
-      ...sumItems(group)
-    };
-  }).sort((a,b) => b.quantity - a.quantity || a.name.localeCompare(b.name, "ar"));
-  return { dimensions, nodes, overall: sumItems(items), count: items.length };
+async function seedInitialData(){
+ if((await rows("SELECT value FROM app_meta WHERE key='initial_seed_v1' LIMIT 1")).length)return;
+ const inventoryCount=Number((await rows("SELECT COUNT(*) AS count FROM stock_items"))[0]?.count||0);
+ const usersCount=Number((await rows("SELECT COUNT(*) AS count FROM users"))[0]?.count||0);
+ const logsCount=Number((await rows("SELECT COUNT(*) AS count FROM pass_log"))[0]?.count||0);
+ if(!inventoryCount&&seedData.inventory?.length)await writeInventory(seedData.inventory);
+ if(!usersCount&&seedData.users?.length)await db.executeSet(seedData.users.map(u=>({statement:"INSERT OR IGNORE INTO users (user_id,username,password_hash,user_status,is_admin) VALUES (?,?,?,?,?)",values:[Number(u.user_id),String(u.username),String(u.password_hash),u.user_status?1:0,u.is_admin?1:0]})),true);
+ if(!logsCount&&seedData.loginLogs?.length)await db.executeSet(seedData.loginLogs.map(l=>({statement:"INSERT OR IGNORE INTO pass_log (id,user_id,login_date,login_time) VALUES (?,?,?,?)",values:[Number(l.id),Number(l.user_id),String(l.login_date),String(l.login_time)]})),true);
+ await run("INSERT OR REPLACE INTO app_meta (key,value) VALUES ('initial_seed_v1',?)",[String(seedData.exportedAt||"imported")]);
 }
-
-export async function localStockApi(action, payload = {}) {
-  if (!isNativeApp || !db) return null;
-  if (action === "search") {
-    const q = String(payload.query || "").trim();
-    if (!q) return { items: [] };
-    const like = "%" + q.replace(/[\\%_]/g, "\\$&") + "%";
-    const found = await rows(
-      "SELECT * FROM stock_items WHERE barcode LIKE ? ESCAPE '\\' OR item_no LIKE ? ESCAPE '\\' " +
-      "OR item_name LIKE ? ESCAPE '\\' OR brand LIKE ? ESCAPE '\\' OR item_category LIKE ? ESCAPE '\\' " +
-      "OR group_name LIKE ? ESCAPE '\\' ORDER BY row_no LIMIT 80",
-      [like,like,like,like,like,like]
-    );
-    return { items: found };
-  }
-  if (action === "item") {
-    const item = (await rows("SELECT * FROM stock_items WHERE id=? LIMIT 1", [Number(payload.id)]))[0];
-    if (!item) throw new Error("الصنف غير موجود محلياً. اتصل بالإنترنت لمزامنة الأصناف.");
-    return { item };
-  }
-  if (action === "update_prices") {
-    const item = await updateLocalPrices(Number(payload.id), Number(payload.sale_price), Number(payload.discount_price));
-    return { item, pending_sync: true, message: "تم الحفظ محلياً، وستتم المزامنة عند عودة الاتصال." };
-  }
-  const inventory = await allItems();
-  if (action === "summary") return { summary: { overall: sumItems(inventory) }, count: inventory.length };
-  if (action === "filtered_items") {
-    const found = applyFilters(inventory, payload.filters || []);
-    return { items: found, count: found.length };
-  }
-  if (action === "analysis") {
-    const filtered = applyFilters(inventory, payload.filters || []);
-    return aggregate(filtered, payload.dimensions || ["item_category"]);
-  }
-  if (action === "filter_options") {
-    const filtered = applyFilters(inventory, payload.filters || []);
-    const query = String(payload.query || "").toLocaleLowerCase();
-    const used = new Set((payload.filters || []).map(f => f.dimension));
-    const options = [];
-    for (const dimension of ["item_category","group_name","brand","item_status"]) {
-      if (used.has(dimension)) continue;
-      const values = new Set(filtered.map(item => dimValue(item, dimension))
-        .filter(value => value.toLocaleLowerCase().includes(query)));
-      Array.from(values).sort((a,b) => a.localeCompare(b, "ar")).slice(0,12)
-        .forEach(value => options.push({ dimension, value }));
-    }
-    return { options };
-  }
-  return null;
+function adenDateParts(){
+ const n=new Date();
+ return {date:new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Aden",year:"numeric",month:"2-digit",day:"2-digit"}).format(n),
+ time:new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Aden",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).format(n)};
 }
-
-export async function syncLocalStockFromServer(apiCall) {
-  if (!isNativeApp) throw new Error("مزامنة SQLite متاحة داخل تطبيق Android فقط.");
-  if (!navigator.onLine) throw new Error("اتصل بالإنترنت أولاً ثم أعد المحاولة.");
-  const status = await getLocalSyncStatus();
-  if (!status.needsRefresh && (status.pendingFullImport || status.pendingCount > 0)) {
-    throw new Error("توجد تعديلات محلية لم تُرسل بعد. استخدم «مزامنة إلى السيرفر» أولاً حتى لا تفقدها.");
-  }
-  const snapshot = await apiCall("inventory_snapshot");
-  if (!Array.isArray(snapshot.items) || snapshot.items.length !== Number(snapshot.count)) {
-    throw new Error("بيانات السيرفر غير مكتملة؛ لم يتم تغيير النسخة المحلية.");
-  }
-  await replaceRemoteInventory(snapshot.items);
-  return { count: snapshot.items.length };
+function makeSessionId(){const b=new Uint8Array(32);crypto.getRandomValues(b);return Array.from(b).map(x=>x.toString(16).padStart(2,"0")).join("");}
+async function sessionUser(id,touch=false){
+ if(!id)return null;
+ const s=(await rows("SELECT s.session_id,s.user_id,s.last_activity,u.username,u.user_status,u.is_admin FROM app_sessions s JOIN users u ON u.user_id=s.user_id WHERE s.session_id=? AND s.active=1 LIMIT 1",[id]))[0];
+ if(!s||!Number(s.user_status)){await run("DELETE FROM app_sessions WHERE session_id=?",[id]);return null;}
+ const elapsed=Date.now()-Date.parse(s.last_activity);
+ if(!Number.isFinite(elapsed)||elapsed>=SESSION_TIMEOUT_MS){await run("DELETE FROM app_sessions WHERE session_id=?",[id]);return null;}
+ if(touch)await run("UPDATE app_sessions SET last_activity=? WHERE session_id=?",[new Date().toISOString(),id]);
+ return s;
 }
-
-export async function syncLocalChangesToServer(apiCall) {
-  if (!isNativeApp) throw new Error("مزامنة SQLite متاحة داخل تطبيق Android فقط.");
-  if (!navigator.onLine) throw new Error("اتصل بالإنترنت أولاً ثم أعد المحاولة.");
-  await initLocalStock();
-  const prefs = await preferences();
-  const pendingFullImport = await hasPendingFullImport();
-
-  if (pendingFullImport) {
-    const localItems = await allItems();
-    if (!localItems.length) throw new Error("لا توجد بيانات محلية لإرسالها إلى السيرفر.");
-    const rowsToSend = localItems.map(({ id, ...item }) => item);
-    const result = await apiCall("import_inventory", { rows: rowsToSend });
-    await run("UPDATE stock_items SET pending_sync=0,local_updated_at=NULL");
-    await prefs.remove({ key: "stock_pending_full_import" });
-    await prefs.remove({ key: "stock_has_pending_changes" });
-    await prefs.remove({ key: "stock_last_sync_count" });
-    await prefs.set({ key: "stock_needs_refresh", value: "1" });
-    localSnapshotAvailability = false;
-    let refreshed = false;
-    try {
-      const snapshot = await apiCall("inventory_snapshot");
-      if (Array.isArray(snapshot.items) && snapshot.items.length === Number(snapshot.count)) {
-        await replaceRemoteInventory(snapshot.items);
-        refreshed = true;
-      }
-    } catch (error) {
-      console.warn("Server import succeeded; local ID refresh deferred:", error);
-    }
-    return {
-      fullImport: true,
-      count: Number(result.result?.imported_count || localItems.length),
-      batchId: result.result?.batch_id || null,
-      refreshed
-    };
-  }
-
-  const pending = await getPendingPriceChanges();
-  let synced = 0;
-  for (const change of pending) {
-    const result = await apiCall("update_prices", {
-      id: change.id,
-      sale_price: change.sale_price,
-      discount_price: change.discount_price
-    });
-    await markPriceSynced(change.id, change.local_updated_at);
-    if (result.item) await upsertRemoteItem(result.item);
-    synced++;
-  }
-  if (synced) {
-    const remaining = await rows("SELECT COUNT(*) AS count FROM stock_items WHERE pending_sync=1");
-    if (Number(remaining[0]?.count || 0) === 0) {
-      await prefs.remove({ key: "stock_has_pending_changes" }).catch(() => {});
-    }
-  }
-  return { fullImport: false, synced };
+async function login(password){
+ const entered=String(password||"");if(!entered||entered.length>256)throw new Error("أدخل كلمة المرور.");
+ const active=await rows("SELECT user_id,username,password_hash,user_status,is_admin FROM users WHERE user_status=1"),lib=await bcrypt(),matches=[];
+ for(const u of active)if(await lib.compare(entered,u.password_hash))matches.push(u);
+ if(matches.length!==1)throw new Error("كلمة المرور غير صحيحة أو الحساب غير مفعّل.");
+ const u=matches[0],id=makeSessionId(),now=new Date().toISOString();
+ await run("INSERT INTO app_sessions (session_id,user_id,created_at,last_activity,active) VALUES (?,?,?,?,1)",[id,Number(u.user_id),now,now]);
+ const dt=adenDateParts();await run("INSERT INTO pass_log (user_id,login_date,login_time) VALUES (?,?,?)",[Number(u.user_id),dt.date,dt.time]);
+ return {token:id,is_admin:!!Number(u.is_admin),expires_at:new Date(Date.now()+SESSION_TIMEOUT_MS).toISOString()};
 }
-
-export async function saveNativeSession(token, expiresAt, isAdmin = false) {
-  if (!isNativeApp) return;
-  const prefs = await preferences();
-  await prefs.set({ key: "stock_session", value: token });
-  await prefs.set({ key: "stock_session_expiry", value: expiresAt || "" });
-  await prefs.set({ key: "stock_is_admin", value: isAdmin ? "1" : "0" });
+function sumItems(items){
+ const r={items:items.length,quantity:0,qty_in:0,qty_out:0,negative_qty:0,total_cost:0,total_sale_price:0,total_discount_price:0};
+ for(const x of items)for(const k of ["quantity","qty_in","qty_out","negative_qty","total_cost","total_sale_price","total_discount_price"])r[k]+=Number(x[k]||0);
+ for(const k of ["total_cost","total_sale_price","total_discount_price"])r[k]=Math.round(r[k]*100)/100;return r;
 }
-export async function restoreNativeSession() {
-  if (!isNativeApp) return;
-  const prefs = await preferences();
-  const [saved, expiry, admin] = await Promise.all([
-    prefs.get({ key: "stock_session" }),
-    prefs.get({ key: "stock_session_expiry" }),
-    prefs.get({ key: "stock_is_admin" })
-  ]);
-  if (saved.value && expiry.value && Date.parse(expiry.value) > Date.now()) {
-    sessionStorage.setItem("stock_session", saved.value);
-    sessionStorage.setItem("stock_is_admin", admin.value === "1" ? "1" : "0");
-  } else {
-    await clearNativeSession();
-  }
+function dimValue(x,d){const v=String(x[d]??"").trim();return v||(d==="item_category"?"غير مصنف":"غير محدد");}
+function applyFilters(items,filters=[]){return items.filter(x=>filters.every(f=>dimValue(x,f.dimension)===f.value));}
+function validFilters(fs){return Array.isArray(fs)&&fs.length<=4&&fs.every((f,i)=>f&&DIMENSIONS.includes(f.dimension)&&typeof f.value==="string"&&f.value.trim()&&fs.findIndex(x=>x.dimension===f.dimension)===i);}
+function aggregate(items,dims){
+ const groups=new Map();for(const x of items){const vs=dims.map(d=>dimValue(x,d)),k=JSON.stringify(vs);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(x);}
+ const nodes=Array.from(groups.entries()).map(([k,g])=>{const vs=JSON.parse(k);return {name:vs.join(" "),filters:dims.map((dimension,i)=>({dimension,value:vs[i]})),...sumItems(g)};}).sort((a,b)=>b.quantity-a.quantity||a.name.localeCompare(b.name,"ar"));
+ return {dimensions:dims,nodes,overall:sumItems(items),count:items.length};
 }
-export async function clearNativeSession() {
-  if (!isNativeApp) return;
-  const prefs = await preferences();
-  await Promise.all([
-    prefs.remove({ key: "stock_session" }),
-    prefs.remove({ key: "stock_session_expiry" }),
-    prefs.remove({ key: "stock_is_admin" })
-  ]);
+async function allItems(){return rows("SELECT * FROM stock_items ORDER BY row_no,id");}
+export async function replaceLocalInventory(items){
+ await initLocalStock();if(!Array.isArray(items)||!items.length||items.length>10000)throw new Error("عدد صفوف الاستيراد غير صالح.");
+ return {count:await writeInventory(items.map((x,i)=>cleanItem(x,i)))};
 }
-
-export async function getLocalInventoryCount() {
-  if (!isNativeApp) return 0;
-  await initLocalStock();
-  const result = (await rows("SELECT COUNT(*) AS count FROM stock_items"))[0];
-  return Number(result?.count || 0);
+export async function localStockApi(action,payload={}){
+ await initLocalStock();const sid=String(payload.sessionId||"");
+ if(action==="login")return login(payload.password);
+ if(action==="logout"){if(sid)await run("DELETE FROM app_sessions WHERE session_id=?",[sid]);return {ok:true};}
+ if(action==="session_status"||action==="admin_status"){
+  const u=await sessionUser(sid,false);if(!u){if(action==="session_status")return {valid:false};throw new Error("انتهت الجلسة. سجّل الدخول مجدداً.");}
+  return action==="session_status"?{valid:true,is_admin:!!Number(u.is_admin)}:{is_admin:!!Number(u.is_admin)};
+ }
+ if(action==="touch_session"){const u=await sessionUser(sid,true);return {valid:!!u,is_admin:!!Number(u?.is_admin||0)};}
+ const user=await sessionUser(sid,false);if(!user)throw new Error("انتهت الجلسة. سجّل الدخول مجدداً.");
+ if(action==="import_inventory"){if(!Number(user.is_admin))throw new Error("ليست لديك صلاحية الاستيراد.");const r=await replaceLocalInventory(payload.rows||[]);return {result:{imported_count:r.count}};}
+ if(action==="search"){
+  const q=String(payload.query||"").trim();if(!q)return {items:[]};const like="%"+q.replace(/[%_]/g,"\\$&")+"%";
+  return {items:await rows("SELECT * FROM stock_items WHERE barcode LIKE ? ESCAPE '\\' OR item_no LIKE ? ESCAPE '\\' OR item_name LIKE ? ESCAPE '\\' OR brand LIKE ? ESCAPE '\\' OR item_category LIKE ? ESCAPE '\\' OR group_name LIKE ? ESCAPE '\\' ORDER BY row_no LIMIT 80",[like,like,like,like,like,like])};
+ }
+ if(action==="item"){const item=(await rows("SELECT * FROM stock_items WHERE id=? LIMIT 1",[Number(payload.id)]))[0];if(!item)throw new Error("الصنف غير موجود في قاعدة SQLite.");return {item};}
+ if(action==="update_prices"){
+  const id=Number(payload.id),sp=Number(payload.sale_price),dp=Number(payload.discount_price);
+  if(!Number.isInteger(id)||!Number.isFinite(sp)||sp<0||!Number.isFinite(dp)||dp<0)throw new Error("تحقق من السعرين.");
+  const before=(await rows("SELECT quantity FROM stock_items WHERE id=? LIMIT 1",[id]))[0];if(!before)throw new Error("الصنف غير موجود.");
+  const q=Number(before.quantity||0);await run("UPDATE stock_items SET sale_price=?,discount_price=?,total_sale_price=?,total_discount_price=? WHERE id=?",[sp,dp,sp*q,dp*q,id]);
+  return {item:(await rows("SELECT * FROM stock_items WHERE id=? LIMIT 1",[id]))[0],message:"تم حفظ الأسعار في SQLite."};
+ }
+ const inventory=await allItems();
+ if(action==="summary")return {summary:{overall:sumItems(inventory)},count:inventory.length};
+ if(action==="filtered_items"){if(!validFilters(payload.filters)||!payload.filters.length)throw new Error("معايير التصفية غير صحيحة.");const found=applyFilters(inventory,payload.filters);return {items:found,count:found.length};}
+ if(action==="analysis"){
+  const dims=Array.isArray(payload.dimensions)?payload.dimensions:[];
+  if(!dims.length||dims.length>4||dims.some((d,i)=>!DIMENSIONS.includes(d)||dims.indexOf(d)!==i)||!validFilters(payload.filters||[]))throw new Error("خيارات التحليل غير صحيحة.");
+  return aggregate(applyFilters(inventory,payload.filters||[]),dims);
+ }
+ if(action==="filter_options"){
+  if(!validFilters(payload.filters||[]))throw new Error("معايير التصفية غير صحيحة.");
+  const filtered=applyFilters(inventory,payload.filters||[]),q=String(payload.query||"").toLocaleLowerCase(),used=new Set((payload.filters||[]).map(f=>f.dimension)),options=[];
+  for(const d of DIMENSIONS){if(used.has(d))continue;const vals=new Set(filtered.map(x=>dimValue(x,d)).filter(v=>v.toLocaleLowerCase().includes(q)));Array.from(vals).sort((a,b)=>a.localeCompare(b,"ar")).slice(0,12).forEach(value=>options.push({dimension:d,value}));}
+  return {options};
+ }
+ throw new Error("العملية غير معروفة.");
 }
