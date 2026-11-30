@@ -9,7 +9,7 @@ const token = () => sessionStorage.getItem("stock_session") || "";
 async function api(action, payload = {}) {
   const response = await fetch(API, {
     method:"POST",
-    headers:{"Content-Type":"application/json","apikey":SUPABASE_PUBLISHABLE_KEY,"Authorization":"Bearer "+(token() || SUPABASE_PUBLISHABLE_KEY)},
+    headers:{"Content-Type":"application/json","apikey":SUPABASE_PUBLISHABLE_KEY,...(token()?{"Authorization":"Bearer "+token()}:{})},
     body:JSON.stringify({action,...payload})
   });
   const data = await response.json().catch(()=>({error:"تعذّر قراءة استجابة الخادم."}));
@@ -56,8 +56,8 @@ function statCard(title,value,note,icon){
   return `<article class="stat-card"><div class="stat-top"><span>${title}</span><span class="stat-icon">${icon}</span></div><div class="stat-value">${value}</div><div class="stat-note">${note}</div></article>`;
 }
 function reportRows(items){
-  if(!items.length)return '<tr><td colspan="7">لا توجد بيانات.</td></tr>';
-  return items.map(x=>`<tr><td>${escapeHtml(x.name)}</td><td>${number(x.items)}</td><td>${number(x.quantity)}</td><td>${number(x.qty_in)}</td><td>${number(x.qty_out)}</td><td>${money(x.total_cost)}</td><td>${money(x.total_discount_price)}</td></tr>`).join("");
+  if(!items.length)return '<tr><td colspan="9">لا توجد بيانات.</td></tr>';
+  return items.map(x=>`<tr><td>${escapeHtml(x.name)}</td><td>${number(x.items)}</td><td>${number(x.quantity)}</td><td>${number(x.qty_in)}</td><td>${number(x.qty_out)}</td><td>${number(x.negative_qty)}</td><td>${money(x.total_cost)}</td><td>${money(x.total_sale_price)}</td><td>${money(x.total_discount_price)}</td></tr>`).join("");
 }
 function escapeHtml(value){
   return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
