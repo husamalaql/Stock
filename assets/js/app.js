@@ -120,19 +120,20 @@ function renderFilterFields(){
  DIMENSION_ORDER.forEach(dimension=>{
   const field=$("filter-input-"+dimension),chosen=selectedFilters.find(f=>f.dimension===dimension);
   if(field)field.value=chosen?chosen.value:"";
-  const host=$("filter-suggestions-"+dimension);if(host)host.innerHTML="";
+  const host=$("filter-suggestions-"+dimension);if(host){host.innerHTML="";host.classList.remove("is-open");host.parentElement?.classList.remove("has-suggestions");}
  });
 }
 let filterSuggestTimer;
 async function loadFilterSuggestions(dimension,query){
- const host=$("filter-suggestions-"+dimension);if(!host)return;host.innerHTML="";
+ const host=$("filter-suggestions-"+dimension);if(!host)return;host.innerHTML="";host.classList.remove("is-open");host.parentElement?.classList.remove("has-suggestions");
  if(!query)return;
  try{
   const filters=selectedFilters.filter(f=>f.dimension!==dimension);
   const result=await api("filter_options",{query,filters});
   const options=result.options.filter(option=>option.dimension===dimension);
   host.innerHTML=options.length?options.map(option=>'<button type="button" class="filter-suggestion" data-dimension="'+dimension+'" data-value="'+escapeHtml(option.value)+'"><strong>'+escapeHtml(option.value)+'</strong></button>').join(""):'<div class="filter-no-options">لا توجد نتائج مطابقة</div>';
- }catch(_){host.innerHTML="";}
+  if(options.length){host.classList.add("is-open");host.parentElement?.classList.add("has-suggestions");}
+ }catch(_){host.innerHTML="";host.classList.remove("is-open");host.parentElement?.classList.remove("has-suggestions");}
 }
 function setupAnalysisControls(){
  renderSortChecks();
@@ -148,6 +149,7 @@ function setupAnalysisControls(){
   const field=$("filter-input-"+dimension),host=$("filter-suggestions-"+dimension);
   field.addEventListener("input",()=>{
    selectedFilters=selectedFilters.filter(f=>f.dimension!==dimension);
+   host.innerHTML="";host.classList.remove("is-open");host.parentElement?.classList.remove("has-suggestions");
    clearTimeout(filterSuggestTimer);
    filterSuggestTimer=setTimeout(()=>loadFilterSuggestions(dimension,field.value.trim()),180);
   });
@@ -156,7 +158,7 @@ function setupAnalysisControls(){
    const value=option.dataset.value;
    selectedFilters=selectedFilters.filter(f=>f.dimension!==dimension);
    selectedFilters.push({dimension,value});
-   field.value=value;host.innerHTML="";
+   field.value=value;host.innerHTML="";host.classList.remove("is-open");host.parentElement?.classList.remove("has-suggestions");
   });
  });
  $("filter-done").addEventListener("click",()=>{closeModal("filter-modal");loadAnalysis();});
