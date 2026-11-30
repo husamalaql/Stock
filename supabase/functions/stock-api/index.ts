@@ -1,0 +1,135 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Content-Type": "application/json; charset=utf-8",
+};
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: cors });
+
+const hex = (bytes: Uint8Array) =>
+  Array.from(bytes).map((b) => b.toString(16).padStart(2, "0")).join("");
+
+async function digest(value: string) {
+  return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))));
+}
+
+function makeToken() {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  return hex(bytes);
+}
+
+const columns = "id,row_no,group_name,barcode,item_no,item_name,unit,quantity,cost,total_cost,sale_price,total_sale_price,brand,negative_qty,qty_in,qty_out,discount_price,total_discount_price,item_category,item_status";
+
+function summarize(rows: any[]) {
+  const total = () => ({ items: 0, quantity: 0, qty_in: 0, qty_out: 0, negative_qty: 0, total_cost: 0, total_sale_price: 0, total_discount_price: 0 });
+  const overall = total();
+  const groups: Record<string, any> = {};
+  const categories: Record<string, any> = {};
+  for (const row of rows) {
+    const add = (target: any) => {
+      target.items += 1;
+      target.quantity += Number(row.quantity || 0);
+      target.qty_in += Number(row.qty_in || 0);
+      target.qty_out += Number(row.qty_out || 0);
+      target.negative_qty += Number(row.negative_qty || 0);
+      target.total_cost += Number(row.total_cost || 0);
+      target.total_sale_price += Number(row.total_sale_price || 0);
+      target.total_discount_price += Number(row.total_discount_price || 0);
+    };
+    add(overall);
+    const g = row.group_name || "غير محدد";
+    const c = row.item_category || "غير مصنف";
+    groups[g] ??= { name: g, ...total() };
+    categories[c] ??= { name: c, ...total() };
+    add(groups[g]);
+    add(categories[c]);
+  }
+  const round = (o: any) => Object.fromEntries(Object.entries(o).map(([k,v]) => [k, typeof v === "number" && k !== "items" && k !== "quantity" && k !== "qty_in" && k !== "qty_out" && k !== "negative_qty" ? Math.round(v * 100) / 100 : v]));
+  return { overall: round(overall), groups: Object.values(groups).map(round).sort((a:any,b:any)=>b.quantity-a.quantity), categories: Object.values(categories).map(round).sort((a:any,b:any)=>b.quantity-a.quantity) };
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+
+  try {
+    const url = Deno.env.get("SUPABASE_URL")!;
+    const secretEnv = Deno.env.get("SUPABASE_SECRET_KEYS");
+    const secret = secretEnv ? JSON.parse(secretEnv).default : Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!url || !secret) throw new Error("Server configuration missing");
+    const db = createClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } });
+    const body = await req.json();
+    const action = String(body.action || "");
+
+    if (action === "login") {
+      const password = String(body.password || "");
+      if (!password || password.length > 256) return json({ error: "أدخل كلمة المرور." }, 400);
+      const { data: users, error } = await db.from("pass").select("user_id").eq("password", password).eq("user_status", true).limit(2);
+      if (error) throw error;
+      if (!users || users.length !== 1) return json({ error: "كلمة المرور غير صحيحة أو الحساب غير مفعّل." }, 401);
+      const token = makeToken();
+      const tokenHash = await digest(token);
+      const expiresAt = new Date(Date.now() + 12 * 60 * 60 * 1000).toISOString();
+      const { error: sessionError } = await db.from("app_sessions").insert({ token_hash: tokenHash, user_id: users[0].user_id, expires_at: expiresAt });
+      if (sessionError) throw sessionError;
+      const { error: logError } = await db.from("pass_log").insert({ user_id: users[0].user_id });
+      if (logError) throw logError;
+      return json({ token, expires_at: expiresAt });
+    }
+
+    const auth = req.headers.get("authorization") || "";
+    const token = auth.replace(/^Bearer\s+/i, "");
+    if (!token || token.length > 256) return json({ error: "انتهت الجلسة. سجّل الدخول مجدداً." }, 401);
+    const tokenHash = await digest(token);
+    const { data: session, error: sessionError } = await db.from("app_sessions")
+      .select("user_id,expires_at,pass(user_status)")
+      .eq("token_hash", tokenHash).gt("expires_at", new Date().toISOString()).maybeSingle();
+    if (sessionError) throw sessionError;
+    if (!session || !session.pass?.user_status) return json({ error: "الجلسة غير صالحة. سجّل الدخول مجدداً." }, 401);
+
+    if (action === "logout") {
+      await db.from("app_sessions").delete().eq("token_hash", tokenHash);
+      return json({ ok: true });
+    }
+
+    if (action === "summary" || action === "search") {
+      const { data, error } = await db.from("2026").select(columns).order("row_no", { ascending: true }).limit(5000);
+      if (error) throw error;
+      const rows = data || [];
+      if (action === "summary") return json({ summary: summarize(rows), count: rows.length });
+      const q = String(body.query || "").trim().toLocaleLowerCase();
+      if (!q) return json({ items: [] });
+      const matches = rows.filter((r: any) => [r.barcode, r.item_no, r.item_name, r.brand, r.item_category, r.group_name]
+        .some((v) => String(v ?? "").toLocaleLowerCase().includes(q))).slice(0, 80);
+      return json({ items: matches });
+    }
+
+    if (action === "item") {
+      const id = Number(body.id);
+      if (!Number.isInteger(id)) return json({ error: "معرّف الصنف غير صحيح." }, 400);
+      const { data, error } = await db.from("2026").select(columns).eq("id", id).maybeSingle();
+      if (error) throw error;
+      if (!data) return json({ error: "الصنف غير موجود." }, 404);
+      return json({ item: data });
+    }
+
+    if (action === "update_discount") {
+      const id = Number(body.id);
+      const price = Number(body.discount_price);
+      if (!Number.isInteger(id) || !Number.isFinite(price) || price < 0) return json({ error: "تحقق من سعر التخفيض." }, 400);
+      const { data, error } = await db.from("2026").update({ discount_price: price }).eq("id", id).select(columns).single();
+      if (error) throw error;
+      return json({ item: data, message: "تم حفظ سعر التخفيض." });
+    }
+
+    return json({ error: "طلب غير معروف." }, 400);
+  } catch (error) {
+    console.error(error);
+    return json({ error: "حدث خطأ أثناء الاتصال بقاعدة البيانات." }, 500);
+  }
+});
