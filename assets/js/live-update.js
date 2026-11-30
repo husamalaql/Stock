@@ -1,5 +1,6 @@
 import { Capacitor } from "@capacitor/core";
 import { LiveUpdate } from "@capawesome/capacitor-live-update";
+import { initializeApkUpdates, checkApkUpdate, downloadAndInstallApkUpdate } from "./apk-updater.js";
 
 const MANIFEST_URL = "https://raw.githubusercontent.com/husamalaql/Stock/main/live-update-manifest.json";
 const RELEASE_PREFIX = "https://github.com/husamalaql/Stock/releases/download/ota-latest/";
@@ -9,7 +10,7 @@ const versionLabel = document.getElementById("stock-app-version");
 const isNativeAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android";
 
 function currentWebVersion() {
-  return document.querySelector('meta[name="app-version"]')?.content || "1.0.0";
+  return document.querySelector('meta[name="app-version"]')?.content || "1.0.1";
 }
 
 function compareVersions(left, right) {
@@ -36,7 +37,7 @@ async function fetchManifest() {
       cache: "no-store",
       signal: controller.signal
     });
-    if (!response.ok) throw new Error("تعذر الوصول إلى خادم التحديثات.");
+    if (!response.ok) throw new Error("تعذر الوصول إلى خادم تحديث الواجهة.");
     const manifest = await response.json();
     if (
       !manifest.version ||
@@ -46,7 +47,7 @@ async function fetchManifest() {
       !/^[a-f0-9]{64}$/i.test(manifest.checksum) ||
       !manifest.url.startsWith(RELEASE_PREFIX)
     ) {
-      throw new Error("بيانات التحديث غير صالحة.");
+      throw new Error("بيانات تحديث الواجهة غير صالحة.");
     }
     return manifest;
   } catch (error) {
@@ -57,7 +58,6 @@ async function fetchManifest() {
   }
 }
 
-// Confirm that the currently loaded bundle is healthy before checking for updates.
 const readyPromise = isNativeAndroid
   ? LiveUpdate.ready().then(result => {
       if (result.rollback) console.warn("Stock OTA bundle rolled back to the built-in version.");
@@ -70,14 +70,50 @@ const readyPromise = isNativeAndroid
 
 if (versionLabel) versionLabel.textContent = "الإصدار الحالي: " + currentWebVersion();
 
+initializeApkUpdates();
+
 button?.addEventListener("click", async () => {
   if (button.disabled) return;
   button.disabled = true;
   button.textContent = "جارٍ التحقق...";
-  setStatus("جارٍ الاتصال بخادم التحديثات...");
+  setStatus("جارٍ التحقق من تحديث التطبيق والواجهة...");
+
   try {
     if (!isNativeAndroid) {
       setStatus("فحص التحديثات متاح داخل تطبيق Android فقط.", "error");
+      return;
+    }
+
+    // Native APK updates take priority over web-only OTA updates.
+    const apkUpdate = await checkApkUpdate();
+    if (apkUpdate.status === "available") {
+      const details = [
+        "يتوفر إصدار جديد من تطبيق Stock.",
+        "الإصدار الحالي: " + apkUpdate.currentVersion,
+        "الإصدار الجديد: " + apkUpdate.version,
+        apkUpdate.notes ? "التغييرات: " + apkUpdate.notes : "",
+        "",
+        "سيتم تنزيل APK وفتح شاشة تثبيته فوق النسخة الحالية. لن يتم حذف بيانات SQLite."
+      ].filter(Boolean).join("\n");
+
+      if (!window.confirm(details)) {
+        setStatus("تم إلغاء تثبيت التحديث. لم يتم تغيير التطبيق.");
+        return;
+      }
+
+      setStatus("جارٍ تنزيل تحديث التطبيق...");
+      const result = await downloadAndInstallApkUpdate(percent => {
+        setStatus("جارٍ تنزيل تحديث التطبيق: " + percent + "%");
+      });
+
+      if (result.status === "permission-required") {
+        setStatus("اسمح لهذا التطبيق بتثبيت التطبيقات من هذا المصدر، ثم ارجع واضغط التحقق من التحديثات مرة أخرى.", "error");
+        return;
+      }
+      if (result.status === "installer-opened") {
+        setStatus("اكتمل التنزيل. أكمل التثبيت من شاشة Android التي ظهرت.", "success");
+        return;
+      }
       return;
     }
 
@@ -90,18 +126,18 @@ button?.addEventListener("click", async () => {
     ]);
 
     if (manifest.minAppVersion && compareVersions(nativeVersion.versionName, manifest.minAppVersion) < 0) {
-      setStatus("يتطلب هذا التحديث تثبيت APK أحدث. إصدار التطبيق المطلوب: " + manifest.minAppVersion, "error");
+      setStatus("تحديث الواجهة يتطلب تثبيت APK أحدث أولاً: " + manifest.minAppVersion, "error");
       return;
     }
 
     if (currentBundle.bundleId === manifest.bundleId) {
       if (versionLabel) versionLabel.textContent = "الإصدار الحالي: " + manifest.version;
-      setStatus("لا يوجد تحديث جديد. أنت تستخدم الإصدار " + manifest.version, "success");
+      setStatus("لا يوجد تحديث جديد. التطبيق والواجهة محدثان.", "success");
       return;
     }
 
     if (nextBundle.bundleId !== manifest.bundleId) {
-      setStatus("يتوفر الإصدار " + manifest.version + " — جارٍ تنزيل التحديث والتحقق من سلامته...");
+      setStatus("يتوفر تحديث للواجهة — جارٍ تنزيله والتحقق من سلامته...");
       await LiveUpdate.downloadBundle({
         url: manifest.url,
         bundleId: manifest.bundleId,
@@ -111,11 +147,11 @@ button?.addEventListener("click", async () => {
       await LiveUpdate.setNextBundle({ bundleId: manifest.bundleId });
     }
 
-    setStatus("تم تنزيل الإصدار " + manifest.version + " والتحقق منه. جارٍ تطبيق التحديث...", "success");
+    setStatus("تم تنزيل تحديث الواجهة. جارٍ تطبيقه...", "success");
     button.textContent = "جارٍ تطبيق التحديث...";
     await LiveUpdate.reload();
   } catch (error) {
-    console.error("Stock manual update failed:", error);
+    console.error("Stock update check failed:", error);
     setStatus(error?.message || "تعذر التحقق من التحديث. حاول مرة أخرى عند توفر الإنترنت.", "error");
   } finally {
     button.disabled = false;
