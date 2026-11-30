@@ -183,16 +183,18 @@ body{background:#f3f5f8;color:#142033}
 }
 
 
-/* Keep each field label beside its value */
-.result-data-cell{flex-direction:row;flex-wrap:nowrap;gap:5px}
-.result-bottom-row .result-data-cell{flex-direction:row;flex-wrap:nowrap;gap:4px}
+/* Compact search cards: reduce vertical padding while keeping labels beside values */
+.result-data-cell{min-height:39px;padding:5px 7px;flex-direction:row;flex-wrap:nowrap;gap:5px}
+.result-bottom-row .result-data-cell{min-height:43px;padding:5px 4px;flex-direction:row;flex-wrap:nowrap;gap:4px}
+.result-name-row{min-height:42px;padding:8px 10px}
 .result-data-cell span{white-space:nowrap}
 .result-data-cell strong{min-width:0}
 @media(max-width:420px){
-  .result-data-cell{gap:3px}
+  .result-data-cell{min-height:36px;padding:4px 3px;gap:3px}
+  .result-name-row{min-height:39px;padding:7px 8px}
   .result-data-cell span{font-size:11px}
   .result-data-cell strong{font-size:13px}
-  .result-bottom-row .result-data-cell{gap:3px}
+  .result-bottom-row .result-data-cell{min-height:39px;padding:4px 2px;gap:3px}
   .result-bottom-row .result-data-cell span{font-size:10px}
   .result-bottom-row .result-data-cell strong{font-size:12px}
 }
