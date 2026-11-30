@@ -279,34 +279,40 @@ async function initItem(){
     $("item-content").innerHTML=`
       <section class="item-price-panel">
         <h1 class="item-product-name">${escapeHtml(item.item_name||"—")}</h1>
-        <div class="item-prices">
-          <div class="item-sale-price"><span>سعر البيع</span><strong>${money(item.sale_price)}</strong></div>
-          <form id="discount-form" class="item-discount-form">
-            <label for="discount-price">سعر التخفيض</label>
-            <div class="discount-edit-row">
-              <input id="discount-price" type="number" min="0" step="0.01" value="${Number(item.discount_price||0)}" required>
-              <button class="discount-save-icon" type="submit" id="save-discount" aria-label="حفظ سعر التخفيض" title="حفظ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3h2Zm2 0v6h10V3M7 21v-7h10v7"/></svg></button>
-            </div>
-            <span class="save-message" id="save-message" role="status" aria-live="polite"></span>
-          </form>
-        </div>
+        <form id="prices-form" class="item-prices-form">
+          <div class="item-prices">
+            <label class="item-price-field" for="sale-price"><span>سعر البيع</span>
+              <input id="sale-price" type="number" min="0" step="0.01" value="${Number(item.sale_price||0)}" required inputmode="decimal">
+            </label>
+            <label class="item-price-field" for="discount-price"><span>سعر التخفيض</span>
+              <input id="discount-price" type="number" min="0" step="0.01" value="${Number(item.discount_price||0)}" required inputmode="decimal">
+            </label>
+          </div>
+          <button class="item-prices-save" type="submit" id="save-prices">حفظ</button>
+          <span class="save-message" id="save-message" role="status" aria-live="polite"></span>
+        </form>
       </section>
-      <section class="panel item-details-panel">
-        <div class="detail-grid">${fields.map(f=>detailCell(f[0],f[1],f[2])).join("")}</div>
+      <section class="item-details-panel">
+        <div class="detail-grid item-detail-table">${fields.map(f=>detailCell(f[0],f[1],f[2])).join("")}</div>
       </section>`;
-    $("discount-form").addEventListener("submit",async(e)=>{
+    $("prices-form").addEventListener("submit",async(e)=>{
       e.preventDefault();
-      const btn=$("save-discount"),msg=$("save-message"),price=Number($("discount-price").value);
-      if(!Number.isFinite(price)||price<0)return;
-      btn.disabled=true;msg.textContent="";
+      const btn=$("save-prices"),msg=$("save-message");
+      const salePrice=Number($("sale-price").value),discountPrice=Number($("discount-price").value);
+      if(!Number.isFinite(salePrice)||salePrice<0||!Number.isFinite(discountPrice)||discountPrice<0){
+        msg.textContent="تحقق من السعرين.";msg.className="save-message failed";return;
+      }
+      btn.disabled=true;msg.textContent="جارٍ الحفظ...";msg.className="save-message";
       try{
-        const updated=await api("update_discount",{id:item.id,discount_price:price});
-        item.discount_price=updated.item.discount_price;
-        item.total_discount_price=updated.item.total_discount_price;
-        msg.textContent="✓";msg.className="save-message saved";
-        const totalCell=[...document.querySelectorAll(".detail-cell")].find(x=>x.querySelector("span")?.textContent==="إجمالي سعر التخفيض");
-        if(totalCell)totalCell.querySelector("strong").textContent=money(item.total_discount_price);
-      }catch(error){msg.textContent="!";msg.className="save-message failed";msg.title=error.message;}
+        const updated=await api("update_prices",{id:item.id,sale_price:salePrice,discount_price:discountPrice});
+        Object.assign(item,updated.item);
+        msg.textContent="تم الحفظ";msg.className="save-message saved";
+        const totals={"إجمالي سعر البيع":money(item.total_sale_price),"إجمالي سعر التخفيض":money(item.total_discount_price)};
+        document.querySelectorAll(".item-detail-table .detail-cell").forEach(cell=>{
+          const label=cell.querySelector("span")?.textContent;
+          if(totals[label])cell.querySelector("strong").textContent=totals[label];
+        });
+      }catch(error){msg.textContent=error.message||"تعذر الحفظ";msg.className="save-message failed";}
       btn.disabled=false;
     });
   }catch(error){$("item-content").innerHTML=`<div class="loading-card">${escapeHtml(error.message)}</div>`;}
