@@ -166,7 +166,8 @@ function setupAnalysisControls(){
  document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeModal("sort-modal");closeModal("filter-modal");}});
 }
 async function initDashboard(){
-  requireSession();setupLogout();setupAnalysisControls();
+  requireSession();setupLogout();
+  try{const access=await api("admin_status");if(access.is_admin){const button=$("settings-link");if(button)button.classList.remove("hidden");}}catch(_){}setupAnalysisControls();
   try{
     const result=await api("summary");
     const s=result.summary.overall;
@@ -318,8 +319,114 @@ async function initItem(){
   }catch(error){$("item-content").innerHTML=`<div class="loading-card">${escapeHtml(error.message)}</div>`;}
 }
 
+
+const IMPORT_TARGETS=[
+ ["row_no","رقم الصف"],["group_name","المجموعة"],["barcode","الباركود"],["item_no","رقم الصنف"],
+ ["item_name","اسم الصنف"],["unit","الوحدة"],["quantity","الكمية"],["cost","تكلفة الوحدة"],
+ ["total_cost","إجمالي التكلفة"],["sale_price","سعر البيع"],["total_sale_price","إجمالي البيع"],
+ ["brand","الماركة"],["negative_qty","الكمية السالبة"],["qty_in","الكميات الداخلة"],
+ ["qty_out","الكميات الخارجة"],["discount_price","سعر التخفيض"],["total_discount_price","إجمالي التخفيض"],
+ ["item_category","الفئة"],["item_status","الحالة"]
+];
+const REQUIRED_IMPORT=["group_name","barcode","item_no","item_name","item_category","item_status"];
+const NUMERIC_IMPORT=new Set(["row_no","item_no","quantity","cost","total_cost","sale_price","total_sale_price","negative_qty","qty_in","qty_out","discount_price","total_discount_price"]);
+let importWorkbook=null,importHeaders=[],importData=[],importMapping={};
+function importMessage(message,type=""){const el=$("import-message");if(el){el.textContent=message;el.className="import-message "+type;}}
+function renderImportPreview(){
+ const host=$("import-preview");if(!host)return;
+ if(!importHeaders.length){host.innerHTML="";return;}
+ const options='<option value="">تجاهل العمود</option>'+IMPORT_TARGETS.map(([key,label])=>'<option value="'+key+'">'+label+'</option>').join("");
+ host.innerHTML='<div class="import-table-scroll"><table class="import-table"><thead><tr>'+importHeaders.map((h,i)=>'<th><div class="import-map-head"><span>'+escapeHtml(h)+'</span><select data-source-col="'+i+'" aria-label="ربط العمود '+escapeHtml(h)+'">'+options+'</select></div></th>').join("")+'</tr></thead><tbody>'+importData.slice(0,8).map(row=>'<tr>'+importHeaders.map((_,i)=>'<td>'+escapeHtml(row[i]??"")+'</td>').join("")+'</tr>').join("")+'</tbody></table></div><p class="import-preview-note">معاينة أول '+Math.min(importData.length,8)+' صفوف من أصل '+number(importData.length)+' صف</p>';
+ host.querySelectorAll("select[data-source-col]").forEach(select=>{
+  select.value=importMapping[select.dataset.sourceCol]||"";
+  select.addEventListener("change",()=>{
+   const index=select.dataset.sourceCol;
+   const target=select.value;
+   if(target&&Object.entries(importMapping).some(([k,v])=>k!==index&&v===target)){
+    importMessage("لا يمكن ربط أكثر من عمود بنفس الحقل.","error");select.value="";delete importMapping[index];return;
+   }
+   if(target)importMapping[index]=target;else delete importMapping[index];
+   updateImportReadiness();
+  });
+ });
+ updateImportReadiness();
+}
+function updateImportReadiness(){
+ const missing=REQUIRED_IMPORT.filter(key=>!Object.values(importMapping).includes(key));
+ const button=$("confirm-import");
+ if(button)button.disabled=!importData.length||missing.length>0;
+ const status=$("mapping-status");
+ if(status)status.textContent=missing.length?"اربط الحقول المطلوبة: "+missing.map(k=>IMPORT_TARGETS.find(x=>x[0]===k)[1]).join("، "):"تم ربط الحقول المطلوبة. راجع المعاينة قبل الاستيراد.";
+}
+function loadImportSheet(sheetName){
+ if(!importWorkbook||!sheetName)return;
+ const sheet=importWorkbook.Sheets[sheetName];
+ const matrix=XLSX.utils.sheet_to_json(sheet,{header:1,defval:"",raw:false});
+ if(matrix.length<2){importHeaders=[];importData=[];importMessage("الورقة لا تحتوي على صف عناوين وبيانات.","error");renderImportPreview();return;}
+ importHeaders=matrix[0].map((v,i)=>String(v??"").trim()||("عمود "+(i+1)));
+ importData=matrix.slice(1).filter(row=>row.some(v=>String(v??"").trim()!==""));
+ importMapping={};
+ $("import-preview-title").textContent="ربط أعمدة الورقة";
+ renderImportPreview();
+ importMessage("اختر الحقل المناسب من القائمة أعلى كل عمود في الملف.");
+}
+async function initSettings(){
+ requireSession();setupLogout();
+ try{
+  const access=await api("admin_status");
+  if(!access.is_admin){location.replace("dashboard.html");return;}
+ }catch(_){location.replace("index.html");return;}
+ $("settings-back")?.addEventListener("click",()=>location.href="dashboard.html");
+ const fileInput=$("excel-file");
+ fileInput?.addEventListener("change",async()=>{
+  const file=fileInput.files?.[0];if(!file)return;
+  $("selected-file-name").textContent=file.name;
+  $("import-file-info").classList.remove("hidden");
+  importMessage("جارٍ قراءة الملف...");
+  try{
+   if(!window.XLSX)throw new Error("تعذّر تحميل قارئ ملفات Excel. تحقق من اتصال الإنترنت.");
+   if(file.size>15*1024*1024)throw new Error("حجم الملف يتجاوز 15 ميجابايت.");
+   importWorkbook=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:false});
+   const select=$("worksheet-select");
+   select.innerHTML=importWorkbook.SheetNames.map(name=>'<option value="'+escapeHtml(name)+'">'+escapeHtml(name)+'</option>').join("");
+   $("worksheet-wrap").classList.remove("hidden");
+   loadImportSheet(select.value);
+  }catch(error){importWorkbook=null;importMessage(error.message||"تعذرت قراءة الملف.","error");}
+ });
+ $("worksheet-select")?.addEventListener("change",e=>loadImportSheet(e.target.value));
+ $("confirm-import")?.addEventListener("click",async()=>{
+  if(!importData.length)return;
+  const missing=REQUIRED_IMPORT.filter(key=>!Object.values(importMapping).includes(key));
+  if(missing.length){importMessage("أكمل ربط الحقول المطلوبة أولاً.","error");return;}
+  const rows=importData.map((source,index)=>{
+   const target={};
+   Object.entries(importMapping).forEach(([sourceIndex,key])=>{
+    let value=String(source[Number(sourceIndex)]??"").trim();
+    if(NUMERIC_IMPORT.has(key))value=value.replace(/[٬,\s]/g,"").replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[٫]/g,".");
+    if(value!=="")target[key]=value;
+   });
+   target.row_no=target.row_no||String(index+1);
+   return target;
+  });
+  const invalid=rows.filter(row=>REQUIRED_IMPORT.some(key=>!String(row[key]??"").trim()));
+  if(invalid.length){importMessage("يوجد "+invalid.length+" صفاً ينقصه أحد الحقول المطلوبة. صحح الملف ثم أعد اختياره.","error");return;}
+  if(!confirm("سيتم استبدال جميع بيانات جدول 2026 بعد حفظ نسخة احتياطية تلقائياً. عدد الصفوف الجديدة: "+rows.length+". هل تريد المتابعة؟"))return;
+  const button=$("confirm-import");button.disabled=true;button.textContent="جارٍ الاستيراد...";
+  importMessage("جارٍ حفظ نسخة من البيانات الحالية ثم استيراد الملف...");
+  try{
+   const result=await api("import_inventory",{rows});
+   importMessage("اكتمل الاستيراد. عدد الصفوف: "+number(result.result.imported_count)+" — النسخة الاحتياطية: "+result.result.batch_id,"success");
+   $("import-result").classList.remove("hidden");
+   $("import-result-count").textContent=number(result.result.imported_count);
+   $("import-backup-id").textContent=result.result.batch_id;
+  }catch(error){importMessage(error.message||"فشل الاستيراد. لم تُعتمد العملية.","error");}
+  finally{button.textContent="استيراد البيانات";updateImportReadiness();}
+ });
+}
+
 const page=document.body.dataset.page;
 if(page==="login")initLogin();
 if(page==="dashboard")initDashboard();
+if(page==="settings")initSettings();
 if(page==="item")initItem();
 if(page==="items")initItems();
