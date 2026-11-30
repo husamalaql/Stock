@@ -175,13 +175,23 @@ Deno.serve(async (req: Request) => {
       return json({ item: data });
     }
 
-    if (action === "update_discount") {
+    if (action === "update_prices" || action === "update_discount") {
       const id = Number(body.id);
-      const price = Number(body.discount_price);
-      if (!Number.isInteger(id) || !Number.isFinite(price) || price < 0) return json({ error: "تحقق من سعر التخفيض." }, 400);
-      const { data, error } = await db.from("2026").update({ discount_price: price }).eq("id", id).select(columns).single();
+      const updates: Record<string, number> = {};
+      if (body.sale_price !== undefined) {
+        const salePrice = Number(body.sale_price);
+        if (!Number.isFinite(salePrice) || salePrice < 0) return json({ error: "تحقق من سعر البيع." }, 400);
+        updates.sale_price = salePrice;
+      }
+      if (body.discount_price !== undefined) {
+        const discountPrice = Number(body.discount_price);
+        if (!Number.isFinite(discountPrice) || discountPrice < 0) return json({ error: "تحقق من سعر التخفيض." }, 400);
+        updates.discount_price = discountPrice;
+      }
+      if (!Number.isInteger(id) || Object.keys(updates).length === 0) return json({ error: "بيانات الأسعار غير صحيحة." }, 400);
+      const { data, error } = await db.from("2026").update(updates).eq("id", id).select(columns).single();
       if (error) throw error;
-      return json({ item: data, message: "تم حفظ سعر التخفيض." });
+      return json({ item: data, message: "تم حفظ الأسعار." });
     }
 
     return json({ error: "طلب غير معروف." }, 400);
