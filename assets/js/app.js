@@ -95,13 +95,16 @@ function metricTiles(m){
   const values=[["عدد الأصناف",number(m.items)],["إجمالي الكمية",number(m.quantity)],["الكميات الداخلة",number(m.qty_in)],["الكميات الخارجة",number(m.qty_out)],["الكمية السالبة",number(m.negative_qty)],["إجمالي التكلفة",money(m.total_cost)],["قيمة البيع",money(m.total_sale_price)],["قيمة التخفيض",money(m.total_discount_price)]];
   return '<div class="analysis-metrics">'+values.map(v=>'<div><span>'+v[0]+'</span><strong>'+v[1]+'</strong></div>').join("")+'</div>';
 }
-function renderAnalysisNode(node,depth){
+function renderAnalysisNode(node,depth,filters){
   depth=depth||0;
+  filters=filters||[];
   const children=node.children||[];
   const body=metricTiles(node);
-  const title='<span class="analysis-node-title"><strong>'+escapeHtml(node.name)+'</strong><span>'+number(node.items)+' صنف</span></span>';
+  const nextFilters=filters.concat([{dimension:selectedDimensions[depth],value:node.name}]);
+  const href="items.html?filters="+encodeURIComponent(JSON.stringify(nextFilters));
+  const title='<a class="analysis-node-title analysis-items-link" href="'+href+'"><strong>'+escapeHtml(node.name)+'</strong><span>'+number(node.items)+' صنف</span></a>';
   if(!children.length)return '<article class="analysis-leaf" style="--level:'+depth+'">'+title+body+'</article>';
-  return '<details class="analysis-node" style="--level:'+depth+'"><summary>'+title+'<span class="analysis-chevron" aria-hidden="true">⌄</span></summary><div class="analysis-node-content">'+body+'<div class="analysis-children">'+children.map(c=>renderAnalysisNode(c,depth+1)).join("")+'</div></div></details>';
+  return '<details class="analysis-node" style="--level:'+depth+'"><summary>'+title+'<span class="analysis-chevron" aria-hidden="true">⌄</span></summary><div class="analysis-node-content">'+body+'<div class="analysis-children">'+children.map(c=>renderAnalysisNode(c,depth+1,nextFilters)).join("")+'</div></div></details>';
 }
 function renderDimensionOptions(){
   const host=$("dimension-options");
@@ -218,6 +221,37 @@ function detailCell(label,value,ltr=false){
   if(value===null||value===undefined||value==="")return "";
   return `<div class="detail-cell"><span>${label}</span><strong class="${ltr?"ltr":""}">${escapeHtml(value)}</strong></div>`;
 }
+async function initItems(){
+  requireSession();setupLogout();
+  const host=$("filtered-items-grid"),heading=$("filtered-items-title"),count=$("filtered-items-count");
+  let filters=[];
+  try{
+    filters=JSON.parse(new URLSearchParams(location.search).get("filters")||"[]");
+    if(!Array.isArray(filters)||!filters.length||filters.length>4)throw new Error();
+    const allowed=Object.keys(ANALYSIS_DIMENSIONS);
+    if(filters.some(f=>!f||!allowed.includes(f.dimension)||typeof f.value!=="string"||!f.value.trim()))throw new Error();
+  }catch(_){
+    heading.textContent="تحديد غير صالح";
+    host.innerHTML='<div class="empty-state">تعذّر تحديد مجموعة الأصناف المطلوبة.</div>';
+    return;
+  }
+  heading.textContent=filters[filters.length-1].value;
+  host.innerHTML='<div class="loading-card">جارٍ تحميل الأصناف...</div>';
+  try{
+    const result=await api("filtered_items",{filters});
+    count.textContent=number(result.count)+" صنف";
+    host.innerHTML=result.items.length?result.items.map(renderCard).join(""):'<div class="empty-state">لا توجد أصناف ضمن هذا التصنيف.</div>';
+    host.querySelectorAll(".result-card").forEach(card=>{
+      const open=()=>location.href="item.html?id="+encodeURIComponent(card.dataset.id);
+      card.addEventListener("click",open);
+      card.addEventListener("keydown",e=>{if(e.key==="Enter")open();});
+    });
+  }catch(error){
+    count.textContent="";
+    host.innerHTML='<div class="loading-card">'+escapeHtml(error.message)+'</div>';
+  }
+}
+
 async function initItem(){
   requireSession();setupLogout();
   const id=new URLSearchParams(location.search).get("id");
@@ -275,3 +309,4 @@ const page=document.body.dataset.page;
 if(page==="login")initLogin();
 if(page==="dashboard")initDashboard();
 if(page==="item")initItem();
+if(page==="items")initItems();
