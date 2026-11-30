@@ -14,7 +14,7 @@ on:
       - "data/**"
       - "package.json"
       - "vite.config.js"
-      - "capacitor.config.ts"
+      - "capacitor.config.json"
       - ".github/workflows/build-android.yml"
 
 jobs:
