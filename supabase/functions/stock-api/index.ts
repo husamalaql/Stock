@@ -98,9 +98,18 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "summary" || action === "search") {
-      const { data, error } = await db.from("2026").select(columns).order("row_no", { ascending: true }).limit(5000);
-      if (error) throw error;
-      const rows = data || [];
+      // Supabase may cap each REST response at 1000 rows even when limit is higher.
+      // Read deterministic pages so reports and searches always include the full inventory.
+      const rows: any[] = [];
+      const pageSize = 500;
+      for (let from = 0; ; from += pageSize) {
+        const { data, error } = await db.from("2026").select(columns)
+          .order("row_no", { ascending: true }).range(from, from + pageSize - 1);
+        if (error) throw error;
+        const batch = data || [];
+        rows.push(...batch);
+        if (batch.length < pageSize) break;
+      }
       if (action === "summary") return json({ summary: summarize(rows), count: rows.length });
       const q = String(body.query || "").trim().toLocaleLowerCase();
       if (!q) return json({ items: [] });
