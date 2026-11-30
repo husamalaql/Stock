@@ -1,7 +1,9 @@
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "../../data/supabase-config.js";
 import {
-  isNativeApp, initLocalStock, localStockApi, syncLocalStockIfNeeded, hasFreshLocalInventory, getLocalInventoryCount,
-  updateLocalPrices, markPriceSynced, upsertRemoteItem, saveNativeSession,
+  isNativeApp, initLocalStock, localStockApi, replaceRemoteInventory, replaceLocalInventory,
+  getLocalInventoryCount, getLocalSyncStatus,
+  syncLocalStockFromServer, syncLocalChangesToServer,
+  upsertRemoteItem, saveNativeSession,
   restoreNativeSession, clearNativeSession
 } from "./local-stock.js";
 
@@ -38,48 +40,57 @@ async function remoteApi(action, payload = {}) {
 }
 const LOCAL_ACTIONS = new Set(["search","summary","analysis","filtered_items","filter_options","item"]);
 async function api(action, payload = {}) {
+  if (isNativeApp && action === "import_inventory") {
+    if (!navigator.onLine) {
+      const local = await replaceLocalInventory(payload.rows || []);
+      return { local_only: true, result: { imported_count: local.count, batch_id: null } };
+    }
+    const status = await getLocalSyncStatus().catch(() => null);
+    if (status && (status.pendingFullImport || status.pendingCount > 0)) {
+      throw new Error("توجد تعديلات محلية غير مزامنة. استخدم «مزامنة إلى السيرفر» أولاً.");
+    }
+    const remote = await remoteApi(action, payload);
+    try {
+      const snapshot = await remoteApi("inventory_snapshot");
+      if (Array.isArray(snapshot.items) && snapshot.items.length === Number(snapshot.count)) {
+        await replaceRemoteInventory(snapshot.items);
+      }
+    } catch (error) {
+      console.warn("Import succeeded remotely; local refresh can be done manually:", error);
+      remote.local_refresh_pending = true;
+    }
+    return remote;
+  }
+
   if (isNativeApp && action === "update_prices") {
-    try {
+    if (!navigator.onLine) {
       await initLocalStock();
-      const local = await localStockApi(action, payload);
-      if (!navigator.onLine) return local;
-      try {
-        const remote = await remoteApi(action, payload);
-        await markPriceSynced(Number(payload.id));
-        if (remote.item) await upsertRemoteItem(remote.item);
-        return { ...remote, pending_sync:false };
-      } catch (_) {
-        return local;
-      }
-    } catch (localError) {
-      console.warn("Local price storage unavailable; using remote API:", localError);
+      return localStockApi(action, payload);
     }
-  }
-
-  // Serve a recently synchronized local copy immediately on Android.
-  // This avoids a network round-trip on each page transition while keeping
-  // the cache window short; pending local price edits remain visible as well.
-  if (isNativeApp && LOCAL_ACTIONS.has(action) && navigator.onLine) {
     try {
-      if (await hasFreshLocalInventory(60 * 1000)) {
-        const local = await localStockApi(action, payload);
-        if (local !== null) return local;
+      const status = await getLocalSyncStatus();
+      if (status.pendingFullImport || status.pendingCount > 0) {
+        throw new Error("توجد تعديلات محلية غير مزامنة. استخدم «مزامنة إلى السيرفر» أولاً.");
       }
-    } catch (localError) {
-      console.warn("Fresh local inventory unavailable; using Supabase:", localError);
+    } catch (error) {
+      if (String(error.message || "").includes("توجد تعديلات محلية")) throw error;
+      console.warn("Could not inspect local pending changes; saving price online:", error);
     }
+    const remote = await remoteApi(action, payload);
+    if (remote.item) {
+      try { await upsertRemoteItem(remote.item); }
+      catch (error) { console.warn("Could not refresh local price copy:", error); }
+    }
+    return remote;
   }
 
-  // When offline, use the local inventory if a complete snapshot exists.
+  // Online reads always come from Supabase. SQLite is used only while offline,
+  // or as a read-only fallback when the server request fails.
   if (isNativeApp && LOCAL_ACTIONS.has(action) && !navigator.onLine) {
-    try {
-      await initLocalStock();
-      const count = await getLocalInventoryCount();
-      if (count > 0) return await localStockApi(action, payload);
-    } catch (localError) {
-      console.warn("Offline local stock unavailable:", localError);
-    }
-    throw new Error("لا يوجد اتصال بالإنترنت ولا توجد بيانات جرد محلية جاهزة.");
+    await initLocalStock();
+    const count = await getLocalInventoryCount();
+    if (count > 0) return localStockApi(action, payload);
+    throw new Error("لا يوجد اتصال بالإنترنت ولا توجد بيانات جرد محلية. استخدم «مزامنة من السيرفر» عند عودة الاتصال.");
   }
 
   try {
@@ -97,29 +108,13 @@ async function api(action, payload = {}) {
     throw error;
   }
 }
-let nativeSyncListenerReady = false;
 async function prepareNativeStock() {
   if (!isNativeApp) return false;
   try {
     await initLocalStock();
-    if (!nativeSyncListenerReady) {
-      window.addEventListener("online", () => {
-        syncLocalStockIfNeeded(remoteApi).then(result => {
-          if (!result.skipped) window.dispatchEvent(new CustomEvent("stock-sync-complete", { detail:result }));
-        }).catch(error => console.warn("Stock sync deferred:", error));
-      });
-      nativeSyncListenerReady = true;
-    }
-    // Avoid downloading and rewriting the entire inventory on every page visit.
-    // Refresh the offline copy at most once every five minutes.
-    if (navigator.onLine) {
-      syncLocalStockIfNeeded(remoteApi).then(result => {
-        if (!result.skipped) window.dispatchEvent(new CustomEvent("stock-sync-complete", { detail:result }));
-      }).catch(error => console.warn("Stock sync deferred:", error));
-    }
     return true;
   } catch (error) {
-    console.warn("Native local inventory unavailable; dashboard will use Supabase:", error);
+    console.warn("Native local inventory unavailable:", error);
     return false;
   }
 }
@@ -299,6 +294,81 @@ function setupAnalysisControls(){
  ["sort-modal","filter-modal"].forEach(id=>$(id).addEventListener("click",e=>{if(e.target.id===id)closeModal(id);}));
  document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeModal("sort-modal");closeModal("filter-modal");}});
 }
+async function initManualSyncControls() {
+  if (!isNativeApp) return;
+  const panel = $("sync-controls");
+  const fromButton = $("sync-from-server");
+  const toButton = $("sync-to-server");
+  const statusText = $("sync-status");
+  if (!panel || !fromButton || !toButton || !statusText) return;
+  panel.classList.remove("hidden");
+
+  const refreshStatus = async () => {
+    try {
+      const state = await getLocalSyncStatus();
+      if (state.pendingFullImport) {
+        statusText.textContent = "يوجد استيراد محلي ينتظر الإرسال إلى السيرفر.";
+      } else if (state.pendingCount) {
+        statusText.textContent = "تعديلات محلية غير مزامنة: " + number(state.pendingCount);
+      } else if (state.count) {
+        statusText.textContent = "النسخة المحلية: " + number(state.count) + " صنف — لا توجد تعديلات معلقة.";
+      } else {
+        statusText.textContent = "لا توجد نسخة محلية. استخدم «مزامنة من السيرفر».";
+      }
+    } catch (error) {
+      statusText.textContent = "تعذّر قراءة حالة SQLite.";
+      console.warn("Local sync status unavailable:", error);
+    }
+  };
+
+  const run = async (button, operation, successMessage) => {
+    if (button.disabled) return;
+    if (!navigator.onLine) {
+      statusText.textContent = "لا يوجد اتصال بالإنترنت.";
+      return;
+    }
+    fromButton.disabled = true;
+    toButton.disabled = true;
+    fromButton.textContent = "جارٍ التنفيذ...";
+    toButton.textContent = "جارٍ التنفيذ...";
+    statusText.textContent = "جارٍ تنفيذ المزامنة. لا تغلق التطبيق...";
+    try {
+      const result = await operation();
+      if (result.fullImport) {
+        statusText.textContent = "تم إرسال " + number(result.count) + " صنف إلى السيرفر." +
+          (result.batchId ? " رقم النسخة الاحتياطية: " + result.batchId : "") +
+          (result.refreshed ? " وتم تحديث SQLite." : " حدّث النسخة المحلية من السيرفر عند الحاجة.");
+      } else if (typeof result.synced === "number") {
+        statusText.textContent = result.synced
+          ? "تم إرسال " + number(result.synced) + " تعديل إلى السيرفر."
+          : "لا توجد تعديلات محلية لإرسالها.";
+      } else {
+        statusText.textContent = successMessage(result);
+      }
+      await refreshStatus();
+    } catch (error) {
+      statusText.textContent = error.message || "فشلت المزامنة.";
+    } finally {
+      fromButton.disabled = false;
+      toButton.disabled = false;
+      fromButton.textContent = "مزامنة من السيرفر";
+      toButton.textContent = "مزامنة إلى السيرفر";
+    }
+  };
+
+  fromButton.addEventListener("click", () => run(
+    fromButton,
+    () => syncLocalStockFromServer(remoteApi),
+    result => "تم تنزيل " + number(result.count) + " صنف من السيرفر إلى SQLite."
+  ));
+  toButton.addEventListener("click", () => run(
+    toButton,
+    () => syncLocalChangesToServer(remoteApi),
+    () => "اكتملت المزامنة إلى السيرفر."
+  ));
+  await refreshStatus();
+}
+
 async function initDashboard(){
   // Bind every dashboard control before any asynchronous native or network work.
   setupLogout();
@@ -348,7 +418,8 @@ async function initDashboard(){
     if (button) button.classList.toggle("hidden", !access.is_admin);
   }).catch(error => console.warn("Could not verify admin access:", error));
 
-  prepareNativeStock().catch(error => console.warn("Native stock preparation deferred:", error));
+  prepareNativeStock().then(() => initManualSyncControls())
+    .catch(error => console.warn("Native stock preparation deferred:", error));
 
   // Load inventory and analysis independently; a slow summary must not block controls.
   loadAnalysis();
@@ -677,16 +748,24 @@ async function initSettings(){
   });
   const invalid=rows.filter(row=>REQUIRED_IMPORT.some(key=>!String(row[key]??"").trim()));
   if(invalid.length){importMessage("يوجد "+invalid.length+" صفاً ينقصه أحد الحقول المطلوبة. صحح الملف ثم أعد اختياره.","error");return;}
-  if(!confirm("سيتم استبدال جميع بيانات جدول 2026 بعد حفظ نسخة احتياطية تلقائياً. عدد الصفوف الجديدة: "+rows.length+". هل تريد المتابعة؟"))return;
+  const offlineNative = isNativeApp && !navigator.onLine;
+  const confirmText = offlineNative
+   ? "سيتم استبدال نسخة SQLite المحلية فقط بعد تأكيدك. لن تتغير بيانات السيرفر الآن. عند الاتصال يمكنك إرسالها بزر «مزامنة إلى السيرفر». عدد الصفوف: "+rows.length+". هل تريد المتابعة؟"
+   : "سيتم استبدال جميع بيانات جدول 2026 على السيرفر بعد حفظ نسخة احتياطية تلقائياً، ثم تحديث SQLite في التطبيق. عدد الصفوف: "+rows.length+". هل تريد المتابعة؟";
+  if(!confirm(confirmText))return;
   const button=$("confirm-import");button.disabled=true;button.textContent="جارٍ الاستيراد...";
-  importMessage("جارٍ حفظ نسخة من البيانات الحالية ثم استيراد الملف...");
+  importMessage(offlineNative ? "جارٍ استيراد الملف إلى SQLite..." : "جارٍ استيراد الملف إلى السيرفر...");
   try{
    const result=await api("import_inventory",{rows});
-   importMessage("اكتمل الاستيراد. عدد الصفوف: "+number(result.result.imported_count)+" — النسخة الاحتياطية: "+result.result.batch_id,"success");
-   if(isNativeApp) await syncLocalStock(remoteApi);
+   const imported=number(result.result.imported_count);
+   if(result.local_only){
+    importMessage("تم استيراد "+imported+" صنف إلى SQLite فقط. لم تتغير بيانات السيرفر. عند توفر الإنترنت استخدم «مزامنة إلى السيرفر».","success");
+   }else{
+    importMessage("تم استيراد "+imported+" صنف إلى السيرفر وحفظ النسخة الاحتياطية."+ (result.local_refresh_pending ? " تعذر تحديث SQLite؛ استخدم «مزامنة من السيرفر»." : " وتم تحديث SQLite."),"success");
+   }
    $("import-result").classList.remove("hidden");
-   $("import-result-count").textContent=number(result.result.imported_count);
-   $("import-backup-id").textContent=result.result.batch_id;
+   $("import-result-count").textContent=imported;
+   $("import-backup-id").textContent=result.result.batch_id || "استيراد محلي — لم تُنشأ نسخة على السيرفر";
   }catch(error){importMessage(error.message||"فشل الاستيراد. لم تُعتمد العملية.","error");}
   finally{button.textContent="استيراد البيانات";updateImportReadiness();}
  });
