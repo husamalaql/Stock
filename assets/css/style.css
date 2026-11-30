@@ -442,3 +442,7 @@ th{background:#e9eef5;color:#33445c}
 .filter-field .filter-search-input{width:100%;min-height:42px}
 .filter-field .filter-suggestions{max-height:150px}
 .filter-field .filter-suggestion{justify-content:flex-start;min-height:36px}
+
+/* Reverse icon and label order for header actions */
+.compact-topbar .logout-btn,
+.compact-topbar .icon-back{flex-direction:row-reverse}
