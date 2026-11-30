@@ -1,8 +1,7 @@
-import * as XLSX from "xlsx";
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "../../data/supabase-config.js";
 import {
   isNativeApp, initLocalStock, localStockApi, replaceRemoteInventory, replaceLocalInventory,
-  getLocalInventoryCount, getLocalSyncStatus,
+  hasLocalInventorySnapshot, getLocalSyncStatus,
   syncLocalStockFromServer, syncLocalChangesToServer,
   upsertRemoteItem, saveNativeSession,
   restoreNativeSession, clearNativeSession
@@ -87,13 +86,17 @@ async function api(action, payload = {}) {
     return remote;
   }
 
-  // Online reads always come from Supabase. SQLite is used only while offline,
-  // or as a read-only fallback when the server request fails.
-  if (isNativeApp && LOCAL_ACTIONS.has(action) && !navigator.onLine) {
-    await initLocalStock();
-    const count = await getLocalInventoryCount();
-    if (count > 0) return localStockApi(action, payload);
-    throw new Error("لا يوجد اتصال بالإنترنت ولا توجد بيانات جرد محلية. استخدم «مزامنة من السيرفر» عند عودة الاتصال.");
+  // Once the user has explicitly downloaded a complete snapshot, SQLite
+  // becomes the fast read source until the next manual "from server" action.
+  if (isNativeApp && LOCAL_ACTIONS.has(action)) {
+    try {
+      if (await hasLocalInventorySnapshot()) return await localStockApi(action, payload);
+    } catch (localError) {
+      console.warn("Local inventory snapshot unavailable:", localError);
+    }
+    if (!navigator.onLine) {
+      throw new Error("لا توجد نسخة محلية مكتملة. اتصل بالإنترنت ثم استخدم «مزامنة من السيرفر».");
+    }
   }
 
   try {
@@ -752,6 +755,7 @@ async function initSettings(){
       reader.onerror=()=>reject(reader.error||new Error("تعذرت قراءة الملف من الجهاز."));
       reader.readAsArrayBuffer(file);
     });
+   const XLSX=await import("xlsx");
    importWorkbook=XLSX.read(fileBuffer,{type:"array",cellDates:false});
    const select=$("worksheet-select");
    select.innerHTML=importWorkbook.SheetNames.map(name=>'<option value="'+escapeHtml(name)+'">'+escapeHtml(name)+'</option>').join("");
