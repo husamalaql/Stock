@@ -419,11 +419,12 @@ th{background:#e9eef5;color:#33445c}
 
 /* Header actions: logout only on dashboard, back action in its place elsewhere */
 .compact-topbar .logout-btn{
-  width:40px;height:40px;padding:0;display:grid;place-items:center;
-  border:0;border-radius:10px;background:transparent;color:#ef4444;
+  width:auto;min-height:40px;padding:0 7px;display:flex;align-items:center;justify-content:center;gap:7px;
+  border:0;border-radius:10px;background:transparent;color:#ef4444;font-size:12px;font-weight:800;
 }
 .compact-topbar .logout-btn:hover{background:#ffffff12}
-.compact-topbar .logout-btn svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.compact-topbar .logout-btn svg{width:23px;height:23px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.compact-topbar .logout-btn span{font-size:12px;font-weight:800;white-space:nowrap}
 .icon-back{
   width:auto;min-width:40px;height:40px;padding:0 10px;
   display:flex;align-items:center;justify-content:center;gap:6px;
