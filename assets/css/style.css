@@ -181,3 +181,18 @@ body{background:#f3f5f8;color:#142033}
 .result-bottom-row .result-data-cell span{font-size:11px}
 .result-bottom-row .result-data-cell strong{font-size:13px}
 }
+
+
+/* Keep each field label beside its value */
+.result-data-cell{flex-direction:row;flex-wrap:nowrap;gap:5px}
+.result-bottom-row .result-data-cell{flex-direction:row;flex-wrap:nowrap;gap:4px}
+.result-data-cell span{white-space:nowrap}
+.result-data-cell strong{min-width:0}
+@media(max-width:420px){
+  .result-data-cell{gap:3px}
+  .result-data-cell span{font-size:11px}
+  .result-data-cell strong{font-size:13px}
+  .result-bottom-row .result-data-cell{gap:3px}
+  .result-bottom-row .result-data-cell span{font-size:10px}
+  .result-bottom-row .result-data-cell strong{font-size:12px}
+}
