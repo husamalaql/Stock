@@ -11,6 +11,7 @@ on:
       - "items.html"
       - "settings.html"
       - "assets/**"
+      - "native/**"
       - "data/**"
       - "package.json"
       - "vite.config.js"
@@ -18,7 +19,11 @@ on:
       - ".github/workflows/build-android.yml"
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: stock-android-release
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -44,16 +49,89 @@ jobs:
       - name: Generate Android project
         run: npx cap add android
 
-      - name: Declare Android camera permission
+      - name: Install native APK installer and FileProvider
         run: |
           python3 - <<'PY'
+          import json
+          import re
+          import shutil
           from pathlib import Path
-          manifest = Path("android/app/src/main/AndroidManifest.xml")
+
+          package = json.loads(Path("package.json").read_text())
+          version = package["version"]
+          parts = [int(x) for x in version.split(".")]
+          while len(parts) < 3:
+              parts.append(0)
+          version_code = parts[0] * 1000000 + parts[1] * 10000 + parts[2]
+          if version_code <= 0 or version_code > 2100000000:
+              raise SystemExit("Invalid Android versionCode derived from package.json")
+
+          app_dir = Path("android/app/src/main")
+          java_dir = app_dir / "java/com/husam/stock"
+          java_dir.mkdir(parents=True, exist_ok=True)
+          shutil.copyfile(
+              "native/android/ApkInstallerPlugin.java",
+              java_dir / "ApkInstallerPlugin.java"
+          )
+
+          main_activity = java_dir / "MainActivity.java"
+          main_activity.write_text("""package com.husam.stock;
+
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  registerPlugin(ApkInstallerPlugin.class);
+                  super.onCreate(savedInstanceState);
+              }
+          }
+          """)
+
+          xml_dir = app_dir / "res/xml"
+          xml_dir.mkdir(parents=True, exist_ok=True)
+          shutil.copyfile("native/android/file_paths.xml", xml_dir / "file_paths.xml")
+
+          manifest = app_dir / "AndroidManifest.xml"
           content = manifest.read_text()
-          permission = '    <uses-permission android:name="android.permission.CAMERA" />\n'
-          if "android.permission.CAMERA" not in content:
-              content = content.replace("<application", permission + "    <application", 1)
-              manifest.write_text(content)
+          permissions = [
+              '    <uses-permission android:name="android.permission.CAMERA" />',
+              '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />'
+          ]
+          for permission in permissions:
+              permission_name = permission.split('"')[1]
+              if permission_name not in content:
+                  content = content.replace("<application", permission + "\\n    <application", 1)
+
+          provider = """        <provider
+                      android:name="androidx.core.content.FileProvider"
+                      android:authorities="com.husam.stock.fileprovider"
+                      android:exported="false"
+                      android:grantUriPermissions="true">
+                      <meta-data
+                          android:name="android.support.FILE_PROVIDER_PATHS"
+                          android:resource="@xml/file_paths" />
+                  </provider>
+          """
+          if "com.husam.stock.fileprovider" not in content:
+              content = content.replace("</application>", provider + "    </application>", 1)
+          manifest.write_text(content)
+
+          gradle = Path("android/app/build.gradle")
+          source = gradle.read_text()
+          default_config = re.search(r"(?m)^(\\s*)defaultConfig\\s*\\{", source)
+          if not default_config:
+              raise SystemExit("Could not locate Android defaultConfig block")
+          insert_at = default_config.end()
+          block_end = source.find("}", insert_at)
+          block = source[insert_at:block_end]
+          block = re.sub(r"(?m)^\\s*versionCode\\s+\\d+\\s*$", "", block)
+          block = re.sub(r'(?m)^\\s*versionName\\s+"[^"]*"\\s*$', "", block)
+          block = "\\n" + default_config.group(1) + f'    versionCode {version_code}\\n' + default_config.group(1) + f'    versionName "{version}"\\n' + block
+          source = source[:insert_at] + block + source[block_end:]
+          gradle.write_text(source)
+          print(f"Configured Stock Android version {version} (versionCode {version_code})")
           PY
 
       - name: Sync Capacitor plugins
@@ -78,32 +156,32 @@ jobs:
 
           gradle = Path("android/app/build.gradle")
           source = gradle.read_text()
-          match = re.search(r"(?m)^(\s*)buildTypes\s*\{", source)
+          match = re.search(r"(?m)^(\\s*)buildTypes\\s*\\{", source)
           if not match:
               raise SystemExit("Could not locate Android buildTypes block")
 
           indent = match.group(1)
           signing = (
-              indent + "signingConfigs {\n" +
-              indent + "    release {\n" +
-              indent + '        storeFile file("stock-release.jks")\n' +
-              indent + '        storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")\n' +
-              indent + '        keyAlias System.getenv("ANDROID_KEY_ALIAS")\n' +
-              indent + '        keyPassword System.getenv("ANDROID_KEY_PASSWORD")\n' +
-              indent + "    }\n" +
-              indent + "}\n\n"
+              indent + "signingConfigs {\\n" +
+              indent + "    release {\\n" +
+              indent + '        storeFile file("stock-release.jks")\\n' +
+              indent + '        storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")\\n' +
+              indent + '        keyAlias System.getenv("ANDROID_KEY_ALIAS")\\n' +
+              indent + '        keyPassword System.getenv("ANDROID_KEY_PASSWORD")\\n' +
+              indent + "    }\\n" +
+              indent + "}\\n\\n"
           )
           source = source[:match.start()] + signing + source[match.start():]
 
-          build_types = re.search(r"(?m)^" + re.escape(indent) + r"buildTypes\s*\{", source)
-          release = re.search(r"(?m)^(\s*)release\s*\{", source[build_types.end():])
+          build_types = re.search(r"(?m)^" + re.escape(indent) + r"buildTypes\\s*\\{", source)
+          release = re.search(r"(?m)^(\\s*)release\\s*\\{", source[build_types.end():])
           if not release:
               raise SystemExit("Could not locate release build type")
           release_start = build_types.end() + release.start()
           release_indent = release.group(1)
           opening = source.find("{", release_start) + 1
           source = source[:opening] + (
-              "\n" + release_indent + "    signingConfig signingConfigs.release"
+              "\\n" + release_indent + "    signingConfig signingConfigs.release"
           ) + source[opening:]
 
           gradle.write_text(source)
@@ -126,3 +204,45 @@ jobs:
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish APK to the stable GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view apk-latest >/dev/null 2>&1; then
+            gh release upload apk-latest android/app/build/outputs/apk/release/app-release.apk \\
+              --clobber --repo "$GITHUB_REPOSITORY" \\
+              --name Stock-Android-Release.apk
+          else
+            gh release create apk-latest android/app/build/outputs/apk/release/app-release.apk \\
+              --title "Stock Android APK Updates" \\
+              --notes "أحدث إصدار APK موقّع لتطبيق Stock. يتم تثبيته فوق النسخة الحالية دون حذف بيانات SQLite." \\
+              --prerelease --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY"
+            gh release upload apk-latest android/app/build/outputs/apk/release/app-release.apk \\
+              --clobber --repo "$GITHUB_REPOSITORY" \\
+              --name Stock-Android-Release.apk
+          fi
+
+      - name: Publish APK update manifest
+        env:
+          APP_VERSION: ${{ fromJson('"' + '1.0.1' + '"') }}
+        run: |
+          APP_VERSION=$(node -p "require('./package.json').version")
+          node <<'NODE'
+          const fs = require('fs');
+          const manifest = {
+            version: process.env.APP_VERSION,
+            required: false,
+            notes: "تحديث تطبيق Stock متاح. تم الحفاظ على قاعدة البيانات المحلية.",
+            apk: "https://github.com/husamalaql/Stock/releases/download/apk-latest/Stock-Android-Release.apk"
+          };
+          fs.writeFileSync("apk-update-manifest.json", JSON.stringify(manifest, null, 2) + "\\n");
+          NODE
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git pull --rebase origin main
+          git add apk-update-manifest.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish Stock APK update manifest"
+            git push origin HEAD:main
+          fi
