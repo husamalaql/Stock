@@ -636,3 +636,22 @@ th{background:#e9eef5;color:#33445c}
 
 /* Keep the import action hidden until the worksheet is mapped */
 .confirm-import-btn.hidden{display:none!important}
+
+/* Excel import layout refinements */
+.import-actions{display:flex;align-items:stretch;gap:10px}
+.import-actions .import-open-btn,.import-actions .confirm-import-btn{width:auto;flex:1;margin:0;min-height:54px}
+.import-actions .confirm-import-btn.hidden{display:none!important}
+.settings-section{background:transparent;border:0;border-radius:0;padding:0;box-shadow:none}
+.settings-page{max-width:1240px}
+.import-preview{margin:22px 0 0}
+.import-table-scroll{border:1px solid #cbd6e4;border-radius:10px;background:#fff}
+.import-map-head{display:flex;flex-direction:column;gap:7px;min-width:125px}
+.import-map-head select{order:0}
+.import-map-head span{order:1}
+.mapping-status{margin:12px 2px 0;font-size:12px;font-weight:700;color:#34465f}
+.import-message{margin-top:5px}
+@media(max-width:560px){
+ .import-actions{gap:8px}
+ .import-actions .import-open-btn,.import-actions .confirm-import-btn{min-height:50px;padding:8px;font-size:12px}
+ .import-preview{margin-top:16px}
+}
