@@ -441,8 +441,27 @@ function detailCell(label,value,ltr=false){
   if(value===null||value===undefined||value==="")return "";
   return `<div class="detail-cell"><span>${label}</span><strong class="${ltr?"ltr":""}">${escapeHtml(value)}</strong></div>`;
 }
+async function ensurePageSession(){
+  if(!token()){
+    try{
+      await Promise.race([
+        restoreNativeSession(),
+        new Promise(resolve=>setTimeout(resolve,3000))
+      ]);
+    }catch(error){
+      console.warn("Native session restore unavailable:",error);
+    }
+  }
+  if(!token()){
+    requireSession();
+    return false;
+  }
+  return true;
+}
 async function initItems(){
-  await restoreNativeSession();requireSession();await prepareNativeStock();setupLogout();
+  setupLogout();
+  if(!await ensurePageSession())return;
+  prepareNativeStock().catch(error=>console.warn("Native stock preparation deferred:",error));
   const host=$("filtered-items-grid"),heading=$("filtered-items-title"),count=$("filtered-items-count");
   let filters=[];
   try{
@@ -473,9 +492,11 @@ async function initItems(){
 }
 
 async function initItem(){
-  await restoreNativeSession();requireSession();await prepareNativeStock();setupLogout();
+  setupLogout();
+  if(!await ensurePageSession())return;
+  prepareNativeStock().catch(error=>console.warn("Native stock preparation deferred:",error));
   const id=new URLSearchParams(location.search).get("id");
-  if(!id){$("item-content").innerHTML='<div class="loading-card">—</div>';return;}
+  if(!id){$("item-content").innerHTML='<div class="empty-state">لم يتم تحديد الصنف المطلوب.</div>';return;}
   try{
     const {item}=await api("item",{id});
     const fields=[
