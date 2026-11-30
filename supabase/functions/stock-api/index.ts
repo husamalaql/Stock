@@ -166,6 +166,11 @@ Deno.serve(async (req: Request) => {
       return json({ items: data || [] });
     }
 
+    if (action === "inventory_snapshot") {
+      const rows = await getInventoryRows(db);
+      return json({ items: rows, count: rows.length });
+    }
+
     if (action === "summary" || action === "analysis" || action === "filtered_items" || action === "filter_options") {
       const rows = await getInventoryRows(db);
       if (action === "summary") return json({ summary: summarize(rows), count: rows.length });
