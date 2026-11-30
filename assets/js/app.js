@@ -491,6 +491,15 @@ async function initSettings(){
 }
 
 const page=document.body.dataset.page;
+if(isNativeApp){
+  import("@capacitor/app").then(({ App }) => {
+    App.addListener("backButton", ({ canGoBack }) => {
+      if (canGoBack) window.history.back();
+      else if (page !== "dashboard" && page !== "login") location.href = "dashboard.html";
+      else App.exitApp();
+    });
+  }).catch(error => console.warn("Native back handler unavailable:", error));
+}
 if(page==="login")initLogin();
 if(page==="dashboard")initDashboard();
 if(page==="settings")initSettings();
