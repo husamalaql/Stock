@@ -35,6 +35,17 @@ jobs:
         run: npm run build
       - name: Generate Android project
         run: npx cap add android
+      - name: Declare Android camera permission
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          content = manifest.read_text()
+          permission = '    <uses-permission android:name="android.permission.CAMERA" />\\n'
+          if "android.permission.CAMERA" not in content:
+              content = content.replace("<application", permission + "    <application", 1)
+              manifest.write_text(content)
+          PY
       - name: Sync Capacitor plugins
         run: npx cap sync android
       - name: Build debug APK
