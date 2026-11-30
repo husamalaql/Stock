@@ -1,0 +1,165 @@
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "../../data/supabase-config.js";
+
+const API = SUPABASE_URL + "/functions/v1/stock-api";
+const $ = (id) => document.getElementById(id);
+const money = (v) => new Intl.NumberFormat("ar-YE",{maximumFractionDigits:2}).format(Number(v||0)) + " ر.ي";
+const number = (v) => new Intl.NumberFormat("ar-YE",{maximumFractionDigits:0}).format(Number(v||0));
+const token = () => sessionStorage.getItem("stock_session") || "";
+
+async function api(action, payload = {}) {
+  const response = await fetch(API, {
+    method:"POST",
+    headers:{"Content-Type":"application/json","apikey":SUPABASE_PUBLISHABLE_KEY,"Authorization":"Bearer "+(token() || SUPABASE_PUBLISHABLE_KEY)},
+    body:JSON.stringify({action,...payload})
+  });
+  const data = await response.json().catch(()=>({error:"تعذّر قراءة استجابة الخادم."}));
+  if (!response.ok) {
+    if (response.status === 401 && action !== "login") {
+      sessionStorage.removeItem("stock_session");
+      location.href = "index.html";
+    }
+    throw new Error(data.error || "حدث خطأ غير متوقع.");
+  }
+  return data;
+}
+
+function requireSession(){
+  if(!token()) location.replace("index.html");
+}
+function setupLogout(){
+  const btn=$("logout-btn");
+  if(btn) btn.addEventListener("click",async()=>{
+    try{await api("logout")}catch(_){}
+    sessionStorage.removeItem("stock_session");
+    location.replace("index.html");
+  });
+}
+
+function initLogin(){
+  if(token()){location.replace("dashboard.html");return;}
+  $("toggle-password")?.addEventListener("click",()=>{
+    const p=$("password");p.type=p.type==="password"?"text":"password";
+  });
+  $("login-form")?.addEventListener("submit",async(e)=>{
+    e.preventDefault();
+    const btn=$("login-btn"),err=$("login-error"),password=$("password").value;
+    btn.disabled=true;btn.textContent="جارٍ التحقق...";err.textContent="";
+    try{
+      const result=await api("login",{password});
+      sessionStorage.setItem("stock_session",result.token);
+      location.href="dashboard.html";
+    }catch(error){err.textContent=error.message;btn.disabled=false;btn.innerHTML='تسجيل الدخول <span>←</span>';}
+  });
+}
+
+function statCard(title,value,note,icon){
+  return `<article class="stat-card"><div class="stat-top"><span>${title}</span><span class="stat-icon">${icon}</span></div><div class="stat-value">${value}</div><div class="stat-note">${note}</div></article>`;
+}
+function reportRows(items){
+  if(!items.length)return '<tr><td colspan="7">لا توجد بيانات.</td></tr>';
+  return items.map(x=>`<tr><td>${escapeHtml(x.name)}</td><td>${number(x.items)}</td><td>${number(x.quantity)}</td><td>${number(x.qty_in)}</td><td>${number(x.qty_out)}</td><td>${money(x.total_cost)}</td><td>${money(x.total_discount_price)}</td></tr>`).join("");
+}
+function escapeHtml(value){
+  return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function renderCard(item){
+  return `<article class="result-card" data-id="${item.id}" tabindex="0" role="link">
+    <div class="result-name">${escapeHtml(item.item_name||"صنف بدون اسم")}</div>
+    <div class="result-barcode">باركود: ${escapeHtml(item.barcode||"—")} · رقم: ${escapeHtml(item.item_no??"—")}</div>
+    <div class="price-row"><div><span>سعر البيع</span><strong>${money(item.sale_price)}</strong></div><div class="discount"><span>سعر التخفيض</span><strong>${money(item.discount_price)}</strong></div></div>
+  </article>`;
+}
+async function initDashboard(){
+  requireSession();setupLogout();
+  try{
+    const result=await api("summary");
+    const s=result.summary.overall;
+    $("stats-grid").innerHTML=[
+      statCard("عدد الأصناف",number(s.items),"عدد السجلات في الجرد","▤"),
+      statCard("إجمالي الكمية",number(s.quantity),"إجمالي الوحدات المتوفرة","▦"),
+      statCard("إجمالي التكلفة",money(s.total_cost),"قيمة المخزون بالتكلفة","◈"),
+      statCard("إجمالي قيمة البيع",money(s.total_sale_price),"قيمة المخزون بسعر البيع","↗"),
+      statCard("إجمالي قيمة التخفيض",money(s.total_discount_price),"قيمة المخزون بسعر التخفيض","％"),
+      statCard("إجمالي الكميات الداخلة",number(s.qty_in),"مجموع حركة الإدخال","↓"),
+      statCard("إجمالي الكميات الخارجة",number(s.qty_out),"مجموع حركة الإخراج","↑"),
+      statCard("إجمالي الكمية السالبة",number(s.negative_qty),"الكمية المسجلة بالسالب","−")
+    ].join("");
+    $("groups-body").innerHTML=reportRows(result.summary.groups);
+    $("categories-body").innerHTML=reportRows(result.summary.categories);
+  }catch(error){$("stats-grid").innerHTML=`<div class="loading-card">${escapeHtml(error.message)}</div>`;}
+  const input=$("search-input"),grid=$("results-grid"),status=$("search-status"),count=$("result-count");
+  let timer;
+  async function search(){
+    const q=input.value.trim();
+    if(!q){grid.innerHTML="";status.textContent="ابدأ بكتابة كلمة للبحث في الأصناف.";count.textContent="";return;}
+    status.textContent="جارٍ البحث...";grid.innerHTML="";
+    try{
+      const result=await api("search",{query:q});
+      grid.innerHTML=result.items.length?result.items.map(renderCard).join(""):'<div class="empty-state">لا توجد أصناف مطابقة لعبارة البحث.</div>';
+      status.textContent="نتائج البحث";count.textContent=number(result.items.length)+" نتيجة";
+      grid.querySelectorAll(".result-card").forEach(card=>{
+        const open=()=>location.href="item.html?id="+encodeURIComponent(card.dataset.id);
+        card.addEventListener("click",open);card.addEventListener("keydown",e=>{if(e.key==="Enter")open();});
+      });
+    }catch(error){status.textContent=error.message;}
+  }
+  input.addEventListener("input",()=>{clearTimeout(timer);timer=setTimeout(search,250);});
+  initScanner(input);
+}
+function initScanner(input){
+  const modal=$("scanner-modal"),video=$("scanner-video"),status=$("scanner-status");
+  let stream=null,active=false;
+  const stop=()=>{active=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}video.srcObject=null;modal.classList.add("hidden");};
+  $("camera-btn")?.addEventListener("click",async()=>{
+    if(!("BarcodeDetector" in window)){status.textContent="متصفحك لا يدعم قراءة الباركود بالكاميرا. استخدم البحث اليدوي.";modal.classList.remove("hidden");return;}
+    try{
+      modal.classList.remove("hidden");status.textContent="وجّه الكاميرا نحو الباركود.";
+      stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
+      video.srcObject=stream;await video.play();active=true;
+      const detector=new BarcodeDetector({formats:["ean_13","ean_8","upc_a","upc_e","code_128","code_39","itf","qr_code"]});
+      const scan=async()=>{
+        if(!active)return;
+        try{const codes=await detector.detect(video);if(codes.length){input.value=codes[0].rawValue;input.dispatchEvent(new Event("input"));stop();return;}}catch(_){}
+        if(active)requestAnimationFrame(scan);
+      };scan();
+    }catch(error){status.textContent="تعذّر تشغيل الكاميرا. تحقق من إذن الوصول للكاميرا."; }
+  });
+  $("close-scanner")?.addEventListener("click",stop);
+  modal?.addEventListener("click",e=>{if(e.target===modal)stop();});
+  window.addEventListener("pagehide",stop);
+}
+
+function detailCell(label,value,ltr=false){
+  return `<div class="detail-cell"><span>${label}</span><strong class="${ltr?"ltr":""}">${escapeHtml(value??"—")}</strong></div>`;
+}
+async function initItem(){
+  requireSession();setupLogout();
+  const id=new URLSearchParams(location.search).get("id");
+  if(!id){$("item-content").innerHTML='<div class="loading-card">لم يتم تحديد الصنف.</div>';return;}
+  try{
+    const {item}=await api("item",{id});
+    $("item-title").textContent=item.item_name||"تفاصيل الصنف";
+    $("item-subtitle").textContent=(item.group_name||"")+(item.item_category?" · "+item.item_category:"");
+    $("item-id-chip").textContent="رقم السجل #"+item.id;
+    const fields=[
+      ["الباركود",item.barcode,true],["رقم الصنف",item.item_no,true],["اسم الصنف",item.item_name],["المجموعة",item.group_name],["الفئة",item.item_category],["حالة الصنف",item.item_status],["الماركة",item.brand],["الوحدة",item.unit],["الكمية",number(item.quantity)],["الكمية السالبة",number(item.negative_qty)],["الكميات الداخلة",number(item.qty_in)],["الكميات الخارجة",number(item.qty_out)],["تكلفة الوحدة",money(item.cost)],["إجمالي التكلفة",money(item.total_cost)],["سعر البيع",money(item.sale_price)],["إجمالي سعر البيع",money(item.total_sale_price)],["إجمالي سعر التخفيض",money(item.total_discount_price)],["ترتيب الصف في الجرد",item.row_no,true]
+    ];
+    $("item-content").innerHTML=`<div class="item-layout"><article class="panel detail-panel"><h2>بيانات الصنف</h2><div class="detail-grid">${fields.map(f=>detailCell(f[0],f[1],f[2])).join("")}</div></article><aside class="panel edit-panel"><h2>تعديل سعر التخفيض</h2><div class="price-highlight"><span>سعر البيع الحالي</span><strong>${money(item.sale_price)}</strong></div><form id="discount-form" class="edit-form"><label for="discount-price">سعر التخفيض الجديد</label><input id="discount-price" type="number" min="0" step="0.01" value="${Number(item.discount_price||0)}" required><button class="save-btn" type="submit" id="save-discount">حفظ التعديل</button><p class="save-message" id="save-message" role="status"></p></form><p class="muted small">سيتم تحديث سعر التخفيض والإجمالي المحسوب تلقائياً في قاعدة البيانات.</p></aside></div>`;
+    $("discount-form").addEventListener("submit",async(e)=>{
+      e.preventDefault();const btn=$("save-discount"),msg=$("save-message"),price=Number($("discount-price").value);
+      if(!Number.isFinite(price)||price<0){msg.textContent="أدخل سعراً صحيحاً.";return;}
+      btn.disabled=true;btn.textContent="جارٍ الحفظ...";msg.textContent="";
+      try{
+        const updated=await api("update_discount",{id:item.id,discount_price:price});
+        item.discount_price=updated.item.discount_price;item.total_discount_price=updated.item.total_discount_price;
+        msg.textContent="تم حفظ سعر التخفيض بنجاح.";msg.style.color="#12825e";
+      }catch(error){msg.textContent=error.message;msg.style.color="#c43b4d";}
+      btn.disabled=false;btn.textContent="حفظ التعديل";
+    });
+  }catch(error){$("item-content").innerHTML=`<div class="loading-card">${escapeHtml(error.message)}</div>`;}
+}
+
+const page=document.body.dataset.page;
+if(page==="login")initLogin();
+if(page==="dashboard")initDashboard();
+if(page==="item")initItem();
