@@ -65,10 +65,10 @@ async function selectDevicePackage(manifest) {
 
 export async function checkApkUpdate() {
   if (!isAndroidApp()) return { status: "unsupported" };
-  const [manifest, appInfo, selected] = await Promise.all([
-    fetchManifest(),
+  const manifest = await fetchManifest();
+  const [appInfo, selected] = await Promise.all([
     App.getInfo(),
-    fetchManifest().then(selectDevicePackage)
+    selectDevicePackage(manifest)
   ]);
   activeManifest = { ...manifest, selectedAbi: selected.abi, selectedApk: selected.url };
   if (compareVersions(manifest.version, appInfo.version) <= 0) {
