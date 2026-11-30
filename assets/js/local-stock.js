@@ -225,6 +225,22 @@ export async function syncLocalStock(apiCall) {
 }
 
 
+
+export async function hasFreshLocalInventory(maxAgeMs = 60 * 1000) {
+  if (!isNativeApp) return false;
+  await initLocalStock();
+  const prefs = await preferences();
+  const [lastSync, countRow, pendingRow] = await Promise.all([
+    prefs.get({ key: "stock_last_sync" }),
+    rows("SELECT COUNT(*) AS count FROM stock_items"),
+    rows("SELECT COUNT(*) AS count FROM stock_items WHERE pending_sync=1")
+  ]);
+  const count = Number(countRow[0]?.count || 0);
+  const pending = Number(pendingRow[0]?.count || 0);
+  const syncedAt = Date.parse(lastSync.value || "");
+  return count > 0 && (pending > 0 || (Number.isFinite(syncedAt) && Date.now() - syncedAt < maxAgeMs));
+}
+
 export async function syncLocalStockIfNeeded(apiCall, maxAgeMs = 5 * 60 * 1000) {
   if (!isNativeApp || !navigator.onLine) return { synced: 0, skipped: true };
   await initLocalStock();
