@@ -89,77 +89,71 @@ function renderCard(item){
       '<div class="result-data-cell result-discount"><span>التخفيض:</span><strong>'+money(item.discount_price)+'</strong></div>'+
     '</div></article>';
 }
-const ANALYSIS_DIMENSIONS={group_name:"مجموعة الصنف",item_category:"فئة الصنف",item_status:"حالة الصنف",brand:"ماركة الصنف"};
-let selectedDimensions=["item_category"];
+const ANALYSIS_DIMENSIONS={item_category:"الفئة",group_name:"المجموعة",brand:"الماركة",item_status:"الحالة"};
+const DIMENSION_ORDER=["item_category","group_name","brand","item_status"];
+let selectedDimensions=["item_category"],selectedFilters=[];
 function metricTiles(m){
-  const values=[["عدد الأصناف",number(m.items)],["إجمالي الكمية",number(m.quantity)],["الكميات الداخلة",number(m.qty_in)],["الكميات الخارجة",number(m.qty_out)],["الكمية السالبة",number(m.negative_qty)],["إجمالي التكلفة",money(m.total_cost)],["قيمة البيع",money(m.total_sale_price)],["قيمة التخفيض",money(m.total_discount_price)]];
-  return '<div class="analysis-metrics">'+values.map(v=>'<div><span>'+v[0]+'</span><strong>'+v[1]+'</strong></div>').join("")+'</div>';
+ const values=[["عدد الأصناف",number(m.items)],["إجمالي الكمية",number(m.quantity)],["الكميات الداخلة",number(m.qty_in)],["الكميات الخارجة",number(m.qty_out)],["الكمية السالبة",number(m.negative_qty)],["إجمالي التكلفة",money(m.total_cost)],["قيمة البيع",money(m.total_sale_price)],["قيمة التخفيض",money(m.total_discount_price)]];
+ return '<div class="analysis-metrics">'+values.map(v=>'<div><span>'+v[0]+'</span><strong>'+v[1]+'</strong></div>').join("")+'</div>';
 }
-function renderAnalysisNode(node,depth,filters){
-  depth=depth||0;
-  filters=filters||[];
-  const children=node.children||[];
-  const body=metricTiles(node);
-  const nextFilters=filters.concat([{dimension:selectedDimensions[depth],value:node.name}]);
-  const href="items.html?filters="+encodeURIComponent(JSON.stringify(nextFilters));
-  const title='<a class="analysis-node-title analysis-items-link" href="'+href+'"><strong>'+escapeHtml(node.name)+'</strong><span>'+number(node.items)+' صنف</span></a>';
-  if(!children.length)return '<article class="analysis-leaf" style="--level:'+depth+'">'+title+body+'</article>';
-  return '<details class="analysis-node" style="--level:'+depth+'"><summary>'+title+'<span class="analysis-chevron" aria-hidden="true">⌄</span></summary><div class="analysis-node-content">'+body+'<div class="analysis-children">'+children.map(c=>renderAnalysisNode(c,depth+1,nextFilters)).join("")+'</div></div></details>';
-}
-function renderDimensionOptions(){
-  const host=$("dimension-options");
-  const ordered=selectedDimensions.concat(Object.keys(ANALYSIS_DIMENSIONS).filter(k=>!selectedDimensions.includes(k)));
-  host.innerHTML=ordered.map(key=>'<div class="dimension-option '+(selectedDimensions.includes(key)?"selected":"")+'" data-dimension="'+key+'"><span class="drag-handle" aria-label="اسحب لتغيير الأولوية">⠿</span><label><input type="checkbox" value="'+key+'" '+(selectedDimensions.includes(key)?"checked":"")+'><span>'+ANALYSIS_DIMENSIONS[key]+'</span></label>'+(selectedDimensions.includes(key)?'<span class="dimension-order">'+(selectedDimensions.indexOf(key)+1)+'</span>':"")+'</div>').join("");
-  $("dimension-trigger-label").textContent=selectedDimensions.map(k=>ANALYSIS_DIMENSIONS[k]).join(" ← ");
+function renderAnalysisNode(node){
+ const linkFilters=[...selectedFilters];
+ (node.filters||[]).forEach(f=>{if(!linkFilters.some(x=>x.dimension===f.dimension))linkFilters.push(f);});
+ const href="items.html?filters="+encodeURIComponent(JSON.stringify(linkFilters));
+ const title='<a class="analysis-node-title analysis-items-link" href="'+href+'"><strong>'+escapeHtml(node.name)+'</strong><span>'+number(node.items)+' صنف</span></a>';
+ return '<article class="analysis-leaf analysis-combination">'+title+metricTiles(node)+'</article>';
 }
 async function loadAnalysis(){
-  const tree=$("analysis-tree"),summary=$("analysis-summary");
-  tree.innerHTML='<div class="loading-card">جارٍ حساب الإجماليات...</div>';
-  try{
-    const result=await api("analysis",{dimensions:selectedDimensions});
-    summary.innerHTML='<span>ترتيب التجميع</span><strong>'+selectedDimensions.map(k=>ANALYSIS_DIMENSIONS[k]).join(" ← ")+'</strong><span>'+number(result.count)+' صنف ضمن التحليل</span>';
-    tree.innerHTML=result.nodes.length?result.nodes.map(n=>renderAnalysisNode(n,0)).join(""):'<div class="empty-state">لا توجد بيانات للتحليل.</div>';
-  }catch(error){summary.textContent="";tree.innerHTML='<div class="loading-card">'+escapeHtml(error.message)+'</div>';}
+ const tree=$("analysis-tree"),summary=$("analysis-summary");tree.innerHTML='<div class="loading-card">جارٍ حساب الإجماليات...</div>';
+ try{
+  const dimensions=selectedDimensions.concat(selectedFilters.map(f=>f.dimension).filter(k=>!selectedDimensions.includes(k)));
+  const result=await api("analysis",{dimensions,filters:selectedFilters});summary.innerHTML="";
+  tree.innerHTML=result.nodes.length?result.nodes.map(renderAnalysisNode).join(""):'<div class="empty-state">لا توجد بيانات مطابقة.</div>';
+ }catch(error){summary.textContent="";tree.innerHTML='<div class="loading-card">'+escapeHtml(error.message)+'</div>';}
 }
-function setupDimensionPicker(){
-  const toggle=$("dimension-toggle"),menu=$("dimension-menu"),options=$("dimension-options");
-  renderDimensionOptions();
-  toggle.addEventListener("click",()=>{
-    const open=menu.classList.toggle("hidden")===false;
-    toggle.setAttribute("aria-expanded",String(open));
-  });
-  options.addEventListener("change",e=>{
-    const key=e.target.value;
-    if(!ANALYSIS_DIMENSIONS[key])return;
-    if(e.target.checked){if(!selectedDimensions.includes(key))selectedDimensions.push(key);}
-    else{if(selectedDimensions.length===1){e.target.checked=true;return;}selectedDimensions=selectedDimensions.filter(x=>x!==key);}
-    renderDimensionOptions();loadAnalysis();
-  });
-  let draggingKey=null;
-  options.addEventListener("pointerdown",e=>{
-    const handle=e.target.closest(".drag-handle");
-    if(!handle)return;
-    draggingKey=handle.closest(".dimension-option")?.dataset.dimension||null;
-    if(draggingKey)handle.closest(".dimension-option").classList.add("dragging");
-    e.preventDefault();
-  });
-  document.addEventListener("pointerup",e=>{
-    if(!draggingKey)return;
-    const target=document.elementFromPoint(e.clientX,e.clientY)?.closest(".dimension-option");
-    const targetKey=target?.dataset.dimension;
-    if(targetKey&&selectedDimensions.includes(draggingKey)&&selectedDimensions.includes(targetKey)&&targetKey!==draggingKey){
-      const from=selectedDimensions.indexOf(draggingKey),to=selectedDimensions.indexOf(targetKey);
-      selectedDimensions.splice(from,1);selectedDimensions.splice(to,0,draggingKey);
-      renderDimensionOptions();loadAnalysis();
-    }else options.querySelector(".dragging")?.classList.remove("dragging");
-    draggingKey=null;
-  });
-  document.addEventListener("click",e=>{
-    if(!e.target.closest(".dimension-picker")){menu.classList.add("hidden");toggle.setAttribute("aria-expanded","false");}
-  });
+function openModal(id){$(id).classList.remove("hidden");}
+function closeModal(id){$(id).classList.add("hidden");}
+function renderSortChecks(){
+ $("sort-options").innerHTML=DIMENSION_ORDER.map(key=>'<label class="sort-option"><input type="checkbox" value="'+key+'" '+(selectedDimensions.includes(key)?"checked":"")+'><span>'+ANALYSIS_DIMENSIONS[key]+'</span></label>').join("");
+}
+function renderSelectedFilters(){
+ $("filter-chips").innerHTML=selectedFilters.map((f,i)=>'<button type="button" class="filter-chip" data-index="'+i+'"><span>'+ANALYSIS_DIMENSIONS[f.dimension]+' · '+escapeHtml(f.value)+'</span><b>×</b></button>').join("");
+}
+let filterSuggestTimer;
+async function loadFilterSuggestions(query){
+ const host=$("filter-suggestions");host.innerHTML="";
+ try{
+  const result=await api("filter_options",{query,filters:selectedFilters});
+  host.innerHTML=result.options.length?result.options.map(option=>'<button type="button" class="filter-suggestion" data-dimension="'+option.dimension+'" data-value="'+escapeHtml(option.value)+'"><span>'+ANALYSIS_DIMENSIONS[option.dimension]+'</span><strong>'+escapeHtml(option.value)+'</strong></button>').join(""):'<div class="filter-no-options"></div>';
+ }catch(_){host.innerHTML="";}
+}
+function setupAnalysisControls(){
+ renderSortChecks();
+ $("sort-by-btn").addEventListener("click",()=>{renderSortChecks();openModal("sort-modal");});
+ $("sort-options").addEventListener("change",e=>{
+  if(e.target.type!=="checkbox")return;const key=e.target.value;if(!ANALYSIS_DIMENSIONS[key])return;
+  if(e.target.checked){if(!selectedDimensions.includes(key))selectedDimensions.push(key);}else selectedDimensions=selectedDimensions.filter(x=>x!==key);
+  selectedDimensions=DIMENSION_ORDER.filter(k=>selectedDimensions.includes(k));
+ });
+ $("sort-done").addEventListener("click",()=>{if(!selectedDimensions.length){selectedDimensions=["item_category"];renderSortChecks();}closeModal("sort-modal");loadAnalysis();});
+ $("filter-by-btn").addEventListener("click",()=>{renderSelectedFilters();$("filter-search-input").value="";openModal("filter-modal");loadFilterSuggestions("");setTimeout(()=>$("filter-search-input").focus(),50);});
+ $("filter-search-input").addEventListener("input",()=>{clearTimeout(filterSuggestTimer);filterSuggestTimer=setTimeout(()=>loadFilterSuggestions($("filter-search-input").value.trim()),180);});
+ $("filter-suggestions").addEventListener("click",e=>{
+  const option=e.target.closest(".filter-suggestion");if(!option)return;
+  const dimension=option.dataset.dimension,value=option.dataset.value;
+  if(!selectedFilters.some(f=>f.dimension===dimension))selectedFilters.push({dimension,value});
+  renderSelectedFilters();$("filter-search-input").value="";loadFilterSuggestions("");loadAnalysis();
+ });
+ $("filter-chips").addEventListener("click",e=>{
+  const chip=e.target.closest(".filter-chip");if(!chip)return;
+  selectedFilters.splice(Number(chip.dataset.index),1);renderSelectedFilters();loadFilterSuggestions($("filter-search-input").value.trim());loadAnalysis();
+ });
+ $("filter-done").addEventListener("click",()=>closeModal("filter-modal"));
+ ["sort-modal","filter-modal"].forEach(id=>$(id).addEventListener("click",e=>{if(e.target.id===id)closeModal(id);}));
+ document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeModal("sort-modal");closeModal("filter-modal");}});
 }
 async function initDashboard(){
-  requireSession();setupLogout();setupDimensionPicker();
+  requireSession();setupLogout();setupAnalysisControls();
   try{
     const result=await api("summary");
     const s=result.summary.overall;
