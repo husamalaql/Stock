@@ -66,7 +66,7 @@ function iconSvg(name){
   return '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+(paths[name]||paths.inventory)+'</svg>';
 }
 function statCard(title,value,note,icon){
-  return `<article class="stat-card"><div class="stat-top"><span>${title}</span><span class="stat-icon">${iconSvg(icon)}</span></div><div class="stat-value">${value}</div><div class="stat-note">${note}</div></article>`;
+  return `<article class="stat-card"><div class="stat-top"><span>${title}</span><span class="stat-icon">${iconSvg(icon)}</span></div><div class="stat-value">${value}</div></article>`;
 }
 function reportRows(items){
   if(!items.length)return '<tr><td colspan="9">لا توجد بيانات.</td></tr>';
