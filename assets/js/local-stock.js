@@ -224,6 +224,32 @@ export async function syncLocalStock(apiCall) {
   return { synced, count: snapshot.items.length };
 }
 
+
+export async function syncLocalStockIfNeeded(apiCall, maxAgeMs = 5 * 60 * 1000) {
+  if (!isNativeApp || !navigator.onLine) return { synced: 0, skipped: true };
+  await initLocalStock();
+  const prefs = await preferences();
+  const [lastSync, syncLock] = await Promise.all([
+    prefs.get({ key: "stock_last_sync" }),
+    prefs.get({ key: "stock_sync_started" })
+  ]);
+  const count = await getLocalInventoryCount();
+  const lastSyncTime = Date.parse(lastSync.value || "");
+  if (count > 0 && Number.isFinite(lastSyncTime) && Date.now() - lastSyncTime < maxAgeMs) {
+    return { synced: 0, count, skipped: true, reason: "recent-sync" };
+  }
+  const lockTime = Date.parse(syncLock.value || "");
+  if (Number.isFinite(lockTime) && Date.now() - lockTime < 90000) {
+    return { synced: 0, count, skipped: true, reason: "sync-in-progress" };
+  }
+  await prefs.set({ key: "stock_sync_started", value: new Date().toISOString() });
+  try {
+    return await syncLocalStock(apiCall);
+  } finally {
+    await prefs.remove({ key: "stock_sync_started" }).catch(() => {});
+  }
+}
+
 export async function saveNativeSession(token, expiresAt, isAdmin = false) {
   if (!isNativeApp) return;
   const prefs = await preferences();
