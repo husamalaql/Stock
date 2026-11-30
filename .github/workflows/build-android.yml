@@ -98,7 +98,7 @@ jobs:
           ):
               name = permission.split('"')[1]
               if name not in xml:
-                  xml = xml.replace("<application", permission + "\\n    <application", 1)
+                  xml = xml.replace("<application", permission + "\n    <application", 1)
 
           provider = """        <provider
                       android:name="androidx.core.content.FileProvider"
@@ -116,20 +116,20 @@ jobs:
 
           gradle = Path("android/app/build.gradle")
           source = gradle.read_text()
-          default_config = re.search(r"(?m)^(\\s*)defaultConfig\\s*\\{", source)
+          default_config = re.search(r"(?m)^(\s*)defaultConfig\s*\\{", source)
           if not default_config:
               raise SystemExit("Could not locate Android defaultConfig block")
           indent = default_config.group(1)
-          source = re.sub(r"(?m)^\\s*versionCode\\s+\\d+\\s*$", "", source)
-          source = re.sub(r"""(?m)^\\s*versionName\\s+['"][^'"]*['"]\\s*$""", "", source)
-          default_config = re.search(r"(?m)^(\\s*)defaultConfig\\s*\\{", source)
+          source = re.sub(r"(?m)^\s*versionCode\s+\\d+\s*$", "", source)
+          source = re.sub(r"""(?m)^\s*versionName\s+['"][^'"]*['"]\s*$""", "", source)
+          default_config = re.search(r"(?m)^(\s*)defaultConfig\s*\\{", source)
           insert_at = default_config.end()
           source = source[:insert_at] + (
-              f"\\n{indent}    versionCode {version_code}\\n"
-              f'{indent}    versionName "{version}"\\n'
+              f"\n{indent}    versionCode {version_code}\n"
+              f'{indent}    versionName "{version}"\n'
           ) + source[insert_at:]
 
-          build_types = re.search(r"(?m)^(\\s*)buildTypes\\s*\\{", source)
+          build_types = re.search(r"(?m)^(\s*)buildTypes\s*\\{", source)
           if not build_types:
               raise SystemExit("Could not locate Android buildTypes block")
           signing = f'''{indent}signingConfigs {{
@@ -152,11 +152,11 @@ jobs:
 
           '''
           source = source[:build_types.start()] + signing + source[build_types.start():]
-          release = re.search(r"(?m)^\\s*release\\s*\\{", source[build_types.end() + len(signing):])
+          release = re.search(r"(?m)^\s*release\s*\\{", source[build_types.end() + len(signing):])
           if not release:
               raise SystemExit("Could not locate release build type")
           release_pos = build_types.end() + len(signing) + release.end()
-          source = source[:release_pos] + f"\\n{indent}        signingConfig signingConfigs.release" + source[release_pos:]
+          source = source[:release_pos] + f"\n{indent}        signingConfig signingConfigs.release" + source[release_pos:]
           gradle.write_text(source)
           print(f"Configured Stock {version}, versionCode {version_code}, and three ABI APKs")
           PY
@@ -215,10 +215,8 @@ jobs:
             --clobber --repo "$GITHUB_REPOSITORY"
 
       - name: Publish update manifest
-        env:
-          APP_VERSION: ${{ fromJson('null') }}
         run: |
-          APP_VERSION=$(node -p "require('./package.json').version")
+          export APP_VERSION=$(node -p "require('./package.json').version")
           node <<'NODE'
           const fs = require("fs");
           const version = process.env.APP_VERSION;
@@ -233,7 +231,7 @@ jobs:
               "x86_64": base + "Stock-x86_64.apk"
             }
           };
-          fs.writeFileSync("apk-update-manifest.json", JSON.stringify(manifest, null, 2) + "\\n");
+          fs.writeFileSync("apk-update-manifest.json", JSON.stringify(manifest, null, 2) + "\n");
           NODE
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
