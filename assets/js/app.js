@@ -70,7 +70,8 @@ function statCard(title,value,note,icon){
 }
 function reportRows(items){
   if(!items.length)return '<tr><td colspan="9">لا توجد بيانات.</td></tr>';
-  return items.map(x=>`<tr><td>${escapeHtml(x.name)}</td><td>${number(x.items)}</td><td>${number(x.quantity)}</td><td>${number(x.qty_in)}</td><td>${number(x.qty_out)}</td><td>${number(x.negative_qty)}</td><td>${money(x.total_cost)}</td><td>${money(x.total_sale_price)}</td><td>${money(x.total_discount_price)}</td></tr>`).join("");
+  const labels=["الاسم","الأصناف","الكمية","الداخل","الخارج","السالب","التكلفة","البيع","التخفيض"];
+  return items.map(x=>`<tr><td data-label="${labels[0]}">${escapeHtml(x.name)}</td><td data-label="${labels[1]}">${number(x.items)}</td><td data-label="${labels[2]}">${number(x.quantity)}</td><td data-label="${labels[3]}">${number(x.qty_in)}</td><td data-label="${labels[4]}">${number(x.qty_out)}</td><td data-label="${labels[5]}">${number(x.negative_qty)}</td><td data-label="${labels[6]}">${money(x.total_cost)}</td><td data-label="${labels[7]}">${money(x.total_sale_price)}</td><td data-label="${labels[8]}">${money(x.total_discount_price)}</td></tr>`).join("");
 }
 function escapeHtml(value){
   return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
