@@ -53,6 +53,39 @@ function summarize(rows: any[]) {
   return { overall: round(overall), groups: Object.values(groups).map(round).sort((a:any,b:any)=>b.quantity-a.quantity), categories: Object.values(categories).map(round).sort((a:any,b:any)=>b.quantity-a.quantity) };
 }
 
+const dimensionColumns: Record<string,string> = {
+  group_name:"group_name",
+  item_category:"item_category",
+  item_status:"item_status",
+  brand:"brand",
+};
+function aggregateDimensions(rows:any[],dimensions:string[]){
+  const numericKeys=["quantity","qty_in","qty_out","negative_qty","total_cost","total_sale_price","total_discount_price"];
+  const metrics=(items:any[])=>{
+    const out:any={items:items.length};
+    for(const key of numericKeys){
+      const value=items.reduce((sum,row)=>sum+Number(row[key]||0),0);
+      out[key]=key==="total_cost"||key==="total_sale_price"||key==="total_discount_price"?Math.round(value*100)/100:value;
+    }
+    return out;
+  };
+  const build=(subset:any[],depth:number):any[]=>{
+    const column=dimensionColumns[dimensions[depth]];
+    const groups=new Map<string,any[]>();
+    for(const row of subset){
+      const raw=row[column];
+      const value=String(raw??"").trim()||(column==="item_category"?"غير مصنف":"غير محدد");
+      if(!groups.has(value))groups.set(value,[]);
+      groups.get(value)!.push(row);
+    }
+    return Array.from(groups.entries()).map(([name,groupRows])=>({
+      name,...metrics(groupRows),
+      children:depth+1<dimensions.length?build(groupRows,depth+1):[]
+    })).sort((a,b)=>b.quantity-a.quantity||a.name.localeCompare(b.name,"ar"));
+  };
+  return {dimensions,nodes:dimensions.length?build(rows,0):[],overall:metrics(rows),count:rows.length};
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -97,7 +130,7 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true });
     }
 
-    if (action === "summary" || action === "search") {
+    if (action === "summary" || action === "search" || action === "analysis") {
       // Supabase may cap each REST response at 1000 rows even when limit is higher.
       // Read deterministic pages so reports and searches always include the full inventory.
       const rows: any[] = [];
@@ -111,6 +144,12 @@ Deno.serve(async (req: Request) => {
         if (batch.length < pageSize) break;
       }
       if (action === "summary") return json({ summary: summarize(rows), count: rows.length });
+      if (action === "analysis") {
+        const requested = Array.isArray(body.dimensions) ? body.dimensions.map((v:any)=>String(v)) : [];
+        const dimensions = requested.filter((v:string,i:number)=>Object.prototype.hasOwnProperty.call(dimensionColumns,v)&&requested.indexOf(v)===i);
+        if (!dimensions.length || dimensions.length > 4 || dimensions.length !== requested.length) return json({ error: "خيارات التحليل غير صحيحة." }, 400);
+        return json(aggregateDimensions(rows,dimensions));
+      }
       const q = String(body.query || "").trim().toLocaleLowerCase();
       if (!q) return json({ items: [] });
       const matches = rows.filter((r: any) => [r.barcode, r.item_no, r.item_name, r.brand, r.item_category, r.group_name]
