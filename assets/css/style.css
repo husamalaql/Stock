@@ -680,3 +680,10 @@ th{background:#e9eef5;color:#33445c}
   .import-file-row .worksheet-wrap label{font-size:11px}
   .import-file-row .import-file-info strong{font-size:11px}
 }
+
+
+/* Tighten spacing between the column-mapping note and Excel preview */
+.mapping-status{margin-bottom:0}
+.import-message{min-height:0;margin:0}
+.import-preview{margin-top:0}
+@media(max-width:560px){.import-preview{margin-top:0}}
