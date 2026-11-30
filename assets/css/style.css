@@ -266,3 +266,41 @@ th{background:#e9eef5;color:#33445c}
     border-color:#aebaca;
   }
 }
+
+
+/* Final search-card layout override */
+#results-grid .result-card{width:100%;max-width:100%;padding:0;overflow:hidden}
+#results-grid .result-bottom-row{
+  display:grid !important;
+  grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,2fr) !important;
+  direction:rtl;
+  width:100%;
+}
+#results-grid .result-bottom-row>.result-data-cell{
+  min-width:0;
+  display:flex;
+  flex-direction:row;
+  flex-wrap:nowrap;
+  align-items:center;
+  justify-content:center;
+  gap:4px;
+  padding:3px 4px;
+}
+#results-grid .result-bottom-row>.result-data-cell span{
+  flex:0 0 auto;
+  font-size:11px;
+  white-space:nowrap;
+}
+#results-grid .result-bottom-row>.result-data-cell strong{
+  min-width:0;
+  font-size:18px;
+  white-space:nowrap;
+}
+#results-grid .result-bottom-row>.result-data-cell+.result-data-cell{
+  border-right:2px solid #aebaca;
+}
+@media(max-width:420px){
+  #results-grid .result-bottom-row>.result-data-cell{padding:2px 3px;gap:3px}
+  #results-grid .result-bottom-row>.result-data-cell span{font-size:10px}
+  #results-grid .result-bottom-row>.result-data-cell strong{font-size:16px}
+}
