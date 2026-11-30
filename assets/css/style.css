@@ -434,3 +434,11 @@ th{background:#e9eef5;color:#33445c}
 .icon-back:hover{background:#ffffff12}
 .icon-back svg{width:21px;height:21px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .icon-back span{font-size:12px}
+
+/* Filter dialog: one searchable input for each inventory dimension */
+.filter-dialog{display:grid;gap:12px}
+.filter-field{display:grid;gap:6px;min-width:0}
+.filter-field>label{font-size:13px;font-weight:800;color:#26384f;text-align:right}
+.filter-field .filter-search-input{width:100%;min-height:42px}
+.filter-field .filter-suggestions{max-height:150px}
+.filter-field .filter-suggestion{justify-content:flex-start;min-height:36px}
