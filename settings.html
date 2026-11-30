@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101827"><title>Stock | الإعدادات</title>
-<link rel="stylesheet" href="assets/css/style.css?v=20261130-16">
+<link rel="stylesheet" href="assets/css/style.css?v=20261130-17">
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 </head>
 <body data-page="settings">
 <header class="topbar compact-topbar">
  <strong>الإعدادات</strong>
- <div class="settings-header-actions"><button type="button" id="settings-back" class="icon-back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6M9 12h12"/></svg><span>تراجع</span></button><button class="logout-btn" id="logout-btn" type="button" aria-label="تسجيل الخروج" title="تسجيل الخروج"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5"/><path d="M15 16l4-4-4-4M19 12H9"/></svg><span>تسجيل الخروج</span></button></div>
+ <a class="icon-back" href="dashboard.html" aria-label="تراجع إلى لوحة التحكم" title="تراجع"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18 9 12l6-6M9 12h11"/></svg><span>تراجع</span></a>
 </header>
 <main class="page-wrap settings-page">
  <section class="settings-section">
@@ -21,9 +21,9 @@
   <div id="import-preview" class="import-preview"></div>
   <p id="mapping-status" class="mapping-status"></p>
   <div id="import-message" class="import-message" role="status" aria-live="polite"></div>
-  <button type="button" id="confirm-import" class="confirm-import-btn" disabled>استيراد البيانات</button>
+  <button type="button" id="confirm-import" class="confirm-import-btn hidden" disabled>استيراد البيانات</button>
   <div id="import-result" class="import-result hidden"><strong>تم الاستيراد بنجاح</strong><span>عدد الصفوف: <b id="import-result-count"></b></span><small>رقم النسخة الاحتياطية</small><code id="import-backup-id"></code></div>
  </section>
 </main>
-<script type="module" src="assets/js/app.js?v=20261130-16"></script>
+<script type="module" src="assets/js/app.js?v=20261130-17"></script>
 </body></html>
