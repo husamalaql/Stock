@@ -318,3 +318,11 @@ th{background:#e9eef5;color:#33445c}
 .search-area .search-controls{margin:0}
 .search-area .search-meta{margin:5px 2px 0}
 .search-area #results-grid{margin-top:7px}
+
+
+/* Analysis controls and results directly on the dashboard */
+.analysis-direct{margin:12px 0 0;padding:0;border:0;background:transparent;box-shadow:none}
+.analysis-direct .dimension-picker{margin:0 0 9px}
+.analysis-direct .dimension-trigger{background:#fff;border:1.5px solid #9eacbd;box-shadow:0 2px 7px rgba(18,34,56,.08)}
+.analysis-direct .analysis-tree{margin:0}
+.analysis-direct .analysis-summary{display:none!important}
