@@ -33,10 +33,16 @@ async function fetchManifest() {
     const manifest = await response.json();
     if (
       !manifest.version ||
-      typeof manifest.apk !== "string" ||
-      !manifest.apk.startsWith("https://github.com/husamalaql/Stock/releases/download/apk-latest/")
+      !manifest.packages ||
+      typeof manifest.packages !== "object"
     ) {
-      throw new Error("بيانات تحديث APK غير صالحة.");
+      throw new Error("بيانات حزم تحديث APK غير صالحة.");
+    }
+    for (const abi of ["arm64-v8a", "armeabi-v7a", "x86_64"]) {
+      const url = manifest.packages[abi];
+      if (typeof url !== "string" || !url.startsWith("https://github.com/husamalaql/Stock/releases/download/apk-latest/")) {
+        throw new Error("رابط حزمة " + abi + " غير صالح.");
+      }
     }
     return manifest;
   } catch (error) {
@@ -47,19 +53,34 @@ async function fetchManifest() {
   }
 }
 
+async function selectDevicePackage(manifest) {
+  const device = await ApkInstaller.getSupportedAbis();
+  const abis = Array.isArray(device?.abis) ? device.abis : [];
+  const abi = abis.find(value => manifest.packages[value]);
+  if (!abi) {
+    throw new Error("لا توجد حزمة APK متوافقة مع معمارية هذا الجهاز.");
+  }
+  return { abi, url: manifest.packages[abi] };
+}
+
 export async function checkApkUpdate() {
   if (!isAndroidApp()) return { status: "unsupported" };
-  const [manifest, appInfo] = await Promise.all([fetchManifest(), App.getInfo()]);
-  activeManifest = manifest;
+  const [manifest, appInfo, selected] = await Promise.all([
+    fetchManifest(),
+    App.getInfo(),
+    fetchManifest().then(selectDevicePackage)
+  ]);
+  activeManifest = { ...manifest, selectedAbi: selected.abi, selectedApk: selected.url };
   if (compareVersions(manifest.version, appInfo.version) <= 0) {
-    return { status: "current", version: appInfo.version };
+    return { status: "current", version: appInfo.version, abi: selected.abi };
   }
   return {
     status: "available",
     version: manifest.version,
     currentVersion: appInfo.version,
     notes: manifest.notes || "",
-    required: Boolean(manifest.required)
+    required: Boolean(manifest.required),
+    abi: selected.abi
   };
 }
 
@@ -69,9 +90,13 @@ export async function downloadAndInstallApkUpdate(onProgress = () => {}) {
   downloadInProgress = true;
 
   let progressListener;
-  const filePath = "updates/stock-" + (activeManifest?.version || "latest") + ".apk";
   try {
     const manifest = activeManifest || await fetchManifest();
+    const selected = manifest.selectedApk
+      ? { abi: manifest.selectedAbi, url: manifest.selectedApk }
+      : await selectDevicePackage(manifest);
+    const filePath = "updates/stock-" + manifest.version + "-" + selected.abi + ".apk";
+
     const permission = await ApkInstaller.canInstallUnknownApps();
     if (!permission.granted) {
       await ApkInstaller.openInstallUnknownAppsSettings();
@@ -103,7 +128,7 @@ export async function downloadAndInstallApkUpdate(onProgress = () => {}) {
 
     try {
       await FileTransfer.downloadFile({
-        url: manifest.apk,
+        url: selected.url,
         path: fileInfo.uri,
         progress: true
       });
@@ -123,7 +148,7 @@ export async function downloadAndInstallApkUpdate(onProgress = () => {}) {
 
     onProgress(100);
     await ApkInstaller.installApk({ filePath: fileInfo.uri });
-    return { status: "installer-opened", version: manifest.version };
+    return { status: "installer-opened", version: manifest.version, abi: selected.abi };
   } finally {
     if (progressListener) await progressListener.remove();
     downloadInProgress = false;
