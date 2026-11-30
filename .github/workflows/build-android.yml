@@ -116,13 +116,13 @@ jobs:
 
           gradle = Path("android/app/build.gradle")
           source = gradle.read_text()
-          default_config = re.search(r"([ \\t]*)defaultConfig\\s*\\{", source)
+          default_config = re.search(r"([ \t]*)defaultConfig\s*\{", source)
           if not default_config:
               raise SystemExit("Could not locate Android defaultConfig block")
           indent = default_config.group(1)
           source = re.sub(r"(?m)^\s*versionCode\s+\d+\s*$", "", source)
           source = re.sub(r"""(?m)^\s*versionName\s+['"][^'"]*['"]\s*$""", "", source)
-          default_config = re.search(r"([ \\t]*)defaultConfig\\s*\\{", source)
+          default_config = re.search(r"([ \t]*)defaultConfig\s*\{", source)
           insert_at = default_config.end()
           source = source[:insert_at] + (
               f"\n{indent}    versionCode {version_code}\n"
