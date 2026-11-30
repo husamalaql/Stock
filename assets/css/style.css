@@ -725,3 +725,19 @@ th{background:#e9eef5;color:#33445c}
   transition:opacity .18s ease,transform .18s ease,visibility .18s;
 }
 .stock-toast.visible{opacity:1;visibility:visible;transform:translate(-50%,0)}
+
+
+/* Explicit server <-> device inventory synchronization */
+.sync-controls{
+  width:min(100% - 28px,980px);margin:12px auto 4px;padding:11px;
+  border:1px solid #cbd6e4;border-radius:13px;background:#f7f9fc;
+}
+.sync-buttons{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.sync-action-btn{
+  min-height:43px;padding:9px 10px;border:1px solid #294c78;border-radius:9px;
+  background:#e8f0fa;color:#183b64;font-size:12px;font-weight:800;cursor:pointer;
+}
+.sync-to-btn{background:#203f67;color:#fff;border-color:#203f67}
+.sync-action-btn:disabled{opacity:.55;cursor:wait}
+.sync-status{margin:7px 2px 0;color:#53657c;font-size:11px;line-height:1.6;text-align:center}
+@media(max-width:380px){.sync-buttons{grid-template-columns:1fr}}
