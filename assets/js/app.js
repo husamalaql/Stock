@@ -103,24 +103,48 @@ function setupLogout(){
 }
 
 async function initLogin(){
-  await restoreNativeSession();
-  if(token()){location.replace("dashboard.html");return;}
+  const form=$("login-form");
+  const button=$("login-btn");
+  const errorBox=$("login-error");
+
+  // Bind login immediately; native preference restoration must never block the form.
   $("toggle-password")?.addEventListener("click",()=>{
-    const p=$("password");p.type=p.type==="password"?"text":"password";
+    const password=$("password");
+    password.type=password.type==="password"?"text":"password";
   });
-  $("login-form")?.addEventListener("submit",async(e)=>{
-    e.preventDefault();
-    const btn=$("login-btn"),err=$("login-error"),password=$("password").value;
-    btn.disabled=true;btn.textContent="جارٍ التحقق...";err.textContent="";
+
+  form?.addEventListener("submit",async(event)=>{
+    event.preventDefault();
+    if(!button||button.disabled)return;
+    const password=$("password")?.value||"";
+    button.disabled=true;
+    button.textContent="جارٍ التحقق...";
+    if(errorBox)errorBox.textContent="";
     try{
       const result=await api("login",{password});
       sessionStorage.setItem("stock_session",result.token);
       localStorage.setItem("stock_session",result.token);
-      try { await saveNativeSession(result.token,result.expires_at,result.is_admin); }
-      catch (storageError) { console.warn("Native session backup unavailable:", storageError); }
+      try{
+        await saveNativeSession(result.token,result.expires_at,result.is_admin);
+      }catch(storageError){
+        console.warn("Native session backup unavailable:",storageError);
+      }
       location.replace("dashboard.html");
-    }catch(error){err.textContent=error.message;btn.disabled=false;btn.innerHTML='تسجيل الدخول <span>←</span>';}
+    }catch(error){
+      if(errorBox)errorBox.textContent=error.message||"تعذر تسجيل الدخول.";
+      button.disabled=false;
+      button.textContent="دخول";
+    }
   });
+
+  // A failed or unavailable native Preferences plugin must not prevent login.
+  try{
+    await restoreNativeSession();
+  }catch(storageError){
+    console.warn("Could not restore native session; continuing with web storage:",storageError);
+  }
+
+  if(token())location.replace("dashboard.html");
 }
 
 function iconSvg(name){
