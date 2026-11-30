@@ -336,7 +336,7 @@ function renderImportPreview(){
  const host=$("import-preview");if(!host)return;
  if(!importHeaders.length){host.innerHTML="";return;}
  const options='<option value="">تجاهل العمود</option>'+IMPORT_TARGETS.map(([key,label])=>'<option value="'+key+'">'+label+'</option>').join("");
- host.innerHTML='<div class="import-table-scroll"><table class="import-table"><thead><tr>'+importHeaders.map((h,i)=>'<th><div class="import-map-head"><span>'+escapeHtml(h)+'</span><select data-source-col="'+i+'" aria-label="ربط العمود '+escapeHtml(h)+'">'+options+'</select></div></th>').join("")+'</tr></thead><tbody>'+importData.slice(0,8).map(row=>'<tr>'+importHeaders.map((_,i)=>'<td>'+escapeHtml(row[i]??"")+'</td>').join("")+'</tr>').join("")+'</tbody></table></div><p class="import-preview-note">معاينة أول '+Math.min(importData.length,8)+' صفوف من أصل '+number(importData.length)+' صف</p>';
+ host.innerHTML='<div class="import-table-scroll"><table class="import-table"><thead><tr>'+importHeaders.map((h,i)=>'<th><div class="import-map-head"><select data-source-col="'+i+'" aria-label="ربط العمود '+escapeHtml(h)+'">'+options+'</select><span>'+escapeHtml(h)+'</span></div></th>').join("")+'</tr></thead><tbody>'+importData.slice(0,8).map(row=>'<tr>'+importHeaders.map((_,i)=>'<td>'+escapeHtml(row[i]??"")+'</td>').join("")+'</tr>').join("")+'</tbody></table></div><p class="import-preview-note">معاينة أول '+Math.min(importData.length,8)+' صفوف من أصل '+number(importData.length)+' صف</p>';
  host.querySelectorAll("select[data-source-col]").forEach(select=>{
   select.value=importMapping[select.dataset.sourceCol]||"";
   select.addEventListener("change",()=>{
@@ -367,9 +367,8 @@ function loadImportSheet(sheetName){
  importHeaders=matrix[0].map((v,i)=>String(v??"").trim()||("عمود "+(i+1)));
  importData=matrix.slice(1).filter(row=>row.some(v=>String(v??"").trim()!==""));
  importMapping={};
- $("import-preview-title").textContent="ربط أعمدة الورقة";
  renderImportPreview();
- importMessage("اختر الحقل المناسب من القائمة أعلى كل عمود في الملف.");
+ importMessage("");
 }
 async function initSettings(){
  requireSession();
