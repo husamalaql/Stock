@@ -30,6 +30,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -49,7 +51,7 @@ jobs:
       - name: Generate Android project
         run: npx cap add android
 
-      - name: Install native APK installer and FileProvider
+      - name: Configure native APK installer, version and ABI splits
         run: |
           python3 - <<'PY'
           import json
@@ -69,13 +71,8 @@ jobs:
           app_dir = Path("android/app/src/main")
           java_dir = app_dir / "java/com/husam/stock"
           java_dir.mkdir(parents=True, exist_ok=True)
-          shutil.copyfile(
-              "native/android/ApkInstallerPlugin.java",
-              java_dir / "ApkInstallerPlugin.java"
-          )
-
-          main_activity = java_dir / "MainActivity.java"
-          main_activity.write_text("""package com.husam.stock;
+          shutil.copyfile("native/android/ApkInstallerPlugin.java", java_dir / "ApkInstallerPlugin.java")
+          (java_dir / "MainActivity.java").write_text("""package com.husam.stock;
 
           import android.os.Bundle;
           import com.getcapacitor.BridgeActivity;
@@ -94,15 +91,14 @@ jobs:
           shutil.copyfile("native/android/file_paths.xml", xml_dir / "file_paths.xml")
 
           manifest = app_dir / "AndroidManifest.xml"
-          content = manifest.read_text()
-          permissions = [
+          xml = manifest.read_text()
+          for permission in (
               '    <uses-permission android:name="android.permission.CAMERA" />',
               '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />'
-          ]
-          for permission in permissions:
-              permission_name = permission.split('"')[1]
-              if permission_name not in content:
-                  content = content.replace("<application", permission + "\\n    <application", 1)
+          ):
+              name = permission.split('"')[1]
+              if name not in xml:
+                  xml = xml.replace("<application", permission + "\\n    <application", 1)
 
           provider = """        <provider
                       android:name="androidx.core.content.FileProvider"
@@ -114,80 +110,75 @@ jobs:
                           android:resource="@xml/file_paths" />
                   </provider>
           """
-          if "com.husam.stock.fileprovider" not in content:
-              content = content.replace("</application>", provider + "    </application>", 1)
-          manifest.write_text(content)
+          if "com.husam.stock.fileprovider" not in xml:
+              xml = xml.replace("</application>", provider + "    </application>", 1)
+          manifest.write_text(xml)
 
           gradle = Path("android/app/build.gradle")
           source = gradle.read_text()
           default_config = re.search(r"(?m)^(\\s*)defaultConfig\\s*\\{", source)
           if not default_config:
               raise SystemExit("Could not locate Android defaultConfig block")
+          indent = default_config.group(1)
+          source = re.sub(r"(?m)^\\s*versionCode\\s+\\d+\\s*$", "", source)
+          source = re.sub(r"""(?m)^\\s*versionName\\s+['"][^'"]*['"]\\s*$""", "", source)
+          default_config = re.search(r"(?m)^(\\s*)defaultConfig\\s*\\{", source)
           insert_at = default_config.end()
-          block_end = source.find("}", insert_at)
-          block = source[insert_at:block_end]
-          block = re.sub(r"(?m)^\\s*versionCode\\s+\\d+\\s*$", "", block)
-          block = re.sub(r'(?m)^\\s*versionName\\s+"[^"]*"\\s*$', "", block)
-          block = "\\n" + default_config.group(1) + f'    versionCode {version_code}\\n' + default_config.group(1) + f'    versionName "{version}"\\n' + block
-          source = source[:insert_at] + block + source[block_end:]
+          source = source[:insert_at] + (
+              f"\\n{indent}    versionCode {version_code}\\n"
+              f'{indent}    versionName "{version}"\\n'
+          ) + source[insert_at:]
+
+          build_types = re.search(r"(?m)^(\\s*)buildTypes\\s*\\{", source)
+          if not build_types:
+              raise SystemExit("Could not locate Android buildTypes block")
+          signing = f'''{indent}signingConfigs {{
+          {indent}    release {{
+          {indent}        storeFile file("stock-release.jks")
+          {indent}        storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+          {indent}        keyAlias System.getenv("ANDROID_KEY_ALIAS")
+          {indent}        keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+          {indent}    }}
+          {indent}}}
+
+          {indent}splits {{
+          {indent}    abi {{
+          {indent}        enable true
+          {indent}        reset()
+          {indent}        include "arm64-v8a", "armeabi-v7a", "x86_64"
+          {indent}        universalApk false
+          {indent}    }}
+          {indent}}}
+
+          '''
+          source = source[:build_types.start()] + signing + source[build_types.start():]
+          release = re.search(r"(?m)^\\s*release\\s*\\{", source[build_types.end() + len(signing):])
+          if not release:
+              raise SystemExit("Could not locate release build type")
+          release_pos = build_types.end() + len(signing) + release.end()
+          source = source[:release_pos] + f"\\n{indent}        signingConfig signingConfigs.release" + source[release_pos:]
           gradle.write_text(source)
-          print(f"Configured Stock Android version {version} (versionCode {version_code})")
+          print(f"Configured Stock {version}, versionCode {version_code}, and three ABI APKs")
           PY
 
       - name: Sync Capacitor plugins
         run: npx cap sync android
 
-      - name: Restore release signing key and configure Gradle
+      - name: Restore release signing key
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
           python3 - <<'PY'
           import base64
           import os
-          import re
           from pathlib import Path
-
           encoded = os.environ.get("ANDROID_KEYSTORE_BASE64", "").strip()
           if not encoded:
               raise SystemExit("Missing GitHub Secret: ANDROID_KEYSTORE_BASE64")
-
-          key_path = Path("android/app/stock-release.jks")
-          key_path.write_bytes(base64.b64decode(encoded, validate=True))
-
-          gradle = Path("android/app/build.gradle")
-          source = gradle.read_text()
-          match = re.search(r"(?m)^(\\s*)buildTypes\\s*\\{", source)
-          if not match:
-              raise SystemExit("Could not locate Android buildTypes block")
-
-          indent = match.group(1)
-          signing = (
-              indent + "signingConfigs {\\n" +
-              indent + "    release {\\n" +
-              indent + '        storeFile file("stock-release.jks")\\n' +
-              indent + '        storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")\\n' +
-              indent + '        keyAlias System.getenv("ANDROID_KEY_ALIAS")\\n' +
-              indent + '        keyPassword System.getenv("ANDROID_KEY_PASSWORD")\\n' +
-              indent + "    }\\n" +
-              indent + "}\\n\\n"
-          )
-          source = source[:match.start()] + signing + source[match.start():]
-
-          build_types = re.search(r"(?m)^" + re.escape(indent) + r"buildTypes\\s*\\{", source)
-          release = re.search(r"(?m)^(\\s*)release\\s*\\{", source[build_types.end():])
-          if not release:
-              raise SystemExit("Could not locate release build type")
-          release_start = build_types.end() + release.start()
-          release_indent = release.group(1)
-          opening = source.find("{", release_start) + 1
-          source = source[:opening] + (
-              "\\n" + release_indent + "    signingConfig signingConfigs.release"
-          ) + source[opening:]
-
-          gradle.write_text(source)
+          Path("android/app/stock-release.jks").write_bytes(base64.b64decode(encoded, validate=True))
           PY
 
-      - name: Build signed release APK
+      - name: Build and verify three signed APKs
         working-directory: android
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -196,45 +187,51 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon assembleRelease
-          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)/apksigner" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)"
+          mkdir -p ../release-apks
+          for ABI in arm64-v8a armeabi-v7a x86_64; do
+            SOURCE=$(find app/build/outputs/apk/release -type f -name "*${ABI}*release*.apk" -print -quit)
+            if [ -z "$SOURCE" ]; then
+              echo "Missing APK for ABI: $ABI"
+              find app/build/outputs/apk/release -type f -maxdepth 3 -print
+              exit 1
+            fi
+            "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$SOURCE"
+            cp "$SOURCE" "../release-apks/Stock-${ABI}.apk"
+          done
+          ls -lh ../release-apks
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Stock-Android-Release
-          path: android/app/build/outputs/apk/release/app-release.apk
-          if-no-files-found: error
-          retention-days: 30
-
-      - name: Publish APK to the stable GitHub Release
+      - name: Publish three APK files to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view apk-latest >/dev/null 2>&1; then
-            gh release upload apk-latest android/app/build/outputs/apk/release/app-release.apk \\
-              --clobber --repo "$GITHUB_REPOSITORY" \\
-              --name Stock-Android-Release.apk
-          else
-            gh release create apk-latest android/app/build/outputs/apk/release/app-release.apk \\
-              --title "Stock Android APK Updates" \\
-              --notes "أحدث إصدار APK موقّع لتطبيق Stock. يتم تثبيته فوق النسخة الحالية دون حذف بيانات SQLite." \\
-              --prerelease --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY"
-            gh release upload apk-latest android/app/build/outputs/apk/release/app-release.apk \\
-              --clobber --repo "$GITHUB_REPOSITORY" \\
-              --name Stock-Android-Release.apk
+          if ! gh release view apk-latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create apk-latest --title "Stock Android APK Updates" --notes "حزم APK مستقلة لمعالجات Android الثلاثة." --prerelease --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY"
           fi
+          gh release upload apk-latest \
+            release-apks/Stock-arm64-v8a.apk \
+            release-apks/Stock-armeabi-v7a.apk \
+            release-apks/Stock-x86_64.apk \
+            --clobber --repo "$GITHUB_REPOSITORY"
 
-      - name: Publish APK update manifest
+      - name: Publish update manifest
         env:
-          APP_VERSION: ${{ fromJson('"' + '1.0.1' + '"') }}
+          APP_VERSION: ${{ fromJson('null') }}
         run: |
           APP_VERSION=$(node -p "require('./package.json').version")
           node <<'NODE'
-          const fs = require('fs');
+          const fs = require("fs");
+          const version = process.env.APP_VERSION;
+          const base = "https://github.com/husamalaql/Stock/releases/download/apk-latest/";
           const manifest = {
-            version: process.env.APP_VERSION,
+            version,
             required: false,
-            notes: "تحديث تطبيق Stock متاح. تم الحفاظ على قاعدة البيانات المحلية.",
-            apk: "https://github.com/husamalaql/Stock/releases/download/apk-latest/Stock-Android-Release.apk"
+            notes: "تحديث تطبيق Stock. يتم تثبيته فوق النسخة الحالية مع الاحتفاظ ببيانات SQLite.",
+            packages: {
+              "arm64-v8a": base + "Stock-arm64-v8a.apk",
+              "armeabi-v7a": base + "Stock-armeabi-v7a.apk",
+              "x86_64": base + "Stock-x86_64.apk"
+            }
           };
           fs.writeFileSync("apk-update-manifest.json", JSON.stringify(manifest, null, 2) + "\\n");
           NODE
