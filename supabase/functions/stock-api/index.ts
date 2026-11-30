@@ -130,7 +130,7 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true });
     }
 
-    if (action === "summary" || action === "search" || action === "analysis") {
+    if (action === "summary" || action === "search" || action === "analysis" || action === "filtered_items") {
       // Supabase may cap each REST response at 1000 rows even when limit is higher.
       // Read deterministic pages so reports and searches always include the full inventory.
       const rows: any[] = [];
@@ -149,6 +149,27 @@ Deno.serve(async (req: Request) => {
         const dimensions = requested.filter((v:string,i:number)=>Object.prototype.hasOwnProperty.call(dimensionColumns,v)&&requested.indexOf(v)===i);
         if (!dimensions.length || dimensions.length > 4 || dimensions.length !== requested.length) return json({ error: "خيارات التحليل غير صحيحة." }, 400);
         return json(aggregateDimensions(rows,dimensions));
+      }
+      if (action === "filtered_items") {
+        const filters = Array.isArray(body.filters) ? body.filters : [];
+        if (!filters.length || filters.length > 4) return json({ error: "معايير الفرز غير صحيحة." }, 400);
+        const seen = new Set<string>();
+        for (const filter of filters) {
+          if (!filter || typeof filter.dimension !== "string" ||
+              !Object.prototype.hasOwnProperty.call(dimensionColumns, filter.dimension) ||
+              typeof filter.value !== "string" || !filter.value.trim() || filter.value.length > 256 ||
+              seen.has(filter.dimension)) {
+            return json({ error: "معايير الفرز غير صحيحة." }, 400);
+          }
+          seen.add(filter.dimension);
+        }
+        const items = rows.filter((row:any) => filters.every((filter:any) => {
+          const column = dimensionColumns[filter.dimension];
+          const value = String(row[column] ?? "").trim() ||
+            (column === "item_category" ? "غير مصنف" : "غير محدد");
+          return value === filter.value;
+        }));
+        return json({ items, count: items.length });
       }
       const q = String(body.query || "").trim().toLocaleLowerCase();
       if (!q) return json({ items: [] });
