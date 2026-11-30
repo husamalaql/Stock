@@ -78,9 +78,16 @@ function escapeHtml(value){
 }
 function renderCard(item){
   return '<article class="result-card" data-id="'+item.id+'" tabindex="0" role="link">'+
-    '<div class="result-identifiers"><div><span>رقم الصنف</span><strong>'+escapeHtml(item.item_no??"—")+'</strong></div><div><span>الباركود</span><strong>'+escapeHtml(item.barcode||"—")+'</strong></div></div>'+
-    '<div class="result-name">'+escapeHtml(item.item_name||"صنف بدون اسم")+'</div>'+
-    '<div class="price-row"><div><span>سعر البيع</span><strong>'+money(item.sale_price)+'</strong></div><div class="discount"><span>التخفيض</span><strong>'+money(item.discount_price)+'</strong></div></div></article>';
+    '<div class="result-top-row">'+
+      '<div class="result-data-cell"><span>الباركود:</span><strong>'+escapeHtml(item.barcode||"—")+'</strong></div>'+
+      '<div class="result-data-cell"><span>رقم الصنف:</span><strong>'+escapeHtml(item.item_no??"—")+'</strong></div>'+
+    '</div>'+
+    '<div class="result-name-row">'+escapeHtml(item.item_name||"صنف بدون اسم")+'</div>'+
+    '<div class="result-bottom-row">'+
+      '<div class="result-data-cell"><span>الكمية:</span><strong>'+number(item.quantity)+'</strong></div>'+
+      '<div class="result-data-cell"><span>السعر:</span><strong>'+money(item.sale_price)+'</strong></div>'+
+      '<div class="result-data-cell result-discount"><span>التخفيض:</span><strong>'+money(item.discount_price)+'</strong></div>'+
+    '</div></article>';
 }
 const ANALYSIS_DIMENSIONS={group_name:"مجموعة الصنف",item_category:"فئة الصنف",item_status:"حالة الصنف",brand:"ماركة الصنف"};
 let selectedDimensions=["item_category"];
