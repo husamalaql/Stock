@@ -354,8 +354,7 @@ function renderImportPreview(){
 function updateImportReadiness(){
  const missing=REQUIRED_IMPORT.filter(key=>!Object.values(importMapping).includes(key));
  const button=$("confirm-import");
- const coreMapped=Object.values(importMapping).includes("barcode")&&Object.values(importMapping).includes("item_name");
- if(button){button.classList.toggle("hidden",!importData.length||!importHeaders.length||!coreMapped);button.disabled=!importData.length||missing.length>0;}
+ if(button){button.disabled=!importData.length||missing.length>0;}
  const status=$("mapping-status");
  if(status)status.textContent=missing.length?"اربط الحقول المطلوبة: "+missing.map(k=>IMPORT_TARGETS.find(x=>x[0]===k)[1]).join("، "):"تم ربط الحقول المطلوبة. راجع المعاينة قبل الاستيراد.";
 }
