@@ -38,34 +38,43 @@ async function remoteApi(action, payload = {}) {
 }
 const LOCAL_ACTIONS = new Set(["search","summary","analysis","filtered_items","filter_options","item"]);
 async function api(action, payload = {}) {
-  if (isNativeApp && (LOCAL_ACTIONS.has(action) || action === "update_prices")) {
+  if (isNativeApp && action === "update_prices") {
     try {
       await initLocalStock();
-      if (action === "update_prices") {
-        const local = await localStockApi(action, payload);
-        if (!navigator.onLine) return local;
-        try {
-          const remote = await remoteApi(action, payload);
-          await markPriceSynced(Number(payload.id));
-          if (remote.item) await upsertRemoteItem(remote.item);
-          return { ...remote, pending_sync:false };
-        } catch (_) {
-          return local;
-        }
-      }
-      if (LOCAL_ACTIONS.has(action)) {
-        const count = await getLocalInventoryCount();
-        if (count > 0) return await localStockApi(action, payload);
+      const local = await localStockApi(action, payload);
+      if (!navigator.onLine) return local;
+      try {
+        const remote = await remoteApi(action, payload);
+        await markPriceSynced(Number(payload.id));
+        if (remote.item) await upsertRemoteItem(remote.item);
+        return { ...remote, pending_sync:false };
+      } catch (_) {
+        return local;
       }
     } catch (localError) {
-      console.warn("Local stock unavailable; using remote API:", localError);
+      console.warn("Local price storage unavailable; using remote API:", localError);
     }
   }
+
+  // While online, Supabase is the source of truth. Do not let an old or
+  // partially synchronized SQLite snapshot hide current inventory data.
+  if (isNativeApp && LOCAL_ACTIONS.has(action) && !navigator.onLine) {
+    try {
+      await initLocalStock();
+      const count = await getLocalInventoryCount();
+      if (count > 0) return await localStockApi(action, payload);
+    } catch (localError) {
+      console.warn("Offline local stock unavailable:", localError);
+    }
+    throw new Error("لا يوجد اتصال بالإنترنت ولا توجد بيانات جرد محلية جاهزة.");
+  }
+
   try {
     return await remoteApi(action, payload);
   } catch (error) {
     if (isNativeApp && LOCAL_ACTIONS.has(action)) {
       try {
+        await initLocalStock();
         const count = await getLocalInventoryCount();
         if (count > 0) return await localStockApi(action, payload);
       } catch (localError) {
@@ -107,11 +116,13 @@ function requireSession(){
 }
 function setupLogout(){
   const btn=$("logout-btn");
-  if(btn) btn.addEventListener("click",async()=>{
-    try{await api("logout")}catch(_){}
+  if(btn) btn.addEventListener("click",()=>{
+    // Start server-side invalidation, but never let network or native
+    // Preferences delays prevent the user from leaving the dashboard.
+    api("logout").catch(error=>console.warn("Server logout deferred:",error));
     sessionStorage.removeItem("stock_session");
     localStorage.removeItem("stock_session");
-    await clearNativeSession();
+    clearNativeSession().catch(error=>console.warn("Native session cleanup deferred:",error));
     location.replace("index.html");
   });
 }
