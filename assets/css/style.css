@@ -415,3 +415,21 @@ th{background:#e9eef5;color:#33445c}
 .analysis-combination .analysis-node-title strong{font-size:15px}
 .analysis-tree{grid-template-columns:1fr}
 @media(min-width:700px){.analysis-tree{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* Header actions: logout only on dashboard, back action in its place elsewhere */
+.compact-topbar .logout-btn{
+  width:40px;height:40px;padding:0;display:grid;place-items:center;
+  border:0;border-radius:10px;background:transparent;color:#ef4444;
+}
+.compact-topbar .logout-btn:hover{background:#ffffff12}
+.compact-topbar .logout-btn svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.icon-back{
+  width:auto;min-width:40px;height:40px;padding:0 10px;
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  border:0;border-radius:9px;color:#fff;text-decoration:none;
+  font-size:12px;font-weight:700;white-space:nowrap;
+}
+.icon-back:hover{background:#ffffff12}
+.icon-back svg{width:21px;height:21px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.icon-back span{font-size:12px}
