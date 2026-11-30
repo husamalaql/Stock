@@ -1,0 +1,96 @@
+name: Publish Stock OTA Update
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "dashboard.html"
+      - "item.html"
+      - "items.html"
+      - "settings.html"
+      - "assets/**"
+      - "data/**"
+      - "package.json"
+      - "vite.config.js"
+      - "capacitor.config.json"
+      - ".github/workflows/deploy-ota.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: stock-ota-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build web bundle
+        run: npm run build
+
+      - name: Set OTA version and package bundle
+        id: bundle
+        shell: bash
+        run: |
+          BASE_VERSION=$(node -p "require('./package.json').version")
+          OTA_VERSION="${BASE_VERSION}.${GITHUB_RUN_NUMBER}"
+          sed -i "s/name=\"app-version\" content=\"[^\"]*\"/name=\"app-version\" content=\"${OTA_VERSION}\"/" dist/index.html
+          BUNDLE_ID="stock-web-${OTA_VERSION}-${GITHUB_SHA::7}"
+          (cd dist && zip -qr ../stock-web.zip .)
+          CHECKSUM=$(sha256sum stock-web.zip | awk '{print $1}')
+          echo "version=${OTA_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "bundle_id=${BUNDLE_ID}" >> "$GITHUB_OUTPUT"
+          echo "checksum=${CHECKSUM}" >> "$GITHUB_OUTPUT"
+          echo "min_app_version=${BASE_VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Create or update OTA release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view ota-latest >/dev/null 2>&1; then
+            gh release upload ota-latest stock-web.zip --clobber
+          else
+            gh release create ota-latest stock-web.zip \
+              --title "Stock OTA Updates" \
+              --notes "حزم تحديث واجهة تطبيق Stock. يتم تطبيقها يدوياً من شاشة تسجيل الدخول." \
+              --prerelease
+          fi
+
+      - name: Publish update manifest
+        env:
+          OTA_VERSION: ${{ steps.bundle.outputs.version }}
+          BUNDLE_ID: ${{ steps.bundle.outputs.bundle_id }}
+          CHECKSUM: ${{ steps.bundle.outputs.checksum }}
+          MIN_APP_VERSION: ${{ steps.bundle.outputs.min_app_version }}
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const manifest = {
+            version: process.env.OTA_VERSION,
+            bundleId: process.env.BUNDLE_ID,
+            minAppVersion: process.env.MIN_APP_VERSION,
+            url: 'https://github.com/husamalaql/Stock/releases/download/ota-latest/stock-web.zip',
+            checksum: process.env.CHECKSUM
+          };
+          fs.writeFileSync('live-update-manifest.json', JSON.stringify(manifest, null, 2) + '\n');
+          NODE
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add live-update-manifest.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish Stock OTA manifest"
+            git push origin HEAD:main
+          fi
