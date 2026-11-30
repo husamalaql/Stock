@@ -20,7 +20,7 @@ function startSessionGuard(){
  const activity=()=>{if(Date.now()-lastActivityWrite<10000)return;lastActivityWrite=Date.now();api("touch_session").then(r=>{if(!r.valid)endLocalSession();}).catch(()=>endLocalSession());};
  ["pointerdown","keydown","touchstart","scroll"].forEach(t=>document.addEventListener(t,activity,{passive:true}));
  setInterval(()=>api("session_status").then(r=>{if(!r.valid)endLocalSession();}).catch(()=>endLocalSession()),15000);
- if(isNativeApp)import("@capacitor/app").then(({App})=>App.addListener("appStateChange",async({isActive})=>{if(!isActive){await api("logout").catch(()=>{});sessionStorage.removeItem("stock_session");sessionStorage.removeItem("stock_is_admin");}})).catch(()=>{});
+ if(isNativeApp)import("@capacitor/app").then(({App})=>App.addListener("appStateChange",async({isActive})=>{if(!isActive){await api("logout").catch(()=>{});sessionStorage.removeItem("stock_session");sessionStorage.removeItem("stock_is_admin");location.replace("index.html");}})).catch(()=>{});
 }
 async function initLogin(){
  const form=$("login-form"),button=$("login-btn"),errorBox=$("login-error");
