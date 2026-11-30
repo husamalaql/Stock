@@ -152,3 +152,32 @@ body{background:#f3f5f8;color:#142033}
 .item-details-panel .detail-cell span{font-size:11px}
 .item-details-panel .detail-cell strong{font-size:13px}
 @media(max-width:420px){.item-price-panel{padding:13px}.item-product-name{font-size:18px}.item-prices{gap:8px}.item-sale-price,.item-discount-form{padding:9px}.item-sale-price strong{font-size:18px}.discount-edit-row input{font-size:15px}.item-details-panel{padding:6px 12px}.item-details-panel .detail-grid{gap:0 10px}.item-details-panel .detail-cell strong{font-size:12px}}
+
+
+/* Inventory search cards: three clearly separated data rows */
+.results-grid .result-card{
+  padding:0;overflow:hidden;border:2px solid #9aaabd;border-radius:11px;
+  background:#fff;box-shadow:0 2px 6px rgba(20,35,55,.07);
+}
+.result-top-row{display:grid;grid-template-columns:1fr 1fr;border-bottom:2px solid #aebaca;background:#f3f6fa}
+.result-top-row .result-data-cell+.result-data-cell{border-right:2px solid #aebaca}
+.result-data-cell{min-width:0;min-height:49px;padding:9px 11px;display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;text-align:center}
+.result-data-cell span{font-size:14px;font-weight:700;color:#34445b}
+.result-data-cell strong{font-family:Arial,Tahoma,sans-serif;font-size:16px;font-weight:800;color:#111f33;direction:ltr;overflow-wrap:anywhere}
+.result-name-row{padding:13px 12px;min-height:53px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:18px;line-height:1.55;font-weight:800;color:#101d31;border-bottom:2px solid #aebaca;overflow-wrap:anywhere}
+.result-bottom-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#fff}
+.result-bottom-row .result-data-cell+.result-data-cell{border-right:2px solid #aebaca}
+.result-bottom-row .result-data-cell{min-height:57px;padding:8px 5px;flex-direction:column;gap:4px}
+.result-bottom-row .result-data-cell span{font-size:13px}
+.result-bottom-row .result-data-cell strong{font-size:15px}
+.result-bottom-row .result-discount{background:#f0faf6}
+.result-bottom-row .result-discount strong{color:#087b58}
+@media(max-width:420px){
+.result-data-cell{padding:8px 5px;gap:4px}
+.result-data-cell span{font-size:12px}
+.result-data-cell strong{font-size:14px}
+.result-name-row{font-size:16px;padding:12px 9px}
+.result-bottom-row .result-data-cell{padding:8px 3px}
+.result-bottom-row .result-data-cell span{font-size:11px}
+.result-bottom-row .result-data-cell strong{font-size:13px}
+}
