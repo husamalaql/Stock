@@ -14,9 +14,18 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 import java.io.File;
+import java.util.Arrays;
+import org.json.JSONArray;
 
 @CapacitorPlugin(name = "ApkInstaller")
 public class ApkInstallerPlugin extends Plugin {
+    @PluginMethod
+    public void getSupportedAbis(PluginCall call) {
+        JSObject result = new JSObject();
+        result.put("abis", new JSONArray(Arrays.asList(Build.SUPPORTED_ABIS)));
+        call.resolve(result);
+    }
+
     @PluginMethod
     public void canInstallUnknownApps(PluginCall call) {
         boolean granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.O
