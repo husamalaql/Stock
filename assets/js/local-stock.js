@@ -1,5 +1,3 @@
-import { Capacitor } from "@capacitor/core";
-import { Preferences } from "@capacitor/preferences";
 
 const DB_NAME = "stock_local";
 const DB_VERSION = 1;
@@ -15,8 +13,12 @@ const NUMERIC = new Set([
 let sqlite;
 let db;
 let initPromise;
-
-export const isNativeApp = Capacitor.isNativePlatform();
+let Preferences;
+async function preferences() {
+  if (!Preferences) Preferences = (await import("@capacitor/preferences")).Preferences;
+  return Preferences;
+}
+export const isNativeApp = !!(window.Capacitor?.isNativePlatform?.() || window.Capacitor?.getPlatform?.() === "android");
 
 export async function initLocalStock() {
   if (!isNativeApp) return false;
@@ -82,7 +84,8 @@ export async function replaceRemoteInventory(items) {
     }));
     await db.executeSet(set);
   }
-  await Preferences.set({ key: "stock_last_sync", value: new Date().toISOString() });
+  const prefs = await preferences();
+  await prefs.set({ key: "stock_last_sync", value: new Date().toISOString() });
   return items.length;
 }
 
@@ -222,15 +225,17 @@ export async function syncLocalStock(apiCall) {
 
 export async function saveNativeSession(token, expiresAt, isAdmin = false) {
   if (!isNativeApp) return;
-  await Preferences.set({ key: "stock_session", value: token });
-  await Preferences.set({ key: "stock_session_expiry", value: expiresAt || "" });
-  await Preferences.set({ key: "stock_is_admin", value: isAdmin ? "1" : "0" });
+  const prefs = await preferences();
+  await prefs.set({ key: "stock_session", value: token });
+  await prefs.set({ key: "stock_session_expiry", value: expiresAt || "" });
+  await prefs.set({ key: "stock_is_admin", value: isAdmin ? "1" : "0" });
 }
 export async function restoreNativeSession() {
   if (!isNativeApp) return;
+  const prefs = await preferences();
   const [saved, expiry] = await Promise.all([
-    Preferences.get({ key: "stock_session" }),
-    Preferences.get({ key: "stock_session_expiry" })
+    prefs.get({ key: "stock_session" }),
+    prefs.get({ key: "stock_session_expiry" })
   ]);
   if (saved.value && expiry.value && Date.parse(expiry.value) > Date.now()) {
     sessionStorage.setItem("stock_session", saved.value);
@@ -240,10 +245,11 @@ export async function restoreNativeSession() {
 }
 export async function clearNativeSession() {
   if (!isNativeApp) return;
+  const prefs = await preferences();
   await Promise.all([
-    Preferences.remove({ key: "stock_session" }),
-    Preferences.remove({ key: "stock_session_expiry" }),
-    Preferences.remove({ key: "stock_is_admin" })
+    prefs.remove({ key: "stock_session" }),
+    prefs.remove({ key: "stock_session_expiry" }),
+    prefs.remove({ key: "stock_is_admin" })
   ]);
 }
 
