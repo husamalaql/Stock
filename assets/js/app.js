@@ -9,7 +9,7 @@ const API = SUPABASE_URL + "/functions/v1/stock-api";
 const $ = (id) => document.getElementById(id);
 const money = (v) => new Intl.NumberFormat("en-US",{maximumFractionDigits:2}).format(Number(v||0)) + " ر.ي";
 const number = (v) => new Intl.NumberFormat("en-US",{maximumFractionDigits:0}).format(Number(v||0));
-const token = () => sessionStorage.getItem("stock_session") || "";
+const token = () => sessionStorage.getItem("stock_session") || localStorage.getItem("stock_session") || "";
 
 async function remoteApi(action, payload = {}) {
   const controller = new AbortController();
@@ -25,6 +25,7 @@ async function remoteApi(action, payload = {}) {
     if (!response.ok) {
       if (response.status === 401 && action !== "login") {
         sessionStorage.removeItem("stock_session");
+        localStorage.removeItem("stock_session");
         clearNativeSession().catch(()=>{});
         location.href = "index.html";
       }
@@ -95,6 +96,7 @@ function setupLogout(){
   if(btn) btn.addEventListener("click",async()=>{
     try{await api("logout")}catch(_){}
     sessionStorage.removeItem("stock_session");
+    localStorage.removeItem("stock_session");
     await clearNativeSession();
     location.replace("index.html");
   });
@@ -113,8 +115,10 @@ async function initLogin(){
     try{
       const result=await api("login",{password});
       sessionStorage.setItem("stock_session",result.token);
-      await saveNativeSession(result.token,result.expires_at,result.is_admin);
-      location.href="dashboard.html";
+      localStorage.setItem("stock_session",result.token);
+      try { await saveNativeSession(result.token,result.expires_at,result.is_admin); }
+      catch (storageError) { console.warn("Native session backup unavailable:", storageError); }
+      location.replace("dashboard.html");
     }catch(error){err.textContent=error.message;btn.disabled=false;btn.innerHTML='تسجيل الدخول <span>←</span>';}
   });
 }
