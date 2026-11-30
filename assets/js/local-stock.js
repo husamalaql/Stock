@@ -106,6 +106,7 @@ export async function replaceRemoteInventory(items) {
   const prefs = await preferences();
   await prefs.set({ key: "stock_last_sync", value: new Date().toISOString() });
   await prefs.remove({ key: "stock_pending_full_import" }).catch(() => {});
+  await prefs.remove({ key: "stock_needs_refresh" }).catch(() => {});
   return count;
 }
 
@@ -134,15 +135,18 @@ export async function hasPendingFullImport() {
 
 export async function getLocalSyncStatus() {
   await initLocalStock();
-  const [count, pendingRows, pendingFullImport] = await Promise.all([
+  const prefs = await preferences();
+  const [count, pendingRows, pendingFullImport, needsRefresh] = await Promise.all([
     getLocalInventoryCount(),
     rows("SELECT COUNT(*) AS count FROM stock_items WHERE pending_sync=1"),
-    hasPendingFullImport()
+    hasPendingFullImport(),
+    prefs.get({ key: "stock_needs_refresh" })
   ]);
   return {
     count,
     pendingCount: Number(pendingRows[0]?.count || 0),
-    pendingFullImport
+    pendingFullImport,
+    needsRefresh: needsRefresh.value === "1"
   };
 }
 
@@ -265,7 +269,7 @@ export async function syncLocalStockFromServer(apiCall) {
   if (!isNativeApp) throw new Error("مزامنة SQLite متاحة داخل تطبيق Android فقط.");
   if (!navigator.onLine) throw new Error("اتصل بالإنترنت أولاً ثم أعد المحاولة.");
   const status = await getLocalSyncStatus();
-  if (status.pendingFullImport || status.pendingCount > 0) {
+  if (!status.needsRefresh && (status.pendingFullImport || status.pendingCount > 0)) {
     throw new Error("توجد تعديلات محلية لم تُرسل بعد. استخدم «مزامنة إلى السيرفر» أولاً حتى لا تفقدها.");
   }
   const snapshot = await apiCall("inventory_snapshot");
@@ -290,6 +294,7 @@ export async function syncLocalChangesToServer(apiCall) {
     const result = await apiCall("import_inventory", { rows: rowsToSend });
     await run("UPDATE stock_items SET pending_sync=0,local_updated_at=NULL");
     await prefs.remove({ key: "stock_pending_full_import" });
+    await prefs.set({ key: "stock_needs_refresh", value: "1" });
     let refreshed = false;
     try {
       const snapshot = await apiCall("inventory_snapshot");
