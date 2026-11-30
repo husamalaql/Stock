@@ -77,14 +77,79 @@ function escapeHtml(value){
   return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
 function renderCard(item){
-  return `<article class="result-card" data-id="${item.id}" tabindex="0" role="link">
-    <div class="result-name">${escapeHtml(item.item_name||"صنف بدون اسم")}</div>
-    <div class="result-barcode">باركود: ${escapeHtml(item.barcode||"—")} · رقم: ${escapeHtml(item.item_no??"—")}</div>
-    <div class="price-row"><div><span>سعر البيع</span><strong>${money(item.sale_price)}</strong></div><div class="discount"><span>سعر التخفيض</span><strong>${money(item.discount_price)}</strong></div></div>
-  </article>`;
+  return '<article class="result-card" data-id="'+item.id+'" tabindex="0" role="link">'+
+    '<div class="result-identifiers"><div><span>رقم الصنف</span><strong>'+escapeHtml(item.item_no??"—")+'</strong></div><div><span>الباركود</span><strong>'+escapeHtml(item.barcode||"—")+'</strong></div></div>'+
+    '<div class="result-name">'+escapeHtml(item.item_name||"صنف بدون اسم")+'</div>'+
+    '<div class="price-row"><div><span>سعر البيع</span><strong>'+money(item.sale_price)+'</strong></div><div class="discount"><span>التخفيض</span><strong>'+money(item.discount_price)+'</strong></div></div></article>';
+}
+const ANALYSIS_DIMENSIONS={group_name:"مجموعة الصنف",item_category:"فئة الصنف",item_status:"حالة الصنف",brand:"ماركة الصنف"};
+let selectedDimensions=["item_category"];
+function metricTiles(m){
+  const values=[["عدد الأصناف",number(m.items)],["إجمالي الكمية",number(m.quantity)],["الكميات الداخلة",number(m.qty_in)],["الكميات الخارجة",number(m.qty_out)],["الكمية السالبة",number(m.negative_qty)],["إجمالي التكلفة",money(m.total_cost)],["قيمة البيع",money(m.total_sale_price)],["قيمة التخفيض",money(m.total_discount_price)]];
+  return '<div class="analysis-metrics">'+values.map(v=>'<div><span>'+v[0]+'</span><strong>'+v[1]+'</strong></div>').join("")+'</div>';
+}
+function renderAnalysisNode(node,depth){
+  depth=depth||0;
+  const children=node.children||[];
+  const body=metricTiles(node);
+  const title='<span class="analysis-node-title"><strong>'+escapeHtml(node.name)+'</strong><span>'+number(node.items)+' صنف</span></span>';
+  if(!children.length)return '<article class="analysis-leaf" style="--level:'+depth+'">'+title+body+'</article>';
+  return '<details class="analysis-node" style="--level:'+depth+'"><summary>'+title+'<span class="analysis-chevron" aria-hidden="true">⌄</span></summary><div class="analysis-node-content">'+body+'<div class="analysis-children">'+children.map(c=>renderAnalysisNode(c,depth+1)).join("")+'</div></div></details>';
+}
+function renderDimensionOptions(){
+  const host=$("dimension-options");
+  const ordered=selectedDimensions.concat(Object.keys(ANALYSIS_DIMENSIONS).filter(k=>!selectedDimensions.includes(k)));
+  host.innerHTML=ordered.map(key=>'<div class="dimension-option '+(selectedDimensions.includes(key)?"selected":"")+'" data-dimension="'+key+'"><span class="drag-handle" aria-label="اسحب لتغيير الأولوية">⠿</span><label><input type="checkbox" value="'+key+'" '+(selectedDimensions.includes(key)?"checked":"")+'><span>'+ANALYSIS_DIMENSIONS[key]+'</span></label>'+(selectedDimensions.includes(key)?'<span class="dimension-order">'+(selectedDimensions.indexOf(key)+1)+'</span>':"")+'</div>').join("");
+  $("dimension-trigger-label").textContent=selectedDimensions.map(k=>ANALYSIS_DIMENSIONS[k]).join(" ← ");
+}
+async function loadAnalysis(){
+  const tree=$("analysis-tree"),summary=$("analysis-summary");
+  tree.innerHTML='<div class="loading-card">جارٍ حساب الإجماليات...</div>';
+  try{
+    const result=await api("analysis",{dimensions:selectedDimensions});
+    summary.innerHTML='<span>ترتيب التجميع</span><strong>'+selectedDimensions.map(k=>ANALYSIS_DIMENSIONS[k]).join(" ← ")+'</strong><span>'+number(result.count)+' صنف ضمن التحليل</span>';
+    tree.innerHTML=result.nodes.length?result.nodes.map(n=>renderAnalysisNode(n,0)).join(""):'<div class="empty-state">لا توجد بيانات للتحليل.</div>';
+  }catch(error){summary.textContent="";tree.innerHTML='<div class="loading-card">'+escapeHtml(error.message)+'</div>';}
+}
+function setupDimensionPicker(){
+  const toggle=$("dimension-toggle"),menu=$("dimension-menu"),options=$("dimension-options");
+  renderDimensionOptions();
+  toggle.addEventListener("click",()=>{
+    const open=menu.classList.toggle("hidden")===false;
+    toggle.setAttribute("aria-expanded",String(open));
+  });
+  options.addEventListener("change",e=>{
+    const key=e.target.value;
+    if(!ANALYSIS_DIMENSIONS[key])return;
+    if(e.target.checked){if(!selectedDimensions.includes(key))selectedDimensions.push(key);}
+    else{if(selectedDimensions.length===1){e.target.checked=true;return;}selectedDimensions=selectedDimensions.filter(x=>x!==key);}
+    renderDimensionOptions();loadAnalysis();
+  });
+  let draggingKey=null;
+  options.addEventListener("pointerdown",e=>{
+    const handle=e.target.closest(".drag-handle");
+    if(!handle)return;
+    draggingKey=handle.closest(".dimension-option")?.dataset.dimension||null;
+    if(draggingKey)handle.closest(".dimension-option").classList.add("dragging");
+    e.preventDefault();
+  });
+  document.addEventListener("pointerup",e=>{
+    if(!draggingKey)return;
+    const target=document.elementFromPoint(e.clientX,e.clientY)?.closest(".dimension-option");
+    const targetKey=target?.dataset.dimension;
+    if(targetKey&&selectedDimensions.includes(draggingKey)&&selectedDimensions.includes(targetKey)&&targetKey!==draggingKey){
+      const from=selectedDimensions.indexOf(draggingKey),to=selectedDimensions.indexOf(targetKey);
+      selectedDimensions.splice(from,1);selectedDimensions.splice(to,0,draggingKey);
+      renderDimensionOptions();loadAnalysis();
+    }else options.querySelector(".dragging")?.classList.remove("dragging");
+    draggingKey=null;
+  });
+  document.addEventListener("click",e=>{
+    if(!e.target.closest(".dimension-picker")){menu.classList.add("hidden");toggle.setAttribute("aria-expanded","false");}
+  });
 }
 async function initDashboard(){
-  requireSession();setupLogout();
+  requireSession();setupLogout();setupDimensionPicker();
   try{
     const result=await api("summary");
     const s=result.summary.overall;
@@ -98,19 +163,18 @@ async function initDashboard(){
       statCard("إجمالي الكميات الخارجة",number(s.qty_out),"مجموع حركة الإخراج","out"),
       statCard("إجمالي الكمية السالبة",number(s.negative_qty),"الكمية المسجلة بالسالب","negative")
     ].join("");
-    $("groups-body").innerHTML=reportRows(result.summary.groups);
-    $("categories-body").innerHTML=reportRows(result.summary.categories);
-  }catch(error){$("stats-grid").innerHTML=`<div class="loading-card">${escapeHtml(error.message)}</div>`;}
+  }catch(error){$("stats-grid").innerHTML='<div class="loading-card">'+escapeHtml(error.message)+'</div>';}
+  loadAnalysis();
   const input=$("search-input"),grid=$("results-grid"),status=$("search-status"),count=$("result-count");
   let timer;
   async function search(){
     const q=input.value.trim();
-    if(!q){grid.innerHTML="";status.textContent="ابدأ بكتابة كلمة للبحث في الأصناف.";count.textContent="";return;}
-    status.textContent="جارٍ البحث...";grid.innerHTML="";
+    if(!q){grid.innerHTML="";status.textContent="";count.textContent="";return;}
+    status.textContent="";count.textContent="";grid.innerHTML="";
     try{
       const result=await api("search",{query:q});
       grid.innerHTML=result.items.length?result.items.map(renderCard).join(""):'<div class="empty-state">لا توجد أصناف مطابقة لعبارة البحث.</div>';
-      status.textContent="نتائج البحث";count.textContent=number(result.items.length)+" نتيجة";
+      count.textContent=number(result.items.length)+" نتيجة";
       grid.querySelectorAll(".result-card").forEach(card=>{
         const open=()=>location.href="item.html?id="+encodeURIComponent(card.dataset.id);
         card.addEventListener("click",open);card.addEventListener("keydown",e=>{if(e.key==="Enter")open();});
