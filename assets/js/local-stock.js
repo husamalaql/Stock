@@ -73,20 +73,77 @@ const UPSERT_SQL = "INSERT INTO stock_items (" + COLUMNS.join(",") + ") VALUES (
   COLUMNS.filter(key => key !== "id").map(key => key + "=excluded." + key).join(",") +
   " WHERE stock_items.pending_sync=0";
 
-export async function replaceRemoteInventory(items) {
+async function writeInventory(items, pendingSync) {
   await initLocalStock();
-  await db.execute("DELETE FROM stock_items WHERE pending_sync=0");
-  const chunkSize = 150;
-  for (let i = 0; i < items.length; i += chunkSize) {
-    const set = items.slice(i, i + chunkSize).map(item => ({
-      statement: UPSERT_SQL,
-      values: rowValues(cleanItem(item))
-    }));
-    await db.executeSet(set);
+  await db.beginTransaction();
+  try {
+    await db.run("DELETE FROM stock_items", [], false);
+    const chunkSize = 150;
+    for (let i = 0; i < items.length; i += chunkSize) {
+      const set = items.slice(i, i + chunkSize).map(item => ({
+        statement: UPSERT_SQL,
+        values: rowValues(cleanItem(item))
+      }));
+      await db.executeSet(set, false);
+    }
+    if (pendingSync) {
+      await db.run(
+        "UPDATE stock_items SET pending_sync=1,local_updated_at=?",
+        [new Date().toISOString()],
+        false
+      );
+    }
+    await db.commitTransaction();
+  } catch (error) {
+    try { await db.rollbackTransaction(); } catch (_) {}
+    throw error;
   }
+  return items.length;
+}
+
+export async function replaceRemoteInventory(items) {
+  const count = await writeInventory(items, false);
   const prefs = await preferences();
   await prefs.set({ key: "stock_last_sync", value: new Date().toISOString() });
-  return items.length;
+  await prefs.remove({ key: "stock_pending_full_import" }).catch(() => {});
+  return count;
+}
+
+export async function replaceLocalInventory(items) {
+  await initLocalStock();
+  const prefs = await preferences();
+  await prefs.set({ key: "stock_pending_full_import", value: "1" });
+  const localRows = items.map((item, index) => ({
+    ...item,
+    id: Number(item.id) > 0 ? Number(item.id) : index + 1
+  }));
+  try {
+    const count = await writeInventory(localRows, true);
+    return { count, pendingSync: true };
+  } catch (error) {
+    await prefs.remove({ key: "stock_pending_full_import" }).catch(() => {});
+    throw error;
+  }
+}
+
+export async function hasPendingFullImport() {
+  const prefs = await preferences();
+  const pending = await prefs.get({ key: "stock_pending_full_import" });
+  return pending.value === "1";
+}
+
+export async function getLocalSyncStatus() {
+  await initLocalStock();
+  const [count, pendingRows, pendingFullImport] = await Promise.all([
+    getLocalInventoryCount(),
+    rows("SELECT COUNT(*) AS count FROM stock_items WHERE pending_sync=1"),
+    hasPendingFullImport()
+  ]);
+  return {
+    count,
+    pendingCount: Number(pendingRows[0]?.count || 0),
+    pendingFullImport
+  };
 }
 
 export async function getPendingPriceChanges() {
@@ -204,66 +261,66 @@ export async function localStockApi(action, payload = {}) {
   return null;
 }
 
-export async function syncLocalStock(apiCall) {
-  if (!isNativeApp || !navigator.onLine) return { synced: 0, skipped: true };
+export async function syncLocalStockFromServer(apiCall) {
+  if (!isNativeApp) throw new Error("مزامنة SQLite متاحة داخل تطبيق Android فقط.");
+  if (!navigator.onLine) throw new Error("اتصل بالإنترنت أولاً ثم أعد المحاولة.");
+  const status = await getLocalSyncStatus();
+  if (status.pendingFullImport || status.pendingCount > 0) {
+    throw new Error("توجد تعديلات محلية لم تُرسل بعد. استخدم «مزامنة إلى السيرفر» أولاً حتى لا تفقدها.");
+  }
+  const snapshot = await apiCall("inventory_snapshot");
+  if (!Array.isArray(snapshot.items) || snapshot.items.length !== Number(snapshot.count)) {
+    throw new Error("بيانات السيرفر غير مكتملة؛ لم يتم تغيير النسخة المحلية.");
+  }
+  await replaceRemoteInventory(snapshot.items);
+  return { count: snapshot.items.length };
+}
+
+export async function syncLocalChangesToServer(apiCall) {
+  if (!isNativeApp) throw new Error("مزامنة SQLite متاحة داخل تطبيق Android فقط.");
+  if (!navigator.onLine) throw new Error("اتصل بالإنترنت أولاً ثم أعد المحاولة.");
   await initLocalStock();
-  let synced = 0;
+  const prefs = await preferences();
+  const pendingFullImport = await hasPendingFullImport();
+
+  if (pendingFullImport) {
+    const localItems = await allItems();
+    if (!localItems.length) throw new Error("لا توجد بيانات محلية لإرسالها إلى السيرفر.");
+    const rowsToSend = localItems.map(({ id, ...item }) => item);
+    const result = await apiCall("import_inventory", { rows: rowsToSend });
+    await run("UPDATE stock_items SET pending_sync=0,local_updated_at=NULL");
+    await prefs.remove({ key: "stock_pending_full_import" });
+    let refreshed = false;
+    try {
+      const snapshot = await apiCall("inventory_snapshot");
+      if (Array.isArray(snapshot.items) && snapshot.items.length === Number(snapshot.count)) {
+        await replaceRemoteInventory(snapshot.items);
+        refreshed = true;
+      }
+    } catch (error) {
+      console.warn("Server import succeeded; local ID refresh deferred:", error);
+    }
+    return {
+      fullImport: true,
+      count: Number(result.result?.imported_count || localItems.length),
+      batchId: result.result?.batch_id || null,
+      refreshed
+    };
+  }
+
   const pending = await getPendingPriceChanges();
+  let synced = 0;
   for (const change of pending) {
-    await apiCall("update_prices", {
+    const result = await apiCall("update_prices", {
       id: change.id,
       sale_price: change.sale_price,
       discount_price: change.discount_price
     });
     await markPriceSynced(change.id, change.local_updated_at);
+    if (result.item) await upsertRemoteItem(result.item);
     synced++;
   }
-  const snapshot = await apiCall("inventory_snapshot");
-  if (!Array.isArray(snapshot.items)) throw new Error("استجابة مزامنة الأصناف غير صالحة.");
-  await replaceRemoteInventory(snapshot.items);
-  return { synced, count: snapshot.items.length };
-}
-
-
-
-export async function hasFreshLocalInventory(maxAgeMs = 60 * 1000) {
-  if (!isNativeApp) return false;
-  await initLocalStock();
-  const prefs = await preferences();
-  const [lastSync, countRow, pendingRow] = await Promise.all([
-    prefs.get({ key: "stock_last_sync" }),
-    rows("SELECT COUNT(*) AS count FROM stock_items"),
-    rows("SELECT COUNT(*) AS count FROM stock_items WHERE pending_sync=1")
-  ]);
-  const count = Number(countRow[0]?.count || 0);
-  const pending = Number(pendingRow[0]?.count || 0);
-  const syncedAt = Date.parse(lastSync.value || "");
-  return count > 0 && (pending > 0 || (Number.isFinite(syncedAt) && Date.now() - syncedAt < maxAgeMs));
-}
-
-export async function syncLocalStockIfNeeded(apiCall, maxAgeMs = 5 * 60 * 1000) {
-  if (!isNativeApp || !navigator.onLine) return { synced: 0, skipped: true };
-  await initLocalStock();
-  const prefs = await preferences();
-  const [lastSync, syncLock] = await Promise.all([
-    prefs.get({ key: "stock_last_sync" }),
-    prefs.get({ key: "stock_sync_started" })
-  ]);
-  const count = await getLocalInventoryCount();
-  const lastSyncTime = Date.parse(lastSync.value || "");
-  if (count > 0 && Number.isFinite(lastSyncTime) && Date.now() - lastSyncTime < maxAgeMs) {
-    return { synced: 0, count, skipped: true, reason: "recent-sync" };
-  }
-  const lockTime = Date.parse(syncLock.value || "");
-  if (Number.isFinite(lockTime) && Date.now() - lockTime < 90000) {
-    return { synced: 0, count, skipped: true, reason: "sync-in-progress" };
-  }
-  await prefs.set({ key: "stock_sync_started", value: new Date().toISOString() });
-  try {
-    return await syncLocalStock(apiCall);
-  } finally {
-    await prefs.remove({ key: "stock_sync_started" }).catch(() => {});
-  }
+  return { fullImport: false, synced };
 }
 
 export async function saveNativeSession(token, expiresAt, isAdmin = false) {
