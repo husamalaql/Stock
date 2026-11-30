@@ -39,52 +39,66 @@ async function remoteApi(action, payload = {}) {
 const LOCAL_ACTIONS = new Set(["search","summary","analysis","filtered_items","filter_options","item"]);
 async function api(action, payload = {}) {
   if (isNativeApp && (LOCAL_ACTIONS.has(action) || action === "update_prices")) {
-    await initLocalStock();
-    if (action === "update_prices") {
-      const local = await localStockApi(action, payload);
-      if (!navigator.onLine) return local;
-      try {
-        const remote = await remoteApi(action, payload);
-        await markPriceSynced(Number(payload.id));
-        if (remote.item) await upsertRemoteItem(remote.item);
-        return { ...remote, pending_sync:false };
-      } catch (_) {
-        return local;
+    try {
+      await initLocalStock();
+      if (action === "update_prices") {
+        const local = await localStockApi(action, payload);
+        if (!navigator.onLine) return local;
+        try {
+          const remote = await remoteApi(action, payload);
+          await markPriceSynced(Number(payload.id));
+          if (remote.item) await upsertRemoteItem(remote.item);
+          return { ...remote, pending_sync:false };
+        } catch (_) {
+          return local;
+        }
       }
-    }
-    if (LOCAL_ACTIONS.has(action)) {
-      const count = await getLocalInventoryCount();
-      if (count > 0) return localStockApi(action, payload);
+      if (LOCAL_ACTIONS.has(action)) {
+        const count = await getLocalInventoryCount();
+        if (count > 0) return await localStockApi(action, payload);
+      }
+    } catch (localError) {
+      console.warn("Local stock unavailable; using remote API:", localError);
     }
   }
   try {
     return await remoteApi(action, payload);
   } catch (error) {
     if (isNativeApp && LOCAL_ACTIONS.has(action)) {
-      const count = await getLocalInventoryCount().catch(()=>0);
-      if (count > 0) return localStockApi(action, payload);
+      try {
+        const count = await getLocalInventoryCount();
+        if (count > 0) return await localStockApi(action, payload);
+      } catch (localError) {
+        console.warn("Local stock fallback unavailable:", localError);
+      }
     }
     throw error;
   }
 }
 let nativeSyncListenerReady = false;
 async function prepareNativeStock() {
-  if (!isNativeApp) return;
-  await initLocalStock();
-  if (!nativeSyncListenerReady) {
-    window.addEventListener("online", () => {
-      syncLocalStock(remoteApi).then(result => {
+  if (!isNativeApp) return false;
+  try {
+    await initLocalStock();
+    if (!nativeSyncListenerReady) {
+      window.addEventListener("online", () => {
+        syncLocalStock(remoteApi).then(result => {
+          window.dispatchEvent(new CustomEvent("stock-sync-complete", { detail:result }));
+        }).catch(error => console.warn("Stock sync deferred:", error));
+      });
+      nativeSyncListenerReady = true;
+    }
+    const count = await getLocalInventoryCount();
+    if (navigator.onLine) {
+      if (count === 0) await syncLocalStock(remoteApi);
+      else syncLocalStock(remoteApi).then(result => {
         window.dispatchEvent(new CustomEvent("stock-sync-complete", { detail:result }));
       }).catch(error => console.warn("Stock sync deferred:", error));
-    });
-    nativeSyncListenerReady = true;
-  }
-  const count = await getLocalInventoryCount();
-  if (navigator.onLine) {
-    if (count === 0) await syncLocalStock(remoteApi);
-    else syncLocalStock(remoteApi).then(result => {
-      window.dispatchEvent(new CustomEvent("stock-sync-complete", { detail:result }));
-    }).catch(error => console.warn("Stock sync deferred:", error));
+    }
+    return true;
+  } catch (error) {
+    console.warn("Native local inventory unavailable; dashboard will use Supabase:", error);
+    return false;
   }
 }
 
@@ -262,8 +276,18 @@ function setupAnalysisControls(){
  document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeModal("sort-modal");closeModal("filter-modal");}});
 }
 async function initDashboard(){
-  await restoreNativeSession();requireSession();await prepareNativeStock();setupLogout();
-  try{const access=await api("admin_status");if(access.is_admin){const button=$("settings-link");if(button)button.classList.remove("hidden");}}catch(_){}setupAnalysisControls();
+  try { await restoreNativeSession(); } catch (error) { console.warn("Native session restore unavailable:", error); }
+  requireSession();
+  setupLogout();
+  try {
+    const access = await api("admin_status");
+    const button = $("settings-link");
+    if (button) button.classList.toggle("hidden", !access.is_admin);
+  } catch (error) {
+    console.warn("Could not verify admin access:", error);
+  }
+  setupAnalysisControls();
+  prepareNativeStock().catch(error => console.warn("Native stock preparation deferred:", error));
   try{
     const result=await api("summary");
     const s=result.summary.overall;
@@ -300,27 +324,67 @@ async function initDashboard(){
 }
 function initScanner(input){
   const modal=$("scanner-modal"),video=$("scanner-video"),status=$("scanner-status");
-  let stream=null,active=false;
-  const stop=()=>{active=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}video.srcObject=null;modal.classList.add("hidden");};
+  let stream=null,active=false,reader=null,readerControls=null;
+  const stop=()=>{
+    active=false;
+    try{readerControls?.stop();}catch(_){}
+    readerControls=null;
+    try{reader?.reset();}catch(_){}
+    reader=null;
+    if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
+    if(video)video.srcObject=null;
+    modal?.classList.add("hidden");
+  };
   $("camera-btn")?.addEventListener("click",async()=>{
-    if(!("BarcodeDetector" in window)){status.textContent="متصفحك لا يدعم قراءة الباركود بالكاميرا. استخدم البحث اليدوي.";modal.classList.remove("hidden");return;}
+    modal.classList.remove("hidden");
+    status.textContent="جارٍ تشغيل الكاميرا...";
     try{
-      modal.classList.remove("hidden");status.textContent="وجّه الكاميرا نحو الباركود.";
-      stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
-      video.srcObject=stream;await video.play();active=true;
-      const detector=new BarcodeDetector({formats:["ean_13","ean_8","upc_a","upc_e","code_128","code_39","itf","qr_code"]});
-      const scan=async()=>{
-        if(!active)return;
-        try{const codes=await detector.detect(video);if(codes.length){input.value=codes[0].rawValue;input.dispatchEvent(new Event("input"));stop();return;}}catch(_){}
-        if(active)requestAnimationFrame(scan);
-      };scan();
-    }catch(error){status.textContent="تعذّر تشغيل الكاميرا. تحقق من إذن الوصول للكاميرا."; }
+      if("BarcodeDetector" in window){
+        stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
+        video.srcObject=stream;
+        await video.play();
+        active=true;
+        const detector=new BarcodeDetector({formats:["ean_13","ean_8","upc_a","upc_e","code_128","code_39","itf","qr_code"]});
+        const scan=async()=>{
+          if(!active)return;
+          try{
+            const codes=await detector.detect(video);
+            if(codes.length){
+              input.value=codes[0].rawValue;
+              input.dispatchEvent(new Event("input"));
+              stop();
+              return;
+            }
+          }catch(_){}
+          if(active)requestAnimationFrame(scan);
+        };
+        scan();
+      }else{
+        const {BrowserMultiFormatReader}=await import("@zxing/browser");
+        reader=new BrowserMultiFormatReader();
+        active=true;
+        status.textContent="وجّه الكاميرا الخلفية نحو الباركود.";
+        readerControls=await reader.decodeFromVideoDevice(undefined,video,(result)=>{
+          if(!active||!result)return;
+          input.value=result.getText();
+          input.dispatchEvent(new Event("input"));
+          stop();
+        });
+      }
+    }catch(error){
+      console.error("Barcode scanner failed:",error);
+      status.textContent=error?.name==="NotAllowedError"
+        ?"تم رفض إذن الكاميرا. اسمح للتطبيق باستخدام الكاميرا من إعدادات Android."
+        :"تعذّر تشغيل الكاميرا أو قارئ الباركود. تحقق من إذن الكاميرا ثم أعد المحاولة.";
+      active=false;
+      try{readerControls?.stop();}catch(_){}
+      if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
+    }
   });
   $("close-scanner")?.addEventListener("click",stop);
   modal?.addEventListener("click",e=>{if(e.target===modal)stop();});
   window.addEventListener("pagehide",stop);
 }
-
 function detailCell(label,value,ltr=false){
   if(value===null||value===undefined||value==="")return "";
   return `<div class="detail-cell"><span>${label}</span><strong class="${ltr?"ltr":""}">${escapeHtml(value)}</strong></div>`;
