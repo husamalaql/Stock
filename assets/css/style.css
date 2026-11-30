@@ -326,3 +326,30 @@ th{background:#e9eef5;color:#33445c}
 .analysis-direct .dimension-trigger{background:#fff;border:1.5px solid #9eacbd;box-shadow:0 2px 7px rgba(18,34,56,.08)}
 .analysis-direct .analysis-tree{margin:0}
 .analysis-direct .analysis-summary{display:none!important}
+
+
+/* Clickable analysis names and filtered inventory page */
+.analysis-items-link{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  min-width:0;
+  flex:1;
+  color:inherit;
+  text-decoration:none;
+  cursor:pointer;
+}
+.analysis-items-link strong{min-width:0;overflow-wrap:anywhere}
+.analysis-items-link:hover strong{color:#2458dc;text-decoration:underline;text-underline-offset:4px}
+.filtered-items-page{padding-top:12px}
+.filtered-items-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  margin:0 0 10px;
+}
+.filtered-items-head h1{margin:0;font-size:19px;font-weight:800;color:#152238}
+.filtered-items-head span{flex:none;color:#52637a;font-size:13px;font-weight:700}
+#filtered-items-grid{display:grid;grid-template-columns:1fr;gap:8px}
