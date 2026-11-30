@@ -15,8 +15,13 @@
     <div id="analysis-tree" class="analysis-tree"><div class="loading-card">جارٍ تحميل الإجماليات...</div></div>
   </div>
   <div id="sort-modal" class="analysis-modal hidden"><div class="analysis-dialog sort-dialog" id="sort-dialog"><div id="sort-options" class="sort-options"></div><button type="button" id="sort-done" class="analysis-done-btn">تم</button></div></div>
-  <div id="filter-modal" class="analysis-modal hidden"><div class="analysis-dialog filter-dialog" id="filter-dialog"><input id="filter-search-input" class="filter-search-input" type="text" autocomplete="off"><div id="filter-suggestions" class="filter-suggestions"></div><div id="filter-chips" class="filter-chips"></div><button type="button" id="filter-done" class="analysis-done-btn">تم</button></div></div>
+  <div id="filter-modal" class="analysis-modal hidden"><div class="analysis-dialog filter-dialog" id="filter-dialog">
+    <div class="filter-field"><label for="filter-input-item_category">الفئة</label><input id="filter-input-item_category" class="filter-search-input" type="text" autocomplete="off"><div id="filter-suggestions-item_category" class="filter-suggestions"></div></div>
+    <div class="filter-field"><label for="filter-input-group_name">المجموعة</label><input id="filter-input-group_name" class="filter-search-input" type="text" autocomplete="off"><div id="filter-suggestions-group_name" class="filter-suggestions"></div></div>
+    <div class="filter-field"><label for="filter-input-brand">الماركة</label><input id="filter-input-brand" class="filter-search-input" type="text" autocomplete="off"><div id="filter-suggestions-brand" class="filter-suggestions"></div></div>
+    <div class="filter-field"><label for="filter-input-item_status">الحالة</label><input id="filter-input-item_status" class="filter-search-input" type="text" autocomplete="off"><div id="filter-suggestions-item_status" class="filter-suggestions"></div></div>
+    <button type="button" id="filter-done" class="analysis-done-btn">تم</button></div></div>
   
 </main>
 <div class="scanner-modal hidden" id="scanner-modal"><div class="scanner-card"><div class="scanner-head"><div><p class="eyebrow">قارئ الباركود</p><h3>وجّه الكاميرا نحو الباركود</h3></div><button id="close-scanner" class="icon-btn" aria-label="إغلاق">×</button></div><video id="scanner-video" playsinline muted></video><p id="scanner-status" class="muted small">جارٍ تشغيل الكاميرا...</p></div></div>
-<script type="module" src="assets/js/app.js?v=20261130-9"></script></body></html>
+<script type="module" src="assets/js/app.js?v=20261130-10"></script></body></html>
