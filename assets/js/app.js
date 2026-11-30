@@ -1,12 +1,12 @@
 import { isNativeApp, initLocalStock, localStockApi } from "./local-stock.js";
 
-const $ =const $ = (id) => document.getElementById(id);
+const $ = (id) => document.getElementById(id);
 const money = (v) => new Intl.NumberFormat("en-US",{maximumFractionDigits:2}).format(Number(v||0)) + " ر.ي";
 const number = (v) => new Intl.NumberFormat("en-US",{maximumFractionDigits:0}).format(Number(v||0));
 const token=()=>sessionStorage.getItem("stock_session")||"";
 async function api(action,payload={}){await initLocalStock();return localStockApi(action,{...payload,sessionId:token()});}
 
-function requireSession(){function requireSession(){
+function requireSession(){
   if(!token()) location.replace("index.html");
 }
 function setupLogout(){
