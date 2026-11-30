@@ -5,15 +5,12 @@
 <header class="topbar compact-topbar"><strong>المخزون · 2026</strong><button class="logout-btn" id="logout-btn">خروج</button></header>
 <main class="page-wrap">
   <section class="panel search-panel barcode-first">
-    <div class="panel-head search-heading"><div><h2>بحث عن صنف</h2></div></div>
-    <div class="search-bar"><span class="search-symbol">⌕</span><input id="search-input" type="search" placeholder="أدخل الباركود أو امسحه بالكاميرا..." autocomplete="off"><button id="camera-btn" class="camera-btn" type="button" title="تصوير ومسح الباركود" aria-label="تصوير ومسح الباركود"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h3l1.5-2h7L17 7h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/></svg><b>تصوير الباركود</b></button></div>
-    <div class="search-meta"><span id="search-status">امسح الباركود أو اكتب للبحث.</span><span id="result-count"></span></div><div id="results-grid" class="results-grid"></div>
-  </section>
+<div class="panel-head search-heading"><h2>بحث عن صنف</h2></div>
+<div class="search-controls"><div class="search-input-box"><input id="search-input" type="search" placeholder="" autocomplete="off" aria-label="البحث عن صنف"></div>
+<button id="camera-btn" class="camera-btn" type="button" title="تصوير الباركود" aria-label="تصوير الباركود"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h3l1.5-2h7L17 7h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/></svg></button></div>
+<div class="search-meta"><span id="search-status" aria-live="polite"></span><span id="result-count"></span></div><div id="results-grid" class="results-grid"></div></section>
   <section class="stats-grid" id="stats-grid"><div class="loading-card">جارٍ تحميل ملخص الجرد...</div></section>
-  <section class="report-grid">
-    <article class="panel report-panel"><div class="panel-head"><div><h2>المجموعات</h2></div><span class="panel-icon">▦</span></div><div class="table-scroll"><table><thead><tr><th>المجموعة</th><th>الأصناف</th><th>الكمية</th><th>الداخل</th><th>الخارج</th><th>السالب</th><th>التكلفة</th><th>قيمة البيع</th><th>التخفيض</th></tr></thead><tbody id="groups-body"><tr><td colspan="9">جارٍ التحميل...</td></tr></tbody></table></div></article>
-    <article class="panel report-panel"><div class="panel-head"><div><h2>الفئات</h2></div><span class="panel-icon">◫</span></div><div class="table-scroll"><table><thead><tr><th>الفئة</th><th>الأصناف</th><th>الكمية</th><th>الداخل</th><th>الخارج</th><th>السالب</th><th>التكلفة</th><th>قيمة البيع</th><th>التخفيض</th></tr></thead><tbody id="categories-body"><tr><td colspan="9">جارٍ التحميل...</td></tr></tbody></table></div></article>
-  </section>
+  <section class="panel analysis-panel"><div class="panel-head analysis-heading"><div><h2>تحليل المخزون</h2><p>الإجماليات حسب الأبعاد المحددة</p></div></div><div class="dimension-picker"><button id="dimension-toggle" class="dimension-trigger" type="button" aria-expanded="false" aria-controls="dimension-menu"><span id="dimension-trigger-label">فئة الصنف</span><svg viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg></button><div id="dimension-menu" class="dimension-menu hidden"><div class="dimension-menu-title">اختر ورتب أبعاد التحليل</div><div id="dimension-options" class="dimension-options"></div></div></div><div id="analysis-summary" class="analysis-summary"></div><div id="analysis-tree" class="analysis-tree"><div class="loading-card">جارٍ تحميل الإجماليات...</div></div></section>
   
 </main>
 <div class="scanner-modal hidden" id="scanner-modal"><div class="scanner-card"><div class="scanner-head"><div><p class="eyebrow">قارئ الباركود</p><h3>وجّه الكاميرا نحو الباركود</h3></div><button id="close-scanner" class="icon-btn" aria-label="إغلاق">×</button></div><video id="scanner-video" playsinline muted></video><p id="scanner-status" class="muted small">جارٍ تشغيل الكاميرا...</p></div></div>
