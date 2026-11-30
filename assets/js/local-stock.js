@@ -338,12 +338,14 @@ export async function saveNativeSession(token, expiresAt, isAdmin = false) {
 export async function restoreNativeSession() {
   if (!isNativeApp) return;
   const prefs = await preferences();
-  const [saved, expiry] = await Promise.all([
+  const [saved, expiry, admin] = await Promise.all([
     prefs.get({ key: "stock_session" }),
-    prefs.get({ key: "stock_session_expiry" })
+    prefs.get({ key: "stock_session_expiry" }),
+    prefs.get({ key: "stock_is_admin" })
   ]);
   if (saved.value && expiry.value && Date.parse(expiry.value) > Date.now()) {
     sessionStorage.setItem("stock_session", saved.value);
+    sessionStorage.setItem("stock_is_admin", admin.value === "1" ? "1" : "0");
   } else {
     await clearNativeSession();
   }
