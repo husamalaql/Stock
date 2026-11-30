@@ -59,33 +59,24 @@ const dimensionColumns: Record<string,string> = {
   item_status:"item_status",
   brand:"brand",
 };
-function aggregateDimensions(rows:any[],dimensions:string[]){
-  const numericKeys=["quantity","qty_in","qty_out","negative_qty","total_cost","total_sale_price","total_discount_price"];
-  const metrics=(items:any[])=>{
-    const out:any={items:items.length};
-    for(const key of numericKeys){
-      const value=items.reduce((sum,row)=>sum+Number(row[key]||0),0);
-      out[key]=key==="total_cost"||key==="total_sale_price"||key==="total_discount_price"?Math.round(value*100)/100:value;
-    }
-    return out;
-  };
-  const build=(subset:any[],depth:number):any[]=>{
-    const column=dimensionColumns[dimensions[depth]];
-    const groups=new Map<string,any[]>();
-    for(const row of subset){
-      const raw=row[column];
-      const value=String(raw??"").trim()||(column==="item_category"?"غير مصنف":"غير محدد");
-      if(!groups.has(value))groups.set(value,[]);
-      groups.get(value)!.push(row);
-    }
-    return Array.from(groups.entries()).map(([name,groupRows])=>({
-      name,...metrics(groupRows),
-      children:depth+1<dimensions.length?build(groupRows,depth+1):[]
-    })).sort((a,b)=>b.quantity-a.quantity||a.name.localeCompare(b.name,"ar"));
-  };
-  return {dimensions,nodes:dimensions.length?build(rows,0):[],overall:metrics(rows),count:rows.length};
+function normalizedDimensionValue(row:any,dimension:string){
+ const column=dimensionColumns[dimension],value=String(row[column]??"").trim();
+ return value||(column==="item_category"?"غير مصنف":"غير محدد");
 }
-
+function validateFilters(filters:any[]){
+ if(!Array.isArray(filters)||filters.length>4)return false;const seen=new Set<string>();
+ for(const filter of filters){if(!filter||typeof filter.dimension!=="string"||!Object.prototype.hasOwnProperty.call(dimensionColumns,filter.dimension)||typeof filter.value!=="string"||!filter.value.trim()||filter.value.length>256||seen.has(filter.dimension))return false;seen.add(filter.dimension);}
+ return true;
+}
+function applyDimensionFilters(rows:any[],filters:any[]){return rows.filter(row=>filters.every(filter=>normalizedDimensionValue(row,filter.dimension)===filter.value));}
+function aggregateDimensions(rows:any[],dimensions:string[]){
+ const numericKeys=["quantity","qty_in","qty_out","negative_qty","total_cost","total_sale_price","total_discount_price"];
+ const metrics=(items:any[])=>{const out:any={items:items.length};for(const key of numericKeys){const value=items.reduce((sum,row)=>sum+Number(row[key]||0),0);out[key]=["total_cost","total_sale_price","total_discount_price"].includes(key)?Math.round(value*100)/100:value;}return out;};
+ const groups=new Map<string,any[]>();
+ for(const row of rows){const values=dimensions.map(d=>normalizedDimensionValue(row,d)),key=JSON.stringify(values);if(!groups.has(key))groups.set(key,[]);groups.get(key)!.push(row);}
+ const nodes=Array.from(groups.entries()).map(([key,items])=>{const values=JSON.parse(key);return {name:values.join(" "),filters:dimensions.map((dimension,index)=>({dimension,value:values[index]})),...metrics(items)};}).sort((a,b)=>b.quantity-a.quantity||a.name.localeCompare(b.name,"ar"));
+ return {dimensions,nodes,overall:metrics(rows),count:rows.length};
+}
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -130,7 +121,7 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true });
     }
 
-    if (action === "summary" || action === "search" || action === "analysis" || action === "filtered_items") {
+    if (action === "summary" || action === "search" || action === "analysis" || action === "filtered_items" || action === "filter_options") {
       // Supabase may cap each REST response at 1000 rows even when limit is higher.
       // Read deterministic pages so reports and searches always include the full inventory.
       const rows: any[] = [];
@@ -145,31 +136,28 @@ Deno.serve(async (req: Request) => {
       }
       if (action === "summary") return json({ summary: summarize(rows), count: rows.length });
       if (action === "analysis") {
-        const requested = Array.isArray(body.dimensions) ? body.dimensions.map((v:any)=>String(v)) : [];
-        const dimensions = requested.filter((v:string,i:number)=>Object.prototype.hasOwnProperty.call(dimensionColumns,v)&&requested.indexOf(v)===i);
-        if (!dimensions.length || dimensions.length > 4 || dimensions.length !== requested.length) return json({ error: "خيارات التحليل غير صحيحة." }, 400);
-        return json(aggregateDimensions(rows,dimensions));
+        const requested=Array.isArray(body.dimensions)?body.dimensions.map((v:any)=>String(v)):[];
+        const dimensions=requested.filter((v:string,i:number)=>Object.prototype.hasOwnProperty.call(dimensionColumns,v)&&requested.indexOf(v)===i);
+        const filters=Array.isArray(body.filters)?body.filters:[];
+        if(!dimensions.length||dimensions.length>4||dimensions.length!==requested.length||!validateFilters(filters))return json({error:"خيارات التحليل غير صحيحة."},400);
+        return json(aggregateDimensions(applyDimensionFilters(rows,filters),dimensions));
       }
       if (action === "filtered_items") {
-        const filters = Array.isArray(body.filters) ? body.filters : [];
-        if (!filters.length || filters.length > 4) return json({ error: "معايير الفرز غير صحيحة." }, 400);
-        const seen = new Set<string>();
-        for (const filter of filters) {
-          if (!filter || typeof filter.dimension !== "string" ||
-              !Object.prototype.hasOwnProperty.call(dimensionColumns, filter.dimension) ||
-              typeof filter.value !== "string" || !filter.value.trim() || filter.value.length > 256 ||
-              seen.has(filter.dimension)) {
-            return json({ error: "معايير الفرز غير صحيحة." }, 400);
-          }
-          seen.add(filter.dimension);
+        const filters=Array.isArray(body.filters)?body.filters:[];
+        if(!filters.length||!validateFilters(filters))return json({error:"معايير التصفية غير صحيحة."},400);
+        const items=applyDimensionFilters(rows,filters);return json({items,count:items.length});
+      }
+      if (action === "filter_options") {
+        const filters=Array.isArray(body.filters)?body.filters:[];
+        if(!validateFilters(filters))return json({error:"معايير التصفية غير صحيحة."},400);
+        const query=String(body.query||"").trim().toLocaleLowerCase(),filteredRows=applyDimensionFilters(rows,filters);
+        const chosen=new Set(filters.map((x:any)=>x.dimension)),options:any[]=[];
+        for(const dimension of Object.keys(dimensionColumns)){
+          if(chosen.has(dimension))continue;const values=new Set<string>();
+          for(const row of filteredRows){const value=normalizedDimensionValue(row,dimension);if(value.toLocaleLowerCase().includes(query))values.add(value);}
+          Array.from(values).sort((a,b)=>a.localeCompare(b,"ar")).slice(0,12).forEach(value=>options.push({dimension,value}));
         }
-        const items = rows.filter((row:any) => filters.every((filter:any) => {
-          const column = dimensionColumns[filter.dimension];
-          const value = String(row[column] ?? "").trim() ||
-            (column === "item_category" ? "غير مصنف" : "غير محدد");
-          return value === filter.value;
-        }));
-        return json({ items, count: items.length });
+        return json({options});
       }
       const q = String(body.query || "").trim().toLocaleLowerCase();
       if (!q) return json({ items: [] });
