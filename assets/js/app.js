@@ -357,8 +357,23 @@ async function initDashboard(){
     $("stats-grid").innerHTML='<div class="loading-card">'+escapeHtml(error.message)+'</div>';
   }
 }
+function showToast(message){
+  let toast=$("stock-toast");
+  if(!toast){
+    toast=document.createElement("div");
+    toast.id="stock-toast";
+    toast.className="stock-toast";
+    toast.setAttribute("role","status");
+    toast.setAttribute("aria-live","polite");
+    document.body.appendChild(toast);
+  }
+  clearTimeout(showToast.timer);
+  toast.textContent=message;
+  toast.classList.add("visible");
+  showToast.timer=setTimeout(()=>toast.classList.remove("visible"),3000);
+}
 function initScanner(input){
-  const modal=$("scanner-modal"),video=$("scanner-video"),status=$("scanner-status");
+  const modal=$("scanner-modal"),video=$("scanner-video");
   let stream=null,active=false,reader=null,readerControls=null;
   const stop=()=>{
     active=false;
@@ -372,7 +387,6 @@ function initScanner(input){
   };
   $("camera-btn")?.addEventListener("click",async()=>{
     modal.classList.remove("hidden");
-    status.textContent="جارٍ تشغيل الكاميرا...";
     try{
       if("BarcodeDetector" in window){
         stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
@@ -398,7 +412,6 @@ function initScanner(input){
         const {BrowserMultiFormatReader}=await import("@zxing/browser");
         reader=new BrowserMultiFormatReader();
         active=true;
-        status.textContent="وجّه الكاميرا الخلفية نحو الباركود.";
         readerControls=await reader.decodeFromVideoDevice(undefined,video,(result)=>{
           if(!active||!result)return;
           input.value=result.getText();
@@ -408,12 +421,16 @@ function initScanner(input){
       }
     }catch(error){
       console.error("Barcode scanner failed:",error);
-      status.textContent=error?.name==="NotAllowedError"
-        ?"تم رفض إذن الكاميرا. اسمح للتطبيق باستخدام الكاميرا من إعدادات Android."
-        :"تعذّر تشغيل الكاميرا أو قارئ الباركود. تحقق من إذن الكاميرا ثم أعد المحاولة.";
       active=false;
       try{readerControls?.stop();}catch(_){}
+      try{reader?.reset();}catch(_){}
+      reader=null;
       if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
+      if(video)video.srcObject=null;
+      modal?.classList.add("hidden");
+      showToast(error?.name==="NotAllowedError"||error?.name==="PermissionDeniedError"
+        ?"إذن الكاميرا غير متاح. تحقّق من صلاحية الكاميرا للتطبيق."
+        :"تعذّر تشغيل الكاميرا. حاول مرة أخرى.");
     }
   });
   $("close-scanner")?.addEventListener("click",stop);
