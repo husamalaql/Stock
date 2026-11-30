@@ -787,7 +787,9 @@ async function initSettings(){
   const offlineNative = isNativeApp && !navigator.onLine;
   const confirmText = offlineNative
    ? "سيتم استبدال نسخة SQLite المحلية فقط بعد تأكيدك. لن تتغير بيانات السيرفر الآن. عند الاتصال يمكنك إرسالها بزر «مزامنة إلى السيرفر». عدد الصفوف: "+rows.length+". هل تريد المتابعة؟"
-   : "سيتم استبدال جميع بيانات جدول 2026 على السيرفر بعد حفظ نسخة احتياطية تلقائياً، ثم تحديث SQLite في التطبيق. عدد الصفوف: "+rows.length+". هل تريد المتابعة؟";
+   : (isNativeApp
+      ? "سيتم استبدال جميع بيانات جدول 2026 على السيرفر بعد حفظ نسخة احتياطية تلقائياً، ثم تحديث SQLite في التطبيق. عدد الصفوف: "+rows.length+". هل تريد المتابعة؟"
+      : "سيتم استبدال جميع بيانات جدول 2026 على السيرفر بعد حفظ نسخة احتياطية تلقائياً. عدد الصفوف: "+rows.length+". هل تريد المتابعة؟");
   if(!confirm(confirmText))return;
   const button=$("confirm-import");button.disabled=true;button.textContent="جارٍ الاستيراد...";
   importMessage(offlineNative ? "جارٍ استيراد الملف إلى SQLite..." : "جارٍ استيراد الملف إلى السيرفر...");
