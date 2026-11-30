@@ -117,7 +117,7 @@ Deno.serve(async (req: Request) => {
     if (action === "login") {
       const password = String(body.password || "");
       if (!password || password.length > 256) return json({ error: "أدخل كلمة المرور." }, 400);
-      const { data: users, error } = await db.from("pass").select("user_id").eq("password", password).eq("user_status", true).limit(2);
+      const { data: users, error } = await db.from("pass").select("user_id,is_admin").eq("password", password).eq("user_status", true).limit(2);
       if (error) throw error;
       if (!users || users.length !== 1) return json({ error: "كلمة المرور غير صحيحة أو الحساب غير مفعّل." }, 401);
       const token = makeToken();
@@ -127,7 +127,7 @@ Deno.serve(async (req: Request) => {
       if (sessionError) throw sessionError;
       const { error: logError } = await db.from("pass_log").insert({ user_id: users[0].user_id });
       if (logError) throw logError;
-      return json({ token, expires_at: expiresAt });
+      return json({ token, expires_at: expiresAt, is_admin: !!users[0].is_admin });
     }
 
     const auth = req.headers.get("authorization") || "";
@@ -135,10 +135,21 @@ Deno.serve(async (req: Request) => {
     if (!token || token.length > 256) return json({ error: "انتهت الجلسة. سجّل الدخول مجدداً." }, 401);
     const tokenHash = await digest(token);
     const { data: session, error: sessionError } = await db.from("app_sessions")
-      .select("user_id,expires_at,pass(user_status)")
+      .select("user_id,expires_at,pass(user_status,is_admin)")
       .eq("token_hash", tokenHash).gt("expires_at", new Date().toISOString()).maybeSingle();
     if (sessionError) throw sessionError;
     if (!session || !session.pass?.user_status) return json({ error: "الجلسة غير صالحة. سجّل الدخول مجدداً." }, 401);
+
+    if (action === "admin_status") return json({ is_admin: !!session.pass?.is_admin });
+
+    if (action === "import_inventory") {
+      if (!session.pass?.is_admin) return json({ error: "ليست لديك صلاحية الاستيراد." }, 403);
+      if (!Array.isArray(body.rows) || body.rows.length < 1 || body.rows.length > 10000) return json({ error: "عدد صفوف الاستيراد غير صالح." }, 400);
+      const { data, error } = await db.rpc("replace_stock_inventory", { p_rows: body.rows });
+      if (error) throw error;
+      invalidateInventoryCache();
+      return json({ result: data });
+    }
 
     if (action === "logout") {
       await db.from("app_sessions").delete().eq("token_hash", tokenHash);
@@ -182,11 +193,6 @@ Deno.serve(async (req: Request) => {
         }
         return json({options});
       }
-      const q = String(body.query || "").trim().toLocaleLowerCase();
-      if (!q) return json({ items: [] });
-      const matches = rows.filter((r: any) => [r.barcode, r.item_no, r.item_name, r.brand, r.item_category, r.group_name]
-        .some((v) => String(v ?? "").toLocaleLowerCase().includes(q))).slice(0, 80);
-      return json({ items: matches });
     }
 
     if (action === "item") {
