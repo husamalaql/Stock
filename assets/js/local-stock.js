@@ -111,16 +111,18 @@ async function sessionUser(id,touch=false){
  if(touch)await run("UPDATE app_sessions SET last_activity=? WHERE session_id=?",[new Date().toISOString(),id]);
  return s;
 }
-async function login(password,withoutPassword=false){
+async function login(password){
  const entered=String(password||"");
- if(!withoutPassword&&(!entered||entered.length>256))throw new Error("أدخل كلمة المرور.");
- const active=await rows("SELECT user_id,username,password_hash,user_status,is_admin FROM users WHERE user_status=1"),lib=withoutPassword?null:await bcrypt(),matches=[];
- if(withoutPassword){
+ const pref=(await rows("SELECT value FROM app_meta WHERE key='passwordless_login' LIMIT 1"))[0];
+ const passwordless=pref?.value==="1";
+ if(!passwordless&&(!entered||entered.length>256))throw new Error("أدخل كلمة المرور.");
+ const active=await rows("SELECT user_id,username,password_hash,user_status,is_admin FROM users WHERE user_status=1"),lib=passwordless?null:await bcrypt(),matches=[];
+ if(passwordless){
   if(active.length===1)matches.push(active[0]);
  }else{
   for(const u of active)if(await lib.compare(entered,u.password_hash))matches.push(u);
  }
- if(matches.length!==1)throw new Error(withoutPassword?"تعذر الدخول دون كلمة مرور.":"كلمة المرور غير صحيحة أو الحساب غير مفعّل.");
+ if(matches.length!==1)throw new Error(passwordless?"تعذر الدخول دون كلمة مرور.":"كلمة المرور غير صحيحة أو الحساب غير مفعّل.");
  const u=matches[0],id=makeSessionId(),now=new Date().toISOString();
  await run("INSERT INTO app_sessions (session_id,user_id,created_at,last_activity,active) VALUES (?,?,?,?,1)",[id,Number(u.user_id),now,now]);
  const dt=adenDateParts();await run("INSERT INTO pass_log (user_id,login_date,login_time) VALUES (?,?,?)",[Number(u.user_id),dt.date,dt.time]);
@@ -146,7 +148,11 @@ export async function replaceLocalInventory(items){
 }
 export async function localStockApi(action,payload={}){
  await initLocalStock();const sid=String(payload.sessionId||"");
- if(action==="login")return login(payload.password,!!payload.withoutPassword);
+ if(action==="get_login_settings"){
+  const setting=(await rows("SELECT value FROM app_meta WHERE key='passwordless_login' LIMIT 1"))[0];
+  return {passwordless:setting?.value==="1"};
+ }
+ if(action==="login")return login(payload.password);
  if(action==="logout"){if(sid)await run("DELETE FROM app_sessions WHERE session_id=?",[sid]);return {ok:true};}
  if(action==="session_status"||action==="admin_status"){
   const u=await sessionUser(sid,false);if(!u){if(action==="session_status")return {valid:false};throw new Error("انتهت الجلسة. سجّل الدخول مجدداً.");}
@@ -154,6 +160,11 @@ export async function localStockApi(action,payload={}){
  }
  if(action==="touch_session"){const u=await sessionUser(sid,true);return {valid:!!u,is_admin:!!Number(u?.is_admin||0)};}
  const user=await sessionUser(sid,false);if(!user)throw new Error("انتهت الجلسة. سجّل الدخول مجدداً.");
+ if(action==="set_login_settings"){
+  const enabled=payload.passwordless? "1":"0";
+  await run("INSERT OR REPLACE INTO app_meta (key,value) VALUES ('passwordless_login',?)",[enabled]);
+  return {passwordless:enabled==="1"};
+ }
  if(action==="import_inventory"){const r=await replaceLocalInventory(payload.rows||[]);return {result:{imported_count:r.count}};}
  if(action==="export_inventory")return {items:await allItems()};
  if(action==="change_password"){
