@@ -81,15 +81,19 @@ async function ensureSingleUser(){
  if(marker)return;
  const lib=await bcrypt();
  const hash=await lib.hash("1234",12);
- await db.beginTransaction();
+ // SQLite may still report a transaction opened by seed/import initialization.
+ // Reuse it instead of starting a nested transaction.
+ const transactionState=await db.isTransactionActive();
+ const alreadyActive=!!transactionState?.result;
+ if(!alreadyActive)await db.beginTransaction();
  try{
-  await run("UPDATE pass_log SET user_id=1");
-  await run("DELETE FROM app_sessions");
-  await run("INSERT OR REPLACE INTO users (user_id,username,password_hash,user_status,is_admin) VALUES (1,'stock',?,1,1)",[hash]);
-  await run("DELETE FROM users WHERE user_id<>1");
-  await run("INSERT OR REPLACE INTO app_meta (key,value) VALUES ('single_user_v1','1')");
+  await db.run("UPDATE pass_log SET user_id=1",[],false);
+  await db.run("DELETE FROM app_sessions",[],false);
+  await db.run("INSERT OR REPLACE INTO users (user_id,username,password_hash,user_status,is_admin) VALUES (1,'stock',?,1,1)",[hash],false);
+  await db.run("DELETE FROM users WHERE user_id<>1",[],false);
+  await db.run("INSERT OR REPLACE INTO app_meta (key,value) VALUES ('single_user_v1','1')",[],false);
   await db.commitTransaction();
- }catch(error){try{await db.rollbackTransaction();}catch(_){}throw error;}
+ }catch(error){try{if((await db.isTransactionActive())?.result)await db.rollbackTransaction();}catch(_){}throw error;}
 }
 
 function adenDateParts(){
