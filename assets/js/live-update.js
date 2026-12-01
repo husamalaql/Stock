@@ -1,4 +1,5 @@
 import { Capacitor } from "@capacitor/core";
+import { otaReady, getActiveOtaInfo } from "./ota-readiness.js";
 import { LiveUpdate } from "@capawesome/capacitor-live-update";
 import { initializeApkUpdates, checkApkUpdate, downloadAndInstallApkUpdate } from "./apk-updater.js";
 
@@ -21,10 +22,6 @@ function showDownloadProgress(percent) {
   downloadProgressText.textContent = value + "%";
 }
 const isNativeAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android";
-
-function currentWebVersion() {
-  return document.querySelector('meta[name="app-version"]')?.content || "1.0.1";
-}
 
 function compareVersions(left, right) {
   const a = String(left).split(".").map(Number);
@@ -71,17 +68,20 @@ async function fetchManifest() {
   }
 }
 
-const readyPromise = isNativeAndroid
-  ? LiveUpdate.ready().then(result => {
-      if (result.rollback) console.warn("Stock OTA bundle rolled back to the built-in version.");
-      return result;
-    }).catch(error => {
-      console.warn("Stock OTA readiness confirmation failed:", error);
-      throw error;
-    })
-  : Promise.resolve(null);
-
-if (versionLabel) versionLabel.textContent = "الإصدار الحالي: " + currentWebVersion();
+async function refreshCurrentVersion() {
+  if (!versionLabel) return;
+  versionLabel.textContent = "الإصدار الحالي: جارٍ التحقق...";
+  try {
+    const active = await getActiveOtaInfo();
+    versionLabel.textContent = active?.version
+      ? "الإصدار الحالي: " + active.version
+      : "الإصدار الحالي: النسخة المضمّنة";
+  } catch (error) {
+    console.warn("Could not read active Stock OTA version:", error);
+    versionLabel.textContent = "الإصدار الحالي: غير متاح";
+  }
+}
+refreshCurrentVersion();
 
 initializeApkUpdates();
 
@@ -133,7 +133,7 @@ button?.addEventListener("click", async () => {
       return;
     }
 
-    await readyPromise;
+    await otaReady;
     const [manifest, currentBundle, nextBundle, nativeVersion] = await Promise.all([
       fetchManifest(),
       LiveUpdate.getCurrentBundle(),
