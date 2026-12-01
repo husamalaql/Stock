@@ -419,6 +419,41 @@ const IMPORT_TARGETS=[
 const REQUIRED_IMPORT=["group_name","barcode","item_no","item_name","item_category","item_status"];
 const NUMERIC_IMPORT=new Set(["row_no","item_no","quantity","cost","sale_price","negative_qty","qty_in","qty_out","discount_price"]);
 let importWorkbook=null,XLSXModule=null,importHeaders=[],importData=[],importMapping={};
+const IMPORT_HEADER_ALIASES={
+ row_no:["رقم الصف","تسلسل","التسلسل","row no","row number"],
+ group_name:["المجموعة","اسم المجموعة","المجموعه","group","group name"],
+ barcode:["الباركود","باركود","رقم الباركود","barcode","bar code","ean"],
+ item_no:["رقم الصنف","كود الصنف","كود المادة","رقم المادة","item no","item number","item code","sku"],
+ item_name:["اسم الصنف","الصنف","اسم المنتج","اسم المادة","البيان","item name","product name","description"],
+ unit:["الوحدة","وحدة القياس","unit","uom"],
+ quantity:["الكمية","الرصيد","الرصيد الحالي","المخزون","quantity","qty","stock"],
+ cost:["تكلفة الوحدة","التكلفة","سعر التكلفة","تكلفة","cost","unit cost","purchase price"],
+ sale_price:["سعر البيع","سعر","السعر","البيع","sale price","selling price","price"],
+ brand:["الماركة","العلامة التجارية","الشركة المصنعة","brand","manufacturer"],
+ negative_qty:["الكمية السالبة","السالب","negative quantity","negative qty"],
+ qty_in:["الكميات الداخلة","كمية واردة","الوارد","الداخل","qty in","quantity in","in"],
+ qty_out:["الكميات الخارجة","كمية صادرة","الصادر","الخارج","qty out","quantity out","out"],
+ discount_price:["سعر التخفيض","سعر الخصم","بعد الخصم","السعر المخفض","discount price"],
+ item_category:["الفئة","التصنيف","القسم","فئة الصنف","نوع الصنف","category","item category"],
+ item_status:["الحالة","حالة الصنف","وضع الصنف","status","item status"]
+};
+function normalizeImportHeader(value){
+ return String(value??"").toLowerCase().normalize("NFKC")
+  .replace(/[أإآٱ]/g,"ا").replace(/[ى]/g,"ي").replace(/[ة]/g,"ه")
+  .replace(/[\u064B-\u065F\u0670]/g,"").replace(/[^a-z0-9\u0600-\u06ff]+/g,"");
+}
+function autoMapImportHeaders(headers){
+ const mapping={},used=new Set();
+ headers.forEach((header,index)=>{
+  const normalized=normalizeImportHeader(header);
+  for(const [key,aliases] of Object.entries(IMPORT_HEADER_ALIASES)){
+   if(!used.has(key)&&aliases.some(alias=>normalizeImportHeader(alias)===normalized)){
+    mapping[index]=key;used.add(key);break;
+   }
+  }
+ });
+ return mapping;
+}
 function importMessage(message,type=""){const el=$("import-message");if(el){el.textContent=message;el.className="import-message "+type;}}
 function renderImportPreview(){
  const host=$("import-preview");if(!host)return;
@@ -465,9 +500,10 @@ function loadImportSheet(sheetName){
  if(matrix.length<2){importHeaders=[];importData=[];importMessage("الورقة لا تحتوي على صف عناوين وبيانات.","error");renderImportPreview();return;}
  importHeaders=matrix[0].map((v,i)=>String(v??"").trim()||("عمود "+(i+1)));
  importData=matrix.slice(1).filter(row=>row.some(v=>String(v??"").trim()!==""));
- importMapping={};
+ importMapping=autoMapImportHeaders(importHeaders);
  renderImportPreview();
- importMessage("");
+ const mapped=Object.keys(importMapping).length;
+ importMessage(mapped?"تم التعرف تلقائيًا على "+mapped+" عمودًا من عناوين الملف. راجع الربط قبل الاستيراد.":"لم يتم التعرف على عناوين الأعمدة تلقائيًا؛ يمكنك ربطها يدويًا من القوائم.");
 }
 async function initSettings(){
  if(!await ensurePageSession())return;setupLogout();
