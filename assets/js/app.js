@@ -23,7 +23,17 @@ function startSessionGuard(){
  const activity=()=>{if(Date.now()-lastActivityWrite<10000)return;lastActivityWrite=Date.now();api("touch_session").then(r=>{if(!r.valid)endLocalSession();}).catch(()=>endLocalSession());};
  ["pointerdown","keydown","touchstart","scroll"].forEach(t=>document.addEventListener(t,activity,{passive:true}));
  setInterval(()=>api("session_status").then(r=>{if(!r.valid)endLocalSession();}).catch(()=>endLocalSession()),15000);
- if(isNativeApp)import("@capacitor/app").then(({App})=>App.addListener("appStateChange",async({isActive})=>{if(!isActive){await api("logout").catch(()=>{});sessionStorage.removeItem("stock_session");sessionStorage.removeItem("stock_is_admin");location.replace("index.html");}})).catch(()=>{});
+ if(isNativeApp)import("@capacitor/app").then(({App})=>App.addListener("appStateChange",async({isActive})=>{
+  // Android file pickers and permission dialogs move the app to the background.
+  // Backgrounding is not a logout; validate the same session only after returning.
+  if(!isActive)return;
+  try{
+   const state=await api("session_status");
+   if(!state.valid)endLocalSession();
+  }catch(error){
+   console.warn("Could not revalidate local session after resume:",error);
+  }
+ })).catch(error=>console.warn("Native app-state listener unavailable:",error));
 }
 async function initLogin(){
  const form=$("login-form"),button=$("login-btn"),errorBox=$("login-error");
