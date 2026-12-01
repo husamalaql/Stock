@@ -37,7 +37,9 @@ export async function initLocalStock(){
     "INSERT INTO stock_items_clean ("+COLUMNS.join(",")+") SELECT "+COLUMNS.join(",")+" FROM stock_items;DROP TABLE stock_items;ALTER TABLE stock_items_clean RENAME TO stock_items;" +
     "CREATE INDEX IF NOT EXISTS idx_stock_barcode ON stock_items(barcode);CREATE INDEX IF NOT EXISTS idx_stock_item_no ON stock_items(item_no);CREATE INDEX IF NOT EXISTS idx_stock_item_name ON stock_items(item_name);");
   }
-  await seedInitialData();return true;
+  await seedInitialData();
+  await ensureSingleUser();
+  return true;
  })().catch(e=>{db=null;throw e;}).finally(()=>{initPromise=null;});
  return initPromise;
 }
@@ -73,6 +75,23 @@ async function seedInitialData(){
  if(!logsCount&&seedData.loginLogs?.length)await db.executeSet(seedData.loginLogs.map(l=>({statement:"INSERT OR IGNORE INTO pass_log (id,user_id,login_date,login_time) VALUES (?,?,?,?)",values:[Number(l.id),Number(l.user_id),String(l.login_date),String(l.login_time)]})),true);
  await run("INSERT OR REPLACE INTO app_meta (key,value) VALUES ('initial_seed_v1',?)",[String(seedData.exportedAt||"imported")]);
 }
+
+async function ensureSingleUser(){
+ const marker=(await rows("SELECT value FROM app_meta WHERE key='single_user_v1' LIMIT 1"))[0];
+ if(marker)return;
+ const lib=await bcrypt();
+ const hash=await lib.hash("1234",12);
+ await db.beginTransaction();
+ try{
+  await run("UPDATE pass_log SET user_id=1");
+  await run("DELETE FROM app_sessions");
+  await run("INSERT OR REPLACE INTO users (user_id,username,password_hash,user_status,is_admin) VALUES (1,'stock',?,1,1)",[hash]);
+  await run("DELETE FROM users WHERE user_id<>1");
+  await run("INSERT OR REPLACE INTO app_meta (key,value) VALUES ('single_user_v1','1')");
+  await db.commitTransaction();
+ }catch(error){try{await db.rollbackTransaction();}catch(_){}throw error;}
+}
+
 function adenDateParts(){
  const n=new Date();
  return {date:new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Aden",year:"numeric",month:"2-digit",day:"2-digit"}).format(n),
@@ -126,7 +145,17 @@ export async function localStockApi(action,payload={}){
  }
  if(action==="touch_session"){const u=await sessionUser(sid,true);return {valid:!!u,is_admin:!!Number(u?.is_admin||0)};}
  const user=await sessionUser(sid,false);if(!user)throw new Error("انتهت الجلسة. سجّل الدخول مجدداً.");
- if(action==="import_inventory"){if(!Number(user.is_admin))throw new Error("ليست لديك صلاحية الاستيراد.");const r=await replaceLocalInventory(payload.rows||[]);return {result:{imported_count:r.count}};}
+ if(action==="import_inventory"){const r=await replaceLocalInventory(payload.rows||[]);return {result:{imported_count:r.count}};}
+ if(action==="export_inventory")return {items:await allItems()};
+ if(action==="change_password"){
+  const current=String(payload.currentPassword||""),next=String(payload.newPassword||"");
+  if(!current||next.length<4||next.length>256)throw new Error("تحقق من كلمة المرور الحالية والجديدة.");
+  const lib=await bcrypt();
+  if(!(await lib.compare(current,user.password_hash)))throw new Error("كلمة المرور الحالية غير صحيحة.");
+  const hash=await lib.hash(next,12);
+  await run("UPDATE users SET password_hash=? WHERE user_id=?",[hash,Number(user.user_id)]);
+  return {ok:true};
+ }
  if(action==="search"){
   const q=String(payload.query||"").trim();if(!q)return {items:[]};const like="%"+q.replace(/[%_]/g,"\\$&")+"%";
   return {items:await rows("SELECT * FROM stock_items WHERE barcode LIKE ? ESCAPE '\\' OR item_no LIKE ? ESCAPE '\\' OR item_name LIKE ? ESCAPE '\\' OR brand LIKE ? ESCAPE '\\' OR item_category LIKE ? ESCAPE '\\' OR group_name LIKE ? ESCAPE '\\' ORDER BY row_no LIMIT 80",[like,like,like,like,like,like])};
