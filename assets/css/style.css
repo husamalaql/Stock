@@ -793,6 +793,7 @@ button:focus:not(:focus-visible),a:focus:not(:focus-visible),[role="button"]:foc
 }
 .search-controls .numeric-input-btn span:nth-child(odd){border-left:1.5px solid #243d61}
 .search-controls .numeric-input-btn span:nth-child(-n+2){border-bottom:1.5px solid #243d61}
+.search-controls .numeric-input-btn span.is-highlighted{background:#2458dc;color:#fff}
 .search-controls .numeric-input-btn:active{background:#edf3fb}
 @media(max-width:560px){
   .search-controls .numeric-input-btn{width:49px;min-width:49px;height:50px;flex-basis:49px}
