@@ -97,12 +97,6 @@ export async function downloadAndInstallApkUpdate(onProgress = () => {}) {
       : await selectDevicePackage(manifest);
     const filePath = "updates/stock-" + manifest.version + "-" + selected.abi + ".apk";
 
-    const permission = await ApkInstaller.canInstallUnknownApps();
-    if (!permission.granted) {
-      await ApkInstaller.openInstallUnknownAppsSettings();
-      return { status: "permission-required" };
-    }
-
     await Filesystem.mkdir({
       directory: Directory.Data,
       path: "updates",
