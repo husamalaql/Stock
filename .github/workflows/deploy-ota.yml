@@ -76,7 +76,7 @@ jobs:
           process.stdout.write(base + '.' + (counter + 1));
           NODE
           )
-          sed -i "s/name=\"app-version\" content=\"[^\"]*\"/name=\"app-version\" content=\"${OTA_VERSION}\"/" dist/index.html
+          find dist -maxdepth 1 -type f -name "*.html" -exec sed -i "s/name=\"app-version\" content=\"[^\"]*\"/name=\"app-version\" content=\"${OTA_VERSION}\"/" {} +
           BUNDLE_ID="stock-web-${OTA_VERSION}-${GITHUB_SHA::7}"
           ASSET_NAME="stock-web-${OTA_VERSION}.zip"
           (cd dist && zip -qr "../${ASSET_NAME}" .)
