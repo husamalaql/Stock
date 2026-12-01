@@ -154,12 +154,33 @@ button?.addEventListener("click", async () => {
 
     if (nextBundle.bundleId !== manifest.bundleId) {
       setStatus("يتوفر تحديث للواجهة — جارٍ تنزيله والتحقق من سلامته...");
-      await LiveUpdate.downloadBundle({
+
+      // A previous interrupted download can leave the bundle ID registered.
+      // Remove only this failed/pending target so a fresh attempt is possible.
+      const knownBundles = await LiveUpdate.getBundles();
+      if ((knownBundles.bundleIds || []).includes(manifest.bundleId)) {
+        await LiveUpdate.deleteBundle({ bundleId: manifest.bundleId });
+      }
+
+      const downloadOptions = {
         url: manifest.url,
         bundleId: manifest.bundleId,
         checksum: manifest.checksum,
         artifactType: "zip"
-      });
+      };
+
+      try {
+        await LiveUpdate.downloadBundle(downloadOptions);
+      } catch (firstError) {
+        console.warn("First OTA download attempt failed; cleaning and retrying:", firstError);
+        await LiveUpdate.deleteBundle({ bundleId: manifest.bundleId }).catch(() => {});
+        const separator = manifest.url.includes("?") ? "&" : "?";
+        await LiveUpdate.downloadBundle({
+          ...downloadOptions,
+          url: manifest.url + separator + "retry=" + Date.now()
+        });
+      }
+
       await LiveUpdate.setNextBundle({ bundleId: manifest.bundleId });
     }
 
