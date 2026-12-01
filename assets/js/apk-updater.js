@@ -114,39 +114,52 @@ export async function downloadAndInstallApkUpdate(onProgress = () => {}) {
       path: filePath
     });
 
-    await Filesystem.deleteFile({
-      directory: Directory.Data,
-      path: filePath
-    }).catch(() => {});
-
-    progressListener = await FileTransfer.addListener("progress", event => {
-      const total = Number(event.contentLength || event.total || 0);
-      const received = Number(event.bytes || event.loaded || 0);
-      const percent = total > 0 ? Math.max(0, Math.min(99, received / total * 100)) : 0;
-      onProgress(percent);
-    });
-
+    let downloaded = null;
     try {
-      await FileTransfer.downloadFile({
-        url: selected.url,
-        path: fileInfo.uri,
-        progress: true
-      });
-    } catch (error) {
-      await Filesystem.deleteFile({ directory: Directory.Data, path: filePath }).catch(() => {});
-      throw error;
+      downloaded = await Filesystem.stat({ directory: Directory.Data, path: filePath });
+      if (!downloaded.size || downloaded.size < 500000) downloaded = null;
+    } catch (_) {
+      downloaded = null;
     }
 
-    const downloaded = await Filesystem.stat({
-      directory: Directory.Data,
-      path: filePath
-    });
-    if (!downloaded.size || downloaded.size < 500000) {
+    if (!downloaded) {
       await Filesystem.deleteFile({ directory: Directory.Data, path: filePath }).catch(() => {});
-      throw new Error("لم يكتمل تنزيل ملف التحديث.");
+      progressListener = await FileTransfer.addListener("progress", event => {
+        const total = Number(event.contentLength || event.total || 0);
+        const received = Number(event.bytes || event.loaded || 0);
+        const percent = total > 0 ? Math.max(0, Math.min(99, received / total * 100)) : 0;
+        onProgress(percent);
+      });
+
+      try {
+        await FileTransfer.downloadFile({
+          url: selected.url,
+          path: fileInfo.uri,
+          progress: true
+        });
+      } catch (error) {
+        await Filesystem.deleteFile({ directory: Directory.Data, path: filePath }).catch(() => {});
+        throw error;
+      }
+
+      downloaded = await Filesystem.stat({
+        directory: Directory.Data,
+        path: filePath
+      });
+      if (!downloaded.size || downloaded.size < 500000) {
+        await Filesystem.deleteFile({ directory: Directory.Data, path: filePath }).catch(() => {});
+        throw new Error("لم يكتمل تنزيل ملف التحديث.");
+      }
     }
 
     onProgress(100);
+
+    const permission = await ApkInstaller.canInstallUnknownApps();
+    if (!permission.granted) {
+      await ApkInstaller.openInstallUnknownAppsSettings();
+      return { status: "permission-required", downloaded: true };
+    }
+
     await ApkInstaller.installApk({ filePath: fileInfo.uri });
     return { status: "installer-opened", version: manifest.version, abi: selected.abi };
   } finally {
