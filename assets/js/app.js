@@ -336,11 +336,24 @@ async function initItems(){
     const result=await api("filtered_items",{filters});
     count.textContent=number(result.count)+" صنف";
     host.innerHTML=result.items.length?result.items.map(renderCard).join(""):'<div class="empty-state">لا توجد أصناف ضمن هذا التصنيف.</div>';
+    const returnUrl=location.pathname+location.search;
+    const selectedId=sessionStorage.getItem("stock_items_selected_id")||"";
     host.querySelectorAll(".result-card").forEach(card=>{
-      const open=()=>location.href="item.html?id="+encodeURIComponent(card.dataset.id);
+      if(card.dataset.id===selectedId)card.classList.add("is-selected");
+      const open=()=>{
+        sessionStorage.setItem("stock_items_return_url",returnUrl);
+        sessionStorage.setItem("stock_items_scroll_y",String(window.scrollY));
+        sessionStorage.setItem("stock_items_selected_id",card.dataset.id);
+        card.classList.add("is-selected");
+        location.href="item.html?id="+encodeURIComponent(card.dataset.id)+"&from=items";
+      };
       card.addEventListener("click",open);
-      card.addEventListener("keydown",e=>{if(e.key==="Enter")open();});
+      card.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();open();}});
     });
+    const restoreScroll=sessionStorage.getItem("stock_items_scroll_y");
+    if(restoreScroll!==null){
+      requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo(0,Number(restoreScroll)||0)));
+    }
   }catch(error){
     count.textContent="";
     host.innerHTML='<div class="loading-card">'+escapeHtml(error.message)+'</div>';
@@ -349,8 +362,14 @@ async function initItems(){
 
 async function initItem(){
   setupLogout();
+  const params=new URLSearchParams(location.search);
+  const backLink=document.querySelector(".item-topbar .icon-back");
+  if(params.get("from")==="items"){
+    const savedReturn=sessionStorage.getItem("stock_items_return_url");
+    if(backLink&&savedReturn&&savedReturn.startsWith("items.html"))backLink.href=savedReturn;
+  }
   if(!await ensurePageSession())return;
-  const id=new URLSearchParams(location.search).get("id");
+  const id=params.get("id");
   if(!id){$("item-content").innerHTML='<div class="empty-state">لم يتم تحديد الصنف المطلوب.</div>';return;}
   try{
     const {item}=await api("item",{id});
