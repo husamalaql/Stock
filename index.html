@@ -8,7 +8,7 @@
 <body class="login-body" data-page="login">
 <main class="login-simple">
   <form id="login-form" class="login-simple-form">
-    <input id="password" name="password" type="password" autocomplete="current-password" placeholder="كلمة المرور" aria-label="كلمة المرور" required autofocus>
+    <input id="password" name="password" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="current-password" placeholder="كلمة المرور" aria-label="كلمة المرور" required autofocus>
     <button id="login-btn" type="submit">دخول</button>
     <button id="stock-update-button" class="stock-update-button" type="button">التحقق من وجود تحديث</button>
     <p id="stock-update-status" class="stock-update-status" role="status" aria-live="polite"></p>
