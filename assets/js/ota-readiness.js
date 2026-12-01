@@ -19,6 +19,6 @@ export async function getActiveOtaInfo() {
   await otaReady;
   const bundle = await LiveUpdate.getCurrentBundle();
   const bundleId = bundle?.bundleId || "";
-  const match = bundleId.match(/^stock-web-(\\d+\\.\\d+\\.\\d+\\.\\d+)-/);
+  const match = bundleId.match(/^stock-web-(\d+\.\d+\.\d+\.\d+)-/);
   return { bundleId, version: match?.[1] || null };
 }
