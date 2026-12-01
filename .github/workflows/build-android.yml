@@ -51,6 +51,25 @@ jobs:
       - name: Generate Android project
         run: npx cap add android
 
+      - name: Generate branded STOCK launcher icons
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y librsvg2-bin
+          python3 - <<'PY'
+          from pathlib import Path
+          import subprocess
+          source = Path("assets/stock-icon.svg")
+          if not source.exists():
+              raise SystemExit("Missing assets/stock-icon.svg")
+          sizes = {"mdpi":48,"hdpi":72,"xhdpi":96,"xxhdpi":144,"xxxhdpi":192}
+          for density, size in sizes.items():
+              target = Path("android/app/src/main/res") / f"mipmap-{density}"
+              target.mkdir(parents=True, exist_ok=True)
+              for name in ("ic_launcher.png", "ic_launcher_round.png"):
+                  subprocess.run(["rsvg-convert","-w",str(size),"-h",str(size),str(source),"-o",str(target/name)],check=True)
+          print("Generated STOCK launcher icons for all Android densities.")
+          PY
+
       - name: Configure native APK installer, version and ABI splits
         run: |
           python3 - <<'PY'
