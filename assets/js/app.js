@@ -620,7 +620,7 @@ async function initSettings(){
   const next=$("new-password").value;
   const confirmPassword=$("confirm-new-password").value;
   if(!current||!next){message.textContent="أكمل حقول كلمة المرور.";message.className="import-message error";return;}
-  if(next.length<4){message.textContent="كلمة المرور الجديدة يجب ألا تقل عن 4 خانات.";message.className="import-message error";return;}
+  if(next.length<1){message.textContent="أدخل كلمة المرور الجديدة.";message.className="import-message error";return;}
   if(next!==confirmPassword){message.textContent="تأكيد كلمة المرور غير مطابق.";message.className="import-message error";return;}
   button.disabled=true;button.textContent="جارٍ التغيير...";
   try{
