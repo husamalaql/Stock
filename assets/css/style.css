@@ -757,3 +757,43 @@ button:focus:not(:focus-visible),a:focus:not(:focus-visible),[role="button"]:foc
 .result-card.is-selected{border:2px solid #2563eb;box-shadow:0 0 0 3px rgba(37,99,235,.12);padding:14px;}
 .result-card:focus-visible{outline:2px solid #2563eb;outline-offset:2px;}
 
+
+
+/* Compact four-cell numeric input icon */
+.search-controls .numeric-input-btn{
+  flex:0 0 49px;
+  width:49px;
+  height:50px;
+  min-width:49px;
+  padding:0;
+  margin:0;
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  grid-template-rows:1fr 1fr;
+  gap:0;
+  overflow:hidden;
+  border:1.5px solid #243d61;
+  border-radius:8px;
+  background:#fff;
+  color:#172943;
+  cursor:pointer;
+  line-height:1;
+  box-shadow:none;
+}
+.search-controls .numeric-input-btn span{
+  display:grid;
+  place-items:center;
+  min-width:0;
+  min-height:0;
+  padding:0;
+  margin:0;
+  border:0;
+  border-radius:0;
+  font:800 16px/1 Tahoma,Arial,sans-serif;
+}
+.search-controls .numeric-input-btn span:nth-child(odd){border-left:1.5px solid #243d61}
+.search-controls .numeric-input-btn span:nth-child(-n+2){border-bottom:1.5px solid #243d61}
+.search-controls .numeric-input-btn:active{background:#edf3fb}
+@media(max-width:560px){
+  .search-controls .numeric-input-btn{width:49px;min-width:49px;height:50px;flex-basis:49px}
+}
