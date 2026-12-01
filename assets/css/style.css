@@ -847,3 +847,7 @@ button:focus:not(:focus-visible),a:focus:not(:focus-visible),[role="button"]:foc
 }
 .passwordless-setting-row input:disabled{opacity:.55;cursor:wait}
 .passwordless-settings-card .import-message:empty{display:none}
+
+/* Password change form field groups */
+.password-field-group{display:grid;gap:9px}
+.password-change-form [hidden]{display:none!important}
