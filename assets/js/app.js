@@ -472,7 +472,7 @@ async function initSettings(){
    try{
     const picked=await StockFilePicker.pickExcelFile();
     if(!picked||picked.cancelled)return;
-    if(!/\\.(xlsx|xls|csv)$/i.test(picked.name||""))throw new Error("اختر ملف Excel أو CSV.");
+    if(!/\.(xlsx|xls|csv)$/i.test(picked.name||""))throw new Error("اختر ملف Excel أو CSV.");
     const binary=atob(picked.base64||"");
     const bytes=new Uint8Array(binary.length);
     for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
