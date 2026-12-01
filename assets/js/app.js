@@ -1,4 +1,6 @@
 import { isNativeApp, initLocalStock, localStockApi } from "./local-stock.js";
+import { Capacitor, registerPlugin } from "@capacitor/core";
+const StockBarcodeScanner = registerPlugin("StockBarcodeScanner");
 
 const $ = (id) => document.getElementById(id);
 const money = (v) => new Intl.NumberFormat("en-US",{maximumFractionDigits:2}).format(Number(v||0)) + " ر.ي";
@@ -192,9 +194,26 @@ function showToast(message){
   showToast.timer=setTimeout(()=>toast.classList.remove("visible"),3000);
 }
 function initScanner(input){
+  let nativeScannerActive=false;
+  let nativeScanListener=null;
+  let nativeErrorListener=null;
+  const isAndroidNative=Capacitor.isNativePlatform()&&Capacitor.getPlatform()==="android";
+  if(isAndroidNative){
+    StockBarcodeScanner.addListener("barcodeScanned",event=>{
+      nativeScannerActive=false;
+      if(!event?.value)return;
+      input.value=event.value;
+      input.dispatchEvent(new Event("input",{bubbles:true}));
+    }).then(listener=>{nativeScanListener=listener;}).catch(()=>{});
+    StockBarcodeScanner.addListener("scannerError",event=>{
+      nativeScannerActive=false;
+      showToast(event?.message||"تعذر تشغيل ماسح الباركود.");
+    }).then(listener=>{nativeErrorListener=listener;}).catch(()=>{});
+  }
+
   const modal=$("scanner-modal"),video=$("scanner-video");
   let stream=null,active=false,reader=null,readerControls=null;
-  const stop=()=>{
+  const stopWebScanner=()=>{
     active=false;
     try{readerControls?.stop();}catch(_){}
     readerControls=null;
@@ -205,26 +224,45 @@ function initScanner(input){
     modal?.classList.add("hidden");
   };
   $("camera-btn")?.addEventListener("click",async()=>{
+    if(isAndroidNative){
+      if(nativeScannerActive)return;
+      nativeScannerActive=true;
+      try{
+        await StockBarcodeScanner.startScanner();
+      }catch(error){
+        nativeScannerActive=false;
+        console.error("Native barcode scanner failed:",error);
+        showToast(error?.message||"تعذر تشغيل ماسح الباركود.");
+      }
+      return;
+    }
     modal.classList.remove("hidden");
     try{
       if("BarcodeDetector" in window){
-        stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
+        stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}},audio:false});
+        const track=stream.getVideoTracks()[0];
+        try{await track.applyConstraints({advanced:[{focusMode:"continuous"}]});}catch(_){}
         video.srcObject=stream;
         await video.play();
         active=true;
-        const detector=new BarcodeDetector({formats:["ean_13","ean_8","upc_a","upc_e","code_128","code_39","itf","qr_code"]});
+        const detector=new BarcodeDetector({formats:["ean_13","ean_8","upc_a","upc_e","code_128","code_39","itf"]});
         const scan=async()=>{
           if(!active)return;
           try{
             const codes=await detector.detect(video);
-            if(codes.length){
-              input.value=codes[0].rawValue;
-              input.dispatchEvent(new Event("input"));
-              stop();
+            const code=codes.find(item=>{
+              const box=item.boundingBox;
+              return box&&box.x+box.width/2>=video.videoWidth*.1&&box.x+box.width/2<=video.videoWidth*.9
+                &&box.y+box.height/2>=video.videoHeight*.34&&box.y+box.height/2<=video.videoHeight*.66;
+            });
+            if(code){
+              input.value=code.rawValue;
+              input.dispatchEvent(new Event("input",{bubbles:true}));
+              stopWebScanner();
               return;
             }
           }catch(_){}
-          if(active)requestAnimationFrame(scan);
+          if(active)setTimeout(scan,90);
         };
         scan();
       }else{
@@ -234,27 +272,25 @@ function initScanner(input){
         readerControls=await reader.decodeFromVideoDevice(undefined,video,(result)=>{
           if(!active||!result)return;
           input.value=result.getText();
-          input.dispatchEvent(new Event("input"));
-          stop();
+          input.dispatchEvent(new Event("input",{bubbles:true}));
+          stopWebScanner();
         });
       }
     }catch(error){
       console.error("Barcode scanner failed:",error);
-      active=false;
-      try{readerControls?.stop();}catch(_){}
-      try{reader?.reset();}catch(_){}
-      reader=null;
-      if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
-      if(video)video.srcObject=null;
-      modal?.classList.add("hidden");
+      stopWebScanner();
       showToast(error?.name==="NotAllowedError"||error?.name==="PermissionDeniedError"
         ?"إذن الكاميرا غير متاح. تحقّق من صلاحية الكاميرا للتطبيق."
         :"تعذّر تشغيل الكاميرا. حاول مرة أخرى.");
     }
   });
-  $("close-scanner")?.addEventListener("click",stop);
-  modal?.addEventListener("click",e=>{if(e.target===modal)stop();});
-  window.addEventListener("pagehide",stop);
+  $("close-scanner")?.addEventListener("click",stopWebScanner);
+  modal?.addEventListener("click",e=>{if(e.target===modal)stopWebScanner();});
+  window.addEventListener("pagehide",()=>{
+    stopWebScanner();
+    nativeScanListener?.remove();
+    nativeErrorListener?.remove();
+  });
 }
 function detailCell(label,value,ltr=false){
   if(value===null||value===undefined||value==="")return "";
