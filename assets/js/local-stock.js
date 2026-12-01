@@ -153,7 +153,7 @@ export async function localStockApi(action,payload={}){
  if(action==="export_inventory")return {items:await allItems()};
  if(action==="change_password"){
   const current=String(payload.currentPassword||""),next=String(payload.newPassword||"");
-  if(!current||next.length<4||next.length>256)throw new Error("تحقق من كلمة المرور الحالية والجديدة.");
+  if(!current||next.length<1||next.length>256)throw new Error("تحقق من كلمة المرور الحالية والجديدة.");
   const lib=await bcrypt();
   const stored=(await rows("SELECT password_hash FROM users WHERE user_id=? LIMIT 1",[Number(user.user_id)]))[0];
   if(!stored||!(await lib.compare(current,stored.password_hash)))throw new Error("كلمة المرور الحالية غير صحيحة.");
