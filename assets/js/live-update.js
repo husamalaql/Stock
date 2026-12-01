@@ -7,6 +7,18 @@ const RELEASE_PREFIX = "https://github.com/husamalaql/Stock/releases/download/ot
 const button = document.getElementById("stock-update-button");
 const status = document.getElementById("stock-update-status");
 const versionLabel = document.getElementById("stock-app-version");
+const downloadProgress = document.getElementById("stock-download-progress");
+const downloadProgressFill = document.getElementById("stock-download-progress-fill");
+const downloadProgressText = document.getElementById("stock-download-progress-text");
+
+function showDownloadProgress(percent) {
+  if (!downloadProgress || !downloadProgressFill || !downloadProgressText) return;
+  const value = Math.max(0, Math.min(100, Math.round(percent)));
+  downloadProgress.hidden = false;
+  downloadProgressFill.style.width = value + "%";
+  downloadProgress.setAttribute("aria-valuenow", String(value));
+  downloadProgressText.textContent = value + "%";
+}
 const isNativeAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android";
 
 function currentWebVersion() {
@@ -101,16 +113,19 @@ button?.addEventListener("click", async () => {
         return;
       }
 
-      setStatus("جارٍ تنزيل تحديث التطبيق...");
+      setStatus("جارٍ تنزيل ملف التثبيت...");
+      showDownloadProgress(0);
       const result = await downloadAndInstallApkUpdate(percent => {
-        setStatus("جارٍ تنزيل تحديث التطبيق: " + percent + "%");
+        showDownloadProgress(percent);
+        setStatus("جارٍ تنزيل ملف APK: " + Math.round(percent) + "%");
       });
 
       if (result.status === "permission-required") {
-        setStatus("اسمح لهذا التطبيق بتثبيت التطبيقات من هذا المصدر، ثم ارجع واضغط التحقق من التحديثات مرة أخرى.", "error");
+        setStatus("اكتمل تنزيل الملف. اسمح الآن بتثبيت التطبيقات من هذا المصدر، ثم ارجع واضغط التحقق مرة أخرى؛ لن يعاد تنزيل الملف.", "error");
         return;
       }
       if (result.status === "installer-opened") {
+        showDownloadProgress(100);
         setStatus("اكتمل التنزيل. أكمل التثبيت من شاشة Android التي ظهرت.", "success");
         return;
       }
