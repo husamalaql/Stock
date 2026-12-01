@@ -38,7 +38,7 @@ jobs:
       - name: Sync latest main
         run: |
           git fetch origin main
-          git checkout main
+          git checkout -B main origin/main
           git reset --hard origin/main
 
       - name: Setup Node.js
@@ -106,7 +106,7 @@ jobs:
             url: 'https://github.com/husamalaql/Stock/releases/download/ota-latest/' + encodeURIComponent(process.env.ASSET_NAME),
             checksum: process.env.CHECKSUM
           };
-          fs.writeFileSync('live-update-manifest.json', JSON.stringify(manifest, null, 2) + '\\n');
+          fs.writeFileSync('live-update-manifest.json', JSON.stringify(manifest, null, 2) + '\n');
           NODE
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
