@@ -622,7 +622,7 @@ if(isNativeApp){
         const savedTarget=sessionStorage.getItem("stock_item_back_target")
           ||sessionStorage.getItem("stock_items_return_url");
         const fromItems=params.get("from")==="items"
-          &&savedTarget&&/(^|\\/)items\\.html(?:\\?|$)/.test(savedTarget);
+          &&savedTarget&&/(^|\/)items\.html(?:\?|$)/.test(savedTarget);
         if(fromItems){
           location.replace(savedTarget);
           return;
