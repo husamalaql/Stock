@@ -1,5 +1,5 @@
 {
-  "version": "1.0.5",
+  "version": "1.0.6",
   "required": false,
   "notes": "تحديث تطبيق Stock. يتم تثبيته فوق النسخة الحالية مع الاحتفاظ ببيانات SQLite.",
   "packages": {
