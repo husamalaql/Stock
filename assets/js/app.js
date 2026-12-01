@@ -628,38 +628,67 @@ async function initSettings(){
  if(!await ensurePageSession())return;
  setupLogout();
  const passwordlessToggle=$("passwordless-login-toggle"),passwordlessMessage=$("passwordless-login-message");
+ const form=$("change-password-form"),message=$("password-change-message"),button=$("change-password-btn");
+ const currentGroup=$("current-password-group"),newGroup=$("new-password-group"),confirmGroup=$("confirm-password-group");
+ const currentInput=$("current-password"),newInput=$("new-password"),confirmInput=$("confirm-new-password");
+ let storedPasswordless=false;
+ const renderPasswordFields=()=>{
+  const requireCurrent=!storedPasswordless&&!passwordlessToggle.checked;
+  const settingPasswordFromPasswordless=storedPasswordless&&!passwordlessToggle.checked;
+  if(currentGroup)currentGroup.hidden=!requireCurrent;
+  if(newGroup)newGroup.hidden=passwordlessToggle.checked;
+  if(confirmGroup)confirmGroup.hidden=passwordlessToggle.checked;
+  if(currentInput){currentInput.required=requireCurrent;if(!requireCurrent)currentInput.value="";}
+  if(newInput)newInput.required=!passwordlessToggle.checked;
+  if(confirmInput)confirmInput.required=!passwordlessToggle.checked;
+  if(button)button.hidden=passwordlessToggle.checked;
+  if(passwordlessMessage){
+   passwordlessMessage.textContent=passwordlessToggle.checked
+    ?"سيتم الدخول مباشرةً دون طلب كلمة المرور."
+    :settingPasswordFromPasswordless
+     ?"أدخل كلمة مرور جديدة لتفعيل تسجيل الدخول بها."
+     :"سيُطلب إدخال كلمة المرور الحالية عند تغييرها.";
+   passwordlessMessage.className="import-message";
+  }
+ };
  try{
   const loginSettings=await api("get_login_settings");
-  if(passwordlessToggle)passwordlessToggle.checked=!!loginSettings.passwordless;
+  storedPasswordless=!!loginSettings.passwordless;
+  passwordlessToggle.checked=storedPasswordless;
+  renderPasswordFields();
  }catch(error){
   if(passwordlessMessage){passwordlessMessage.textContent=error.message||"تعذر قراءة إعداد الدخول.";passwordlessMessage.className="import-message error";}
  }
  passwordlessToggle?.addEventListener("change",async()=>{
   const desired=passwordlessToggle.checked;
+  if(!desired){renderPasswordFields();return;}
   passwordlessToggle.disabled=true;
   if(passwordlessMessage){passwordlessMessage.textContent="جارٍ حفظ الإعداد...";passwordlessMessage.className="import-message";}
   try{
-   const saved=await api("set_login_settings",{passwordless:desired});
-   passwordlessToggle.checked=!!saved.passwordless;
-   if(passwordlessMessage){passwordlessMessage.textContent=saved.passwordless?"سيتم الدخول مباشرةً دون طلب كلمة المرور.":"سيُطلب إدخال كلمة المرور عند فتح التطبيق.";passwordlessMessage.className="import-message success";}
+   const saved=await api("set_login_settings",{passwordless:true});
+   storedPasswordless=!!saved.passwordless;
+   passwordlessToggle.checked=storedPasswordless;
+   renderPasswordFields();
   }catch(error){
-   passwordlessToggle.checked=!desired;
+   passwordlessToggle.checked=false;
+   renderPasswordFields();
    if(passwordlessMessage){passwordlessMessage.textContent=error.message||"تعذر حفظ الإعداد.";passwordlessMessage.className="import-message error";}
   }finally{passwordlessToggle.disabled=false;}
  });
- const form=$("change-password-form"),message=$("password-change-message"),button=$("change-password-btn");
  form?.addEventListener("submit",async event=>{
   event.preventDefault();
-  const current=$("current-password").value;
-  const next=$("new-password").value;
-  const confirmPassword=$("confirm-new-password").value;
-  if(!current||!next){message.textContent="أكمل حقول كلمة المرور.";message.className="import-message error";return;}
-  if(next.length<1){message.textContent="أدخل كلمة المرور الجديدة.";message.className="import-message error";return;}
+  const current=currentInput?.value||"",next=newInput?.value||"",confirmPassword=confirmInput?.value||"";
+  if(!storedPasswordless&&!passwordlessToggle.checked&&!current){message.textContent="أدخل كلمة المرور الحالية.";message.className="import-message error";return;}
+  if(!next){message.textContent="أدخل كلمة المرور الجديدة.";message.className="import-message error";return;}
   if(next!==confirmPassword){message.textContent="تأكيد كلمة المرور غير مطابق.";message.className="import-message error";return;}
-  button.disabled=true;button.textContent="جارٍ التغيير...";
+  button.disabled=true;button.textContent="جارٍ الحفظ...";
   try{
    await api("change_password",{currentPassword:current,newPassword:next});
-   form.reset();message.textContent="تم تغيير كلمة المرور.";message.className="import-message success";
+   storedPasswordless=false;
+   passwordlessToggle.checked=false;
+   form.reset();
+   renderPasswordFields();
+   message.textContent="تم حفظ كلمة المرور. سيُطلب إدخالها عند تسجيل الدخول.";message.className="import-message success";
   }catch(error){message.textContent=error.message||"تعذر تغيير كلمة المرور.";message.className="import-message error";}
   finally{button.disabled=false;button.textContent="حفظ كلمة المرور الجديدة";}
  });
