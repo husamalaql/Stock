@@ -420,7 +420,7 @@ const REQUIRED_IMPORT=["group_name","barcode","item_no","item_name","item_catego
 const NUMERIC_IMPORT=new Set(["row_no","item_no","quantity","cost","sale_price","negative_qty","qty_in","qty_out","discount_price"]);
 let importWorkbook=null,XLSXModule=null,importHeaders=[],importData=[],importMapping={},importCompleted=false;
 const IMPORT_HEADER_ALIASES={
- row_no:["رقم الصف","تسلسل","التسلسل","row no","row number"],
+ row_no:["رقم الصف","تسلسل","التسلسل","row no","row number","#","N"],
  group_name:["المجموعة","اسم المجموعة","المجموعه","group","group name"],
  barcode:["الباركود","باركود","رقم الباركود","barcode","bar code","ean"],
  item_no:["رقم الصنف","كود الصنف","كود المادة","رقم المادة","item no","item number","item code","sku"],
@@ -433,14 +433,17 @@ const IMPORT_HEADER_ALIASES={
  negative_qty:["الكمية السالبة","السالب","negative quantity","negative qty"],
  qty_in:["الكميات الداخلة","كمية واردة","الوارد","الداخل","qty in","quantity in","in"],
  qty_out:["الكميات الخارجة","كمية صادرة","الصادر","الخارج","qty out","quantity out","out"],
- discount_price:["سعر التخفيض","سعر الخصم","بعد الخصم","السعر المخفض","discount price"],
+ discount_price:["سعر التخفيض","التخفيض","سعر الخصم","بعد الخصم","السعر المخفض","discount price"],
  item_category:["الفئة","التصنيف","القسم","فئة الصنف","نوع الصنف","category","item category"],
  item_status:["الحالة","حالة الصنف","وضع الصنف","status","item status"]
 };
 function normalizeImportHeader(value){
- return String(value??"").toLowerCase().normalize("NFKC")
+ const raw=String(value??"").trim().toLowerCase().normalize("NFKC");
+ if(raw==="#")return "#";
+ if(raw==="n")return "n";
+ return raw
   .replace(/[أإآٱ]/g,"ا").replace(/[ى]/g,"ي").replace(/[ة]/g,"ه")
-  .replace(/[\u064B-\u065F\u0670]/g,"").replace(/[^a-z0-9\u0600-\u06ff]+/g,"");
+  .replace(/[\\u064B-\\u065F\\u0670]/g,"").replace(/[^a-z0-9\\u0600-\\u06ff]+/g,"");
 }
 function autoMapImportHeaders(headers){
  const mapping={},used=new Set();
