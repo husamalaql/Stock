@@ -10,6 +10,7 @@ on:
       - "item.html"
       - "items.html"
       - "settings.html"
+      - "import.html"
       - "assets/**"
       - "native/**"
       - "data/**"
