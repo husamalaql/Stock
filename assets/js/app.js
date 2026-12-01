@@ -644,7 +644,8 @@ async function initSettings(){
    const baseName="Stock-Inventory-"+new Date().toISOString().slice(0,10)+".xlsx";
    if(Capacitor.isNativePlatform()&&Capacitor.getPlatform()==="android"){
     const base64=XLSX.write(book,{bookType:"xlsx",type:"base64"});
-    await StockFilePicker.saveExcelFile({name:baseName,base64});
+    const saved=await StockFilePicker.saveExcelFile({name:baseName,base64});
+    if(saved?.cancelled){status.textContent="تم إلغاء حفظ الملف.";status.className="import-message";return;}
    }else{
     XLSX.writeFile(book,baseName);
    }
@@ -677,8 +678,8 @@ if(isNativeApp){
         location.replace(target);
         return;
       }
-      if(page==="items"||page==="settings"){
-        location.replace("dashboard.html");
+      if(page==="items"||page==="settings"||page==="import"){
+        location.replace(page==="import"?"settings.html":"dashboard.html");
         return;
       }
       if(page==="dashboard"||page==="login"){
