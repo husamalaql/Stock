@@ -14,10 +14,10 @@ function requireSession(){
 }
 function setupLogout(){
  const btn=$("logout-btn");
- if(btn)btn.addEventListener("click",async()=>{await api("logout").catch(()=>{});sessionStorage.removeItem("stock_session");sessionStorage.removeItem("stock_is_admin");location.replace("index.html");});
+ if(btn)btn.addEventListener("click",async()=>{await api("logout").catch(()=>{});sessionStorage.removeItem("stock_session");sessionStorage.removeItem("stock_is_admin");clearAnalysisPreferences();location.replace("index.html");});
 }
 let sessionGuardStarted=false,lastActivityWrite=0;
-function endLocalSession(){sessionStorage.removeItem("stock_session");sessionStorage.removeItem("stock_is_admin");location.replace("index.html");}
+function endLocalSession(){sessionStorage.removeItem("stock_session");sessionStorage.removeItem("stock_is_admin");clearAnalysisPreferences();location.replace("index.html");}
 function startSessionGuard(){
  if(sessionGuardStarted)return;sessionGuardStarted=true;
  const activity=()=>{if(Date.now()-lastActivityWrite<10000)return;lastActivityWrite=Date.now();api("touch_session").then(r=>{if(!r.valid)endLocalSession();}).catch(()=>endLocalSession());};
@@ -88,7 +88,24 @@ function renderCard(item){
 }
 const ANALYSIS_DIMENSIONS={item_category:"الفئة",group_name:"المجموعة",brand:"الماركة",item_status:"الحالة"};
 const DIMENSION_ORDER=["item_category","group_name","brand","item_status"];
-let selectedDimensions=["item_category"],selectedFilters=[];
+const ANALYSIS_PREFS_KEY="stock_analysis_preferences";
+function readAnalysisPreferences(){
+ try{
+  const saved=JSON.parse(sessionStorage.getItem(ANALYSIS_PREFS_KEY)||"null");
+  if(!saved||typeof saved!=="object")return {dimensions:["item_category"],filters:[]};
+  const dimensions=Array.isArray(saved.dimensions)?DIMENSION_ORDER.filter(key=>saved.dimensions.includes(key)):["item_category"];
+  const filters=Array.isArray(saved.filters)?saved.filters.filter(f=>f&&DIMENSION_ORDER.includes(f.dimension)&&typeof f.value==="string"&&f.value.trim()).slice(0,4).map(f=>({dimension:f.dimension,value:f.value.trim()})):[];
+  return {dimensions:dimensions.length?dimensions:["item_category"],filters};
+ }catch(_){return {dimensions:["item_category"],filters:[]};}
+}
+function persistAnalysisPreferences(){
+ try{sessionStorage.setItem(ANALYSIS_PREFS_KEY,JSON.stringify({dimensions:selectedDimensions,filters:selectedFilters}));}catch(_){}
+}
+function clearAnalysisPreferences(){
+ try{sessionStorage.removeItem(ANALYSIS_PREFS_KEY);}catch(_){}
+}
+const initialAnalysisPreferences=readAnalysisPreferences();
+let selectedDimensions=initialAnalysisPreferences.dimensions,selectedFilters=initialAnalysisPreferences.filters;
 function metricTiles(m){
  const values=[["عدد الأصناف",number(m.items)],["إجمالي الكمية",number(m.quantity)],["الكميات الداخلة",number(m.qty_in)],["الكميات الخارجة",number(m.qty_out)],["الكمية السالبة",number(m.negative_qty)],["إجمالي التكلفة",money(m.total_cost)],["قيمة البيع",money(m.total_sale_price)],["قيمة التخفيض",money(m.total_discount_price)]];
  return '<div class="analysis-metrics">'+values.map(v=>'<div><span>'+v[0]+'</span><strong>'+v[1]+'</strong></div>').join("")+'</div>';
@@ -139,13 +156,15 @@ function setupAnalysisControls(){
   if(e.target.type!=="checkbox")return;const key=e.target.value;if(!ANALYSIS_DIMENSIONS[key])return;
   if(e.target.checked){if(!selectedDimensions.includes(key))selectedDimensions.push(key);}else selectedDimensions=selectedDimensions.filter(x=>x!==key);
   selectedDimensions=DIMENSION_ORDER.filter(k=>selectedDimensions.includes(k));
+  persistAnalysisPreferences();
  });
- $("sort-done").addEventListener("click",()=>{if(!selectedDimensions.length){selectedDimensions=["item_category"];renderSortChecks();}closeModal("sort-modal");loadAnalysis();});
+ $("sort-done").addEventListener("click",()=>{if(!selectedDimensions.length){selectedDimensions=["item_category"];renderSortChecks();}persistAnalysisPreferences();closeModal("sort-modal");loadAnalysis();});
  $("filter-by-btn").addEventListener("click",()=>{renderFilterFields();openModal("filter-modal");});
  DIMENSION_ORDER.forEach(dimension=>{
   const field=$("filter-input-"+dimension),host=$("filter-suggestions-"+dimension);
   field.addEventListener("input",()=>{
    selectedFilters=selectedFilters.filter(f=>f.dimension!==dimension);
+   persistAnalysisPreferences();
    host.innerHTML="";host.classList.remove("is-open");host.parentElement?.classList.remove("has-suggestions");
    clearTimeout(filterSuggestTimer);
    filterSuggestTimer=setTimeout(()=>loadFilterSuggestions(dimension,field.value.trim()),180);
@@ -155,10 +174,11 @@ function setupAnalysisControls(){
    const value=option.dataset.value;
    selectedFilters=selectedFilters.filter(f=>f.dimension!==dimension);
    selectedFilters.push({dimension,value});
+   persistAnalysisPreferences();
    field.value=value;host.innerHTML="";host.classList.remove("is-open");host.parentElement?.classList.remove("has-suggestions");
   });
  });
- $("filter-done").addEventListener("click",()=>{closeModal("filter-modal");loadAnalysis();});
+ $("filter-done").addEventListener("click",()=>{persistAnalysisPreferences();closeModal("filter-modal");loadAnalysis();});
  ["sort-modal","filter-modal"].forEach(id=>$(id).addEventListener("click",e=>{if(e.target.id===id)closeModal(id);}));
  document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeModal("sort-modal");closeModal("filter-modal");}});
 }
@@ -602,7 +622,7 @@ if(isNativeApp){
       }
       if (canGoBack) window.history.back();
       else if (page !== "dashboard" && page !== "login") location.href = "dashboard.html";
-      else App.exitApp();
+      else { clearAnalysisPreferences(); App.exitApp(); }
     });
   }).catch(error => console.warn("Native back handler unavailable:", error));
 }
