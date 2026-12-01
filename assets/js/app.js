@@ -709,6 +709,8 @@ async function initSettings(){
   try{
    const XLSX=await import("xlsx");
    const result=await api("export_inventory");
+   if(!Array.isArray(result?.items))throw new Error("تعذر قراءة بيانات الأصناف من SQLite.");
+   if(result.items.length===0)throw new Error("لا توجد أصناف لتصديرها. لم يتم إنشاء ملف فارغ.");
    const labels={row_no:"رقم الصف",group_name:"المجموعة",barcode:"الباركود",item_no:"رقم الصنف",item_name:"اسم الصنف",unit:"الوحدة",quantity:"الكمية",cost:"تكلفة الوحدة",total_cost:"إجمالي التكلفة",sale_price:"سعر البيع",total_sale_price:"إجمالي سعر البيع",brand:"الماركة",negative_qty:"الكمية السالبة",qty_in:"الكميات الداخلة",qty_out:"الكميات الخارجة",discount_price:"سعر التخفيض",total_discount_price:"إجمالي سعر التخفيض",item_category:"الفئة",item_status:"الحالة"};
    const fields=Object.keys(labels);
    const rows=result.items.map(item=>Object.fromEntries(fields.map(key=>[labels[key],item[key]??""])));
@@ -718,9 +720,18 @@ async function initSettings(){
    const baseName="Stock-Inventory-"+new Date().toISOString().slice(0,10)+".xlsx";
    if(Capacitor.isNativePlatform()&&Capacitor.getPlatform()==="android"){
     const base64=XLSX.write(book,{bookType:"xlsx",type:"base64"});
-    const saved=await StockFilePicker.saveExcelFile({name:baseName,base64});
+    if(!base64||base64.length<100)throw new Error("تعذر إنشاء محتوى ملف Excel.");
+    const prepared=await StockFilePicker.prepareExcelFile({name:baseName,base64});
+    if(!prepared?.fileToken||!Number(prepared.size))throw new Error("تعذر تجهيز ملف Excel في مساحة التطبيق المؤقتة.");
+    let saved;
+    try{
+     saved=await StockFilePicker.saveExcelFile({name:baseName,fileToken:prepared.fileToken});
+    }catch(error){
+     await StockFilePicker.discardPreparedExcel({fileToken:prepared.fileToken}).catch(()=>{});
+     throw error;
+    }
     if(saved?.cancelled){status.textContent="تم إلغاء حفظ الملف.";status.className="import-message";return;}
-    if(!saved?.saved)throw new Error("لم يؤكد Android حفظ ملف Excel.");
+    if(!saved?.saved||!Number(saved.size))throw new Error("لم يؤكد Android حفظ ملف Excel بصورة كاملة.");
     status.textContent="تم حفظ ملف Excel: "+(saved.name||baseName)+" ("+number(rows.length)+" صنف).";
     status.className="import-message success";
     return;
