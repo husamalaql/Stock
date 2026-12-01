@@ -58,7 +58,6 @@ jobs:
         shell: bash
         run: |
           BASE_VERSION=$(node -p "require('./package.json').version")
-          BASE_VERSION=$(node -p "require('./package.json').version")
           # Increment from the last successfully published manifest, not the
           # GitHub Actions run number (which also advances for cancelled runs).
           OTA_VERSION=$(node <<'NODE'
