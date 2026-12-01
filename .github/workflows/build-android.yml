@@ -73,6 +73,7 @@ jobs:
           java_dir.mkdir(parents=True, exist_ok=True)
           shutil.copyfile("native/android/ApkInstallerPlugin.java", java_dir / "ApkInstallerPlugin.java")
           shutil.copyfile("native/android/StockBarcodeScannerPlugin.java", java_dir / "StockBarcodeScannerPlugin.java")
+          shutil.copyfile("native/android/StockFilePickerPlugin.java", java_dir / "StockFilePickerPlugin.java")
           (java_dir / "MainActivity.java").write_text("""package com.husam.stock;
 
           import android.os.Bundle;
@@ -83,6 +84,7 @@ jobs:
               public void onCreate(Bundle savedInstanceState) {
                   registerPlugin(ApkInstallerPlugin.class);
                   registerPlugin(StockBarcodeScannerPlugin.class);
+                  registerPlugin(StockFilePickerPlugin.class);
                   super.onCreate(savedInstanceState);
               }
           }
