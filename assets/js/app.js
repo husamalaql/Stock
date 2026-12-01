@@ -193,7 +193,8 @@ async function initDashboard(){
    grid.querySelectorAll(".result-card").forEach(card=>{const open=()=>location.href="item.html?id="+encodeURIComponent(card.dataset.id);card.addEventListener("click",open);card.addEventListener("keydown",e=>{if(e.key==="Enter")open();});});
   }catch(e){status.textContent=e.message;}
  }
- input?.addEventListener("input",()=>{clearTimeout(timer);timer=setTimeout(search,250);});initScanner(input);
+ input?.addEventListener("input",()=>{clearTimeout(timer);timer=setTimeout(search,250);});
+ initNumericKeypad(input,search);initScanner(input);
  const settingsButton=$("settings-link");if(settingsButton)settingsButton.classList.toggle("hidden",sessionStorage.getItem("stock_is_admin")!=="1");
  loadAnalysis();
  try{const result=await api("summary"),s=result.summary.overall;
@@ -223,6 +224,60 @@ function showToast(message){
   toast.textContent=message;
   toast.classList.add("visible");
   showToast.timer=setTimeout(()=>toast.classList.remove("visible"),3000);
+}
+function initNumericKeypad(input,search){
+  const trigger=$("numeric-keypad-btn");
+  if(!trigger||!input)return;
+  let modal=$("numeric-keypad-modal");
+  if(!modal){
+    modal=document.createElement("div");
+    modal.id="numeric-keypad-modal";
+    modal.className="numeric-keypad-modal hidden";
+    modal.innerHTML=[
+      '<section class="numeric-keypad-card" role="dialog" aria-modal="true" aria-label="لوحة الأرقام">',
+      '<div class="numeric-keypad-head"><strong>لوحة الأرقام</strong><button type="button" class="numeric-keypad-close" aria-label="إغلاق">×</button></div>',
+      '<div class="numeric-keypad-display" dir="ltr"></div>',
+      '<div class="numeric-keypad-grid">',
+      '<button type="button" data-key="1">1</button><button type="button" data-key="2">2</button><button type="button" data-key="3">3</button>',
+      '<button type="button" data-key="4">4</button><button type="button" data-key="5">5</button><button type="button" data-key="6">6</button>',
+      '<button type="button" data-key="7">7</button><button type="button" data-key="8">8</button><button type="button" data-key="9">9</button>',
+      '<button type="button" data-action="clear" class="keypad-utility">مسح</button><button type="button" data-key="0">0</button><button type="button" data-action="backspace" class="keypad-utility">⌫</button>',
+      '</div><button type="button" class="numeric-keypad-done">تم</button></section>'
+    ].join("");
+    document.body.appendChild(modal);
+  }
+  const display=modal.querySelector(".numeric-keypad-display");
+  const sync=()=>{display.textContent=input.value||" ";};
+  const close=()=>{
+    modal.classList.add("hidden");
+    input.setAttribute("inputmode","search");
+    trigger.setAttribute("aria-expanded","false");
+  };
+  const update=value=>{
+    input.value=value;
+    input.dispatchEvent(new Event("input",{bubbles:true}));
+    sync();
+  };
+  trigger.setAttribute("aria-expanded","false");
+  trigger.addEventListener("click",()=>{
+    modal.classList.remove("hidden");
+    input.setAttribute("inputmode","none");
+    trigger.setAttribute("aria-expanded","true");
+    sync();
+  });
+  modal.addEventListener("click",event=>{
+    if(event.target===modal){close();return;}
+    const key=event.target.closest("button[data-key]");
+    if(key){update(input.value+key.dataset.key);return;}
+    const action=event.target.closest("button[data-action]")?.dataset.action;
+    if(action==="clear"){update("");return;}
+    if(action==="backspace"){update(input.value.slice(0,-1));return;}
+    if(event.target.closest(".numeric-keypad-done,.numeric-keypad-close"))close();
+  });
+  modal.addEventListener("keydown",event=>{
+    if(event.key==="Escape")close();
+    if(event.key==="Enter"){close();search();}
+  });
 }
 function initScanner(input){
   let nativeScannerActive=false;
@@ -422,10 +477,10 @@ async function initItem(){
         <form id="prices-form" class="item-prices-form">
           <div class="item-prices">
             <label class="item-price-field" for="sale-price"><span>سعر البيع</span>
-              <input id="sale-price" type="number" min="0" step="0.01" value="${Number(item.sale_price||0)}" required inputmode="decimal">
+              <input id="sale-price" type="text" inputmode="decimal" value="${Number(item.sale_price||0)}" required autocomplete="off">
             </label>
             <label class="item-price-field" for="discount-price"><span>سعر التخفيض</span>
-              <input id="discount-price" type="number" min="0" step="0.01" value="${Number(item.discount_price||0)}" required inputmode="decimal">
+              <input id="discount-price" type="text" inputmode="decimal" value="${Number(item.discount_price||0)}" required autocomplete="off">
             </label>
           </div>
           <button class="item-prices-save" type="submit" id="save-prices">حفظ</button>
@@ -435,6 +490,11 @@ async function initItem(){
       <section class="item-details-panel">
         <div class="detail-grid item-detail-table">${fields.map(f=>detailCell(f[0],f[1],f[2])).join("")}</div>
       </section>`;
+    ["sale-price","discount-price"].forEach(id=>{
+      const field=$(id);
+      field.addEventListener("focus",()=>field.select());
+      field.addEventListener("click",()=>field.select());
+    });
     $("prices-form").addEventListener("submit",async(e)=>{
       e.preventDefault();
       const btn=$("save-prices"),msg=$("save-message");
