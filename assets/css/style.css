@@ -752,3 +752,7 @@ button:focus:not(:focus-visible),a:focus:not(:focus-visible),[role="button"]:foc
   outline:none;
 }
 .import-open-btn:focus-within{outline:none}
+
+/* Selected inventory item card */
+.result-card.is-selected{border:2px solid #2563eb;box-shadow:0 0 0 3px rgba(37,99,235,.12);padding:14px;}
+.result-card:focus-visible{outline:2px solid #2563eb;outline-offset:2px;}
