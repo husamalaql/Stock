@@ -194,6 +194,7 @@ async function initDashboard(){
   }catch(e){status.textContent=e.message;}
  }
  input?.addEventListener("input",()=>{clearTimeout(timer);timer=setTimeout(search,250);});
+ $("numeric-input-btn")?.addEventListener("click",()=>{input?.focus();input?.click();});
  initScanner(input);
  const settingsButton=$("settings-link");if(settingsButton)settingsButton.classList.toggle("hidden",sessionStorage.getItem("stock_is_admin")!=="1");
  loadAnalysis();
