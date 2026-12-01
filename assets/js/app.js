@@ -716,10 +716,12 @@ async function initSettings(){
    const rows=result.items.map(item=>Object.fromEntries(fields.map(key=>[labels[key],item[key]??""])));
    const sheet=XLSX.utils.json_to_sheet(rows);
    sheet["!cols"]=fields.map(key=>({wch:Math.max(14,Math.min(32,labels[key].length+5))}));
+   sheet["!rows"]=[{hpt:26}];
+   sheet["!autofilter"]={ref:sheet["!ref"]};
    const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,sheet,"الأصناف");
    const baseName="Stock-Inventory-"+new Date().toISOString().slice(0,10)+".xlsx";
    if(Capacitor.isNativePlatform()&&Capacitor.getPlatform()==="android"){
-    const base64=XLSX.write(book,{bookType:"xlsx",type:"base64"});
+    const base64=XLSX.write(book,{bookType:"xlsx",type:"base64",compression:true});
     if(!base64||base64.length<100)throw new Error("تعذر إنشاء محتوى ملف Excel.");
     const prepared=await StockFilePicker.prepareExcelFile({name:baseName,base64});
     if(!prepared?.fileToken||!Number(prepared.size))throw new Error("تعذر تجهيز ملف Excel في مساحة التطبيق المؤقتة.");
@@ -736,7 +738,7 @@ async function initSettings(){
     status.className="import-message success";
     return;
    }else{
-    XLSX.writeFile(book,baseName);
+    XLSX.writeFile(book,baseName,{compression:true});
    }
    status.textContent="تم تنزيل ملف Excel ("+number(rows.length)+" صنف).";status.className="import-message success";
   }catch(error){status.textContent=error.message||"تعذر تصدير البيانات.";status.className="import-message error";}
