@@ -12,7 +12,8 @@ export default defineConfig({
         dashboard: "dashboard.html",
         item: "item.html",
         items: "items.html",
-        settings: "settings.html"
+        settings: "settings.html",
+        import: "import.html"
       }
     }
   }
