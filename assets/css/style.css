@@ -757,39 +757,3 @@ button:focus:not(:focus-visible),a:focus:not(:focus-visible),[role="button"]:foc
 .result-card.is-selected{border:2px solid #2563eb;box-shadow:0 0 0 3px rgba(37,99,235,.12);padding:14px;}
 .result-card:focus-visible{outline:2px solid #2563eb;outline-offset:2px;}
 
-/* Numeric keypad button and on-screen number pad */
-.search-controls .numeric-keypad-btn{
-  width:52px;min-width:52px;height:52px;padding:0;display:grid;place-items:center;
-  border:1.5px solid #8799ad;border-radius:10px;background:#edf2f8;color:#203b60;cursor:pointer;
-}
-.search-controls .numeric-keypad-btn:active{background:#dce7f5}
-.numeric-keypad-modal{
-  position:fixed;inset:0;z-index:1001;display:grid;place-items:center;
-  padding:18px;background:rgba(7,16,29,.62);
-}
-.numeric-keypad-modal.hidden{display:none}
-.numeric-keypad-card{
-  width:min(340px,100%);padding:15px;border:1.5px solid #8fa1b7;border-radius:15px;
-  background:#fff;box-shadow:0 16px 45px rgba(7,16,29,.3);
-}
-.numeric-keypad-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;color:#172943}
-.numeric-keypad-head strong{font-size:15px;font-weight:900}
-.numeric-keypad-close{
-  width:34px;height:34px;border:0;border-radius:8px;background:#edf1f6;color:#263b57;font-size:24px;line-height:1;cursor:pointer;
-}
-.numeric-keypad-display{
-  min-height:48px;margin-bottom:10px;padding:9px 12px;display:flex;align-items:center;justify-content:flex-start;
-  overflow:hidden;border:1.5px solid #aab8c9;border-radius:8px;background:#f7f9fc;color:#152943;
-  font:800 22px Arial,sans-serif;white-space:nowrap;
-}
-.numeric-keypad-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.numeric-keypad-grid button{
-  min-height:51px;border:1px solid #bdc9d8;border-radius:9px;background:#f3f6fa;
-  color:#172943;font:800 21px Arial,sans-serif;cursor:pointer;
-}
-.numeric-keypad-grid button:active{background:#dce8f8;border-color:#7798c8}
-.numeric-keypad-grid .keypad-utility{font-size:14px;background:#e8eef6}
-.numeric-keypad-done{
-  width:100%;min-height:45px;margin-top:10px;border:0;border-radius:9px;
-  background:#176b4e;color:#fff;font-size:15px;font-weight:900;cursor:pointer;
-}
