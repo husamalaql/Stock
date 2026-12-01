@@ -371,7 +371,7 @@ const IMPORT_TARGETS=[
 ];
 const REQUIRED_IMPORT=["group_name","barcode","item_no","item_name","item_category","item_status"];
 const NUMERIC_IMPORT=new Set(["row_no","item_no","quantity","cost","sale_price","negative_qty","qty_in","qty_out","discount_price"]);
-let importWorkbook=null,importHeaders=[],importData=[],importMapping={};
+let importWorkbook=null,XLSXModule=null,importHeaders=[],importData=[],importMapping={};
 function importMessage(message,type=""){const el=$("import-message");if(el){el.textContent=message;el.className="import-message "+type;}}
 function renderImportPreview(){
  const host=$("import-preview");if(!host)return;
@@ -402,7 +402,7 @@ function updateImportReadiness(){
 function loadImportSheet(sheetName){
  if(!importWorkbook||!sheetName)return;
  const sheet=importWorkbook.Sheets[sheetName];
- const matrix=XLSX.utils.sheet_to_json(sheet,{header:1,defval:"",raw:false});
+ const matrix=XLSXModule.utils.sheet_to_json(sheet,{header:1,defval:"",raw:false});
  if(matrix.length<2){importHeaders=[];importData=[];importMessage("الورقة لا تحتوي على صف عناوين وبيانات.","error");renderImportPreview();return;}
  importHeaders=matrix[0].map((v,i)=>String(v??"").trim()||("عمود "+(i+1)));
  importData=matrix.slice(1).filter(row=>row.some(v=>String(v??"").trim()!==""));
@@ -420,7 +420,7 @@ async function initSettings(){
   try{
    if(file.size>15*1024*1024)throw new Error("حجم الملف يتجاوز 15 ميجابايت.");
    const buffer=typeof file.arrayBuffer==="function"?await file.arrayBuffer():await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error||new Error("تعذرت قراءة الملف من الجهاز."));reader.readAsArrayBuffer(file);});
-   const XLSX=await import("xlsx");importWorkbook=XLSX.read(buffer,{type:"array",cellDates:false});
+   XLSXModule=await import("xlsx");importWorkbook=XLSXModule.read(buffer,{type:"array",cellDates:false});
    const select=$("worksheet-select");select.innerHTML=importWorkbook.SheetNames.map(name=>'<option value="'+escapeHtml(name)+'">'+escapeHtml(name)+'</option>').join("");$("worksheet-wrap").classList.remove("hidden");loadImportSheet(select.value);
   }catch(e){importWorkbook=null;importMessage(e.message||"تعذرت قراءة الملف.","error");}
  });
