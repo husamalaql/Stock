@@ -438,9 +438,11 @@ const IMPORT_HEADER_ALIASES={
  item_status:["الحالة","حالة الصنف","وضع الصنف","status","item status"]
 };
 function normalizeImportHeader(value){
- return String(value??"").toLowerCase().normalize("NFKC")
+ const raw=String(value??"").trim().toLowerCase().normalize("NFKC");
+ if(raw==="#")return "#";
+ return raw
   .replace(/[أإآٱ]/g,"ا").replace(/[ى]/g,"ي").replace(/[ة]/g,"ه")
-  .replace(/[\\u064B-\\u065F\\u0670]/g,"").replace(/[^a-z0-9\\u0600-\\u06ff]+/g,"");
+  .replace(/[\\u064B-\\u065F\\u0670]/g,"").replace(/[^a-z0-9\\u0600-\\u06ff#]+/g,"");
 }
 function autoMapImportHeaders(headers){
  const mapping={},used=new Set();
