@@ -188,7 +188,9 @@ public class StockBarcodeScannerPlugin extends Plugin {
                     } catch (Exception ignored) {}
                 });
             } catch (Exception e) {
-                notifyListeners("scannerError", new JSObject().put("message", "تعذر تشغيل الكاميرا."));
+                JSObject errorData = new JSObject();
+                errorData.put("message", "تعذر تشغيل الكاميرا.");
+                notifyListeners("scannerError", errorData);
                 if (dialog != null) dialog.dismiss();
             }
         }, ContextCompat.getMainExecutor(getContext()));
@@ -206,8 +208,9 @@ public class StockBarcodeScannerPlugin extends Plugin {
                     String value = barcode.getRawValue();
                     android.graphics.Rect box = barcode.getBoundingBox();
                     if (value == null || box == null) continue;
-                    int width = proxy.getWidth();
-                    int height = proxy.getHeight();
+                    int rotation = proxy.getImageInfo().getRotationDegrees();
+                    int width = (rotation == 90 || rotation == 270) ? proxy.getHeight() : proxy.getWidth();
+                    int height = (rotation == 90 || rotation == 270) ? proxy.getWidth() : proxy.getHeight();
                     float cx = box.centerX() / (float) width;
                     float cy = box.centerY() / (float) height;
                     // Only accept barcodes whose center falls within the horizontal scan window.
