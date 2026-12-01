@@ -36,17 +36,20 @@ function startSessionGuard(){
  })).catch(error=>console.warn("Native app-state listener unavailable:",error));
 }
 async function initLogin(){
- const form=$("login-form"),button=$("login-btn"),errorBox=$("login-error"),passwordInput=$("password"),noPassword=$("no-password-login");
+ const form=$("login-form"),button=$("login-btn"),errorBox=$("login-error"),passwordInput=$("password");
+ let passwordless=false;
  try{
   await initLocalStock();
+  const loginSettings=await localStockApi("get_login_settings",{});
+  passwordless=!!loginSettings.passwordless;
   if(token()){const state=await api("session_status");if(state.valid){location.replace("dashboard.html");return;}sessionStorage.removeItem("stock_session");sessionStorage.removeItem("stock_is_admin");}
  }catch(e){if(errorBox)errorBox.textContent=e.message||"تعذر فتح قاعدة SQLite.";return;}
- const performLogin=async(withoutPassword=false)=>{
+ const performLogin=async()=>{
   if(!button||button.disabled)return;
   const password=passwordInput?.value||"";
   button.disabled=true;button.textContent="جارٍ الدخول...";if(errorBox)errorBox.textContent="";
   try{
-   const result=await api("login",{password,withoutPassword});
+   const result=await api("login",{password});
    sessionStorage.setItem("stock_session",result.token);
    sessionStorage.setItem("stock_is_admin",result.is_admin?"1":"0");
    location.replace("dashboard.html");
@@ -55,16 +58,9 @@ async function initLogin(){
    button.disabled=false;button.textContent="دخول";
   }
  };
- noPassword?.addEventListener("change",()=>{
-  if(noPassword.checked)performLogin(true);
-  else{if(passwordInput)passwordInput.required=true;passwordInput?.focus();}
- });
- if(passwordInput)passwordInput.required=!noPassword?.checked;
- form?.addEventListener("submit",async event=>{
-  event.preventDefault();
-  if(noPassword?.checked){await performLogin(true);return;}
-  await performLogin(false);
- });
+ if(passwordless){if(passwordInput)passwordInput.required=false;await performLogin();return;}
+ if(passwordInput)passwordInput.required=true;
+ form?.addEventListener("submit",async event=>{event.preventDefault();await performLogin();});
 }
 
 function iconSvg(name){
@@ -631,6 +627,26 @@ async function initImport(){
 async function initSettings(){
  if(!await ensurePageSession())return;
  setupLogout();
+ const passwordlessToggle=$("passwordless-login-toggle"),passwordlessMessage=$("passwordless-login-message");
+ try{
+  const loginSettings=await api("get_login_settings");
+  if(passwordlessToggle)passwordlessToggle.checked=!!loginSettings.passwordless;
+ }catch(error){
+  if(passwordlessMessage){passwordlessMessage.textContent=error.message||"تعذر قراءة إعداد الدخول.";passwordlessMessage.className="import-message error";}
+ }
+ passwordlessToggle?.addEventListener("change",async()=>{
+  const desired=passwordlessToggle.checked;
+  passwordlessToggle.disabled=true;
+  if(passwordlessMessage){passwordlessMessage.textContent="جارٍ حفظ الإعداد...";passwordlessMessage.className="import-message";}
+  try{
+   const saved=await api("set_login_settings",{passwordless:desired});
+   passwordlessToggle.checked=!!saved.passwordless;
+   if(passwordlessMessage){passwordlessMessage.textContent=saved.passwordless?"سيتم الدخول مباشرةً دون طلب كلمة المرور.":"سيُطلب إدخال كلمة المرور عند فتح التطبيق.";passwordlessMessage.className="import-message success";}
+  }catch(error){
+   passwordlessToggle.checked=!desired;
+   if(passwordlessMessage){passwordlessMessage.textContent=error.message||"تعذر حفظ الإعداد.";passwordlessMessage.className="import-message error";}
+  }finally{passwordlessToggle.disabled=false;}
+ });
  const form=$("change-password-form"),message=$("password-change-message"),button=$("change-password-btn");
  form?.addEventListener("submit",async event=>{
   event.preventDefault();
