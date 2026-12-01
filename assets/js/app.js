@@ -1,3 +1,4 @@
+import { otaReady } from "./ota-readiness.js";
 import { isNativeApp, initLocalStock, localStockApi } from "./local-stock.js";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 const StockBarcodeScanner = registerPlugin("StockBarcodeScanner");
@@ -39,6 +40,7 @@ async function initLogin(){
  const form=$("login-form"),button=$("login-btn"),errorBox=$("login-error"),passwordInput=$("password");
  let passwordless=false;
  try{
+  await otaReady;
   await initLocalStock();
   const loginSettings=await localStockApi("get_login_settings",{});
   passwordless=!!loginSettings.passwordless;
@@ -53,13 +55,22 @@ async function initLogin(){
    sessionStorage.setItem("stock_session",result.token);
    sessionStorage.setItem("stock_is_admin",result.is_admin?"1":"0");
    location.replace("dashboard.html");
+   return true;
   }catch(e){
    if(errorBox)errorBox.textContent=e.message||"تعذر تسجيل الدخول.";
    button.disabled=false;button.textContent="دخول";
+   return false;
   }
  };
- if(passwordless){if(passwordInput)passwordInput.required=false;await performLogin();return;}
+ const revealLoginForm=()=>document.body.classList.remove("login-pending");
+ if(passwordless){
+  if(passwordInput)passwordInput.required=false;
+  const loggedIn=await performLogin();
+  if(!loggedIn)revealLoginForm();
+  return;
+ }
  if(passwordInput)passwordInput.required=true;
+ revealLoginForm();
  form?.addEventListener("submit",async event=>{event.preventDefault();await performLogin();});
 }
 
