@@ -157,17 +157,44 @@ jobs:
 
           '''
           source = source[:build_types.start()] + signing + source[build_types.start():]
-          # Configure the release build type directly, avoiding generated-template offsets.
-          pattern = r"(buildTypes\s*\{[\s\S]*?\brelease\s*\{)"
-          match = re.search(pattern, source)
-          if not match:
-              raise SystemExit("Could not locate release build type inside buildTypes")
-          source = source[:match.end()] + (
-              "\n            minifyEnabled true"
-              "\n            shrinkResources true"
-              "\n            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'"
-              "\n            signingConfig signingConfigs.release"
-          ) + source[match.end():]
+          # Update existing release flags in place so template defaults cannot override them.
+          def block_bounds(text, opening):
+              brace = text.find("{", opening)
+              if brace < 0:
+                  raise SystemExit("Missing opening brace in Gradle block")
+              depth = 0
+              for pos in range(brace, len(text)):
+                  if text[pos] == "{":
+                      depth += 1
+                  elif text[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return brace, pos
+              raise SystemExit("Unclosed Gradle block")
+
+          build_match = re.search(r"\\bbuildTypes\\s*\\{", source)
+          if not build_match:
+              raise SystemExit("Could not locate buildTypes block")
+          bt_open, bt_close = block_bounds(source, build_match.start())
+          build_body = source[bt_open + 1:bt_close]
+          release_match = re.search(r"\\brelease\\s*\\{", build_body)
+          if not release_match:
+              raise SystemExit("Could not locate release build type")
+          rel_open, rel_close = block_bounds(build_body, release_match.start())
+          release_body = build_body[rel_open + 1:rel_close]
+          for key, value in (("minifyEnabled", "true"), ("shrinkResources", "true")):
+              flag = re.search(r"(?m)^(\\s*)" + key + r"\\s+\\w+\\s*$", release_body)
+              if flag:
+                  release_body = release_body[:flag.start()] + flag.group(1) + key + " " + value + release_body[flag.end():]
+              else:
+                  release_body = "\\n            " + key + " " + value + release_body
+          if "proguardFiles" not in release_body:
+              release_body += "\\n            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'\\n"
+          if "signingConfig signingConfigs.release" not in release_body:
+              release_body += "\\n            signingConfig signingConfigs.release\\n"
+          build_body = build_body[:rel_open + 1] + release_body + build_body[rel_close:]
+          source = source[:bt_open + 1] + build_body + source[bt_close:]
+          print("Verified release flags: minifyEnabled true, shrinkResources true")
           if "com.google.mlkit:barcode-scanning" not in source:
               deps = """\n    implementation "androidx.camera:camera-camera2:1.4.2"\n    implementation "androidx.camera:camera-lifecycle:1.4.2"\n    implementation "androidx.camera:camera-view:1.4.2"\n    implementation "com.google.mlkit:barcode-scanning:17.3.0"\n"""
               if not re.search(r"dependencies\s*\{", source):
