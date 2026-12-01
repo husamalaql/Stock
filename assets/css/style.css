@@ -726,3 +726,9 @@ th{background:#e9eef5;color:#33445c}
 }
 .stock-toast.visible{opacity:1;visibility:visible;transform:translate(-50%,0)}
 @media(max-width:380px){}
+
+
+/* Android WebView: keep the file input rendered so the native picker can open. */
+.import-open-btn{position:relative;display:flex;align-items:center;}
+.file-picker-input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;}
+.import-open-btn:focus-within{outline:3px solid #3568e855;outline-offset:3px;}
