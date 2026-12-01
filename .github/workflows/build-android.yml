@@ -157,19 +157,17 @@ jobs:
 
           '''
           source = source[:build_types.start()] + signing + source[build_types.start():]
-          release = re.search(r"(?m)^\s*release\s*\{", source[build_types.end() + len(signing):])
-          if not release:
-              raise SystemExit("Could not locate release build type")
-          release_pos = build_types.end() + len(signing) + release.end()
-          source = source[:release_pos] + (
-              f"\n{indent}        minifyEnabled true"
-              f"\n{indent}        shrinkResources true"
-              f"\n{indent}        proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'"
-              f"\n{indent}        signingConfig signingConfigs.release"
-          ) + source[release_pos:]
-          # Keep the release configuration deterministic if the Capacitor template changes.
-          source = re.sub(r"(?m)^(\\s*)minifyEnabled\\s+false\\s*$", r"\\1minifyEnabled true", source)
-          source = re.sub(r"(?m)^(\\s*)shrinkResources\\s+false\\s*$", r"\\1shrinkResources true", source)
+          # Configure the release build type directly, avoiding generated-template offsets.
+          pattern = r"(buildTypes\\s*\\{[\\s\\S]*?\\brelease\\s*\\{)"
+          match = re.search(pattern, source)
+          if not match:
+              raise SystemExit("Could not locate release build type inside buildTypes")
+          source = source[:match.end()] + (
+              "\\n            minifyEnabled true"
+              "\\n            shrinkResources true"
+              "\\n            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'"
+              "\\n            signingConfig signingConfigs.release"
+          ) + source[match.end():]
           if "com.google.mlkit:barcode-scanning" not in source:
               deps = """\n    implementation "androidx.camera:camera-camera2:1.4.2"\n    implementation "androidx.camera:camera-lifecycle:1.4.2"\n    implementation "androidx.camera:camera-view:1.4.2"\n    implementation "com.google.mlkit:barcode-scanning:17.3.0"\n"""
               if not re.search(r"dependencies\s*\{", source):
