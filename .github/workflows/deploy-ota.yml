@@ -19,6 +19,7 @@ on:
 permissions:
   contents: write
 
+# Only one publisher may replace the current OTA manifest at a time.
 concurrency:
   group: stock-ota-publish
   cancel-in-progress: false
@@ -29,6 +30,16 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # A queued run may have been created from an older push. Always build
+      # the newest main so an older run cannot publish stale web files.
+      - name: Sync latest main
+        run: |
+          git fetch origin main
+          git checkout main
+          git reset --hard origin/main
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -49,50 +60,56 @@ jobs:
           OTA_VERSION="${BASE_VERSION}.${GITHUB_RUN_NUMBER}"
           sed -i "s/name=\"app-version\" content=\"[^\"]*\"/name=\"app-version\" content=\"${OTA_VERSION}\"/" dist/index.html
           BUNDLE_ID="stock-web-${OTA_VERSION}-${GITHUB_SHA::7}"
-          (cd dist && zip -qr ../stock-web.zip .)
-          CHECKSUM=$(sha256sum stock-web.zip | awk '{print $1}')
+          ASSET_NAME="stock-web-${OTA_VERSION}.zip"
+          (cd dist && zip -qr "../${ASSET_NAME}" .)
+          CHECKSUM=$(sha256sum "${ASSET_NAME}" | awk '{print $1}')
           echo "version=${OTA_VERSION}" >> "$GITHUB_OUTPUT"
           echo "bundle_id=${BUNDLE_ID}" >> "$GITHUB_OUTPUT"
+          echo "asset_name=${ASSET_NAME}" >> "$GITHUB_OUTPUT"
           echo "checksum=${CHECKSUM}" >> "$GITHUB_OUTPUT"
           echo "min_app_version=${BASE_VERSION}" >> "$GITHUB_OUTPUT"
 
-      - name: Create or update OTA release
+      # Each bundle gets its own immutable asset URL. This prevents a later
+      # run from replacing the ZIP while a manifest still points to it.
+      - name: Upload versioned OTA bundle
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ASSET_NAME: ${{ steps.bundle.outputs.asset_name }}
         run: |
-          if gh release view ota-latest >/dev/null 2>&1; then
-            gh release upload ota-latest stock-web.zip --clobber
-          else
-            gh release create ota-latest stock-web.zip \
+          if ! gh release view ota-latest >/dev/null 2>&1; then
+            gh release create ota-latest ${ASSET_NAME} \
               --title "Stock OTA Updates" \
               --notes "حزم تحديث واجهة تطبيق Stock. يتم تطبيقها يدوياً من شاشة تسجيل الدخول." \
               --prerelease
+          else
+            gh release upload ota-latest "${ASSET_NAME}"
           fi
 
       - name: Publish update manifest
         env:
           OTA_VERSION: ${{ steps.bundle.outputs.version }}
           BUNDLE_ID: ${{ steps.bundle.outputs.bundle_id }}
+          ASSET_NAME: ${{ steps.bundle.outputs.asset_name }}
           CHECKSUM: ${{ steps.bundle.outputs.checksum }}
           MIN_APP_VERSION: ${{ steps.bundle.outputs.min_app_version }}
         run: |
+          # Rebase is intentionally avoided. Refresh main and create the
+          # manifest commit directly on its current tip while serialized.
+          git fetch origin main
+          git reset --hard origin/main
           node <<'NODE'
           const fs = require('fs');
           const manifest = {
             version: process.env.OTA_VERSION,
             bundleId: process.env.BUNDLE_ID,
             minAppVersion: process.env.MIN_APP_VERSION,
-            url: 'https://github.com/husamalaql/Stock/releases/download/ota-latest/stock-web.zip',
+            url: 'https://github.com/husamalaql/Stock/releases/download/ota-latest/' + encodeURIComponent(process.env.ASSET_NAME),
             checksum: process.env.CHECKSUM
           };
-          fs.writeFileSync('live-update-manifest.json', JSON.stringify(manifest, null, 2) + '\n');
+          fs.writeFileSync('live-update-manifest.json', JSON.stringify(manifest, null, 2) + '\\n');
           NODE
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add live-update-manifest.json
-          if ! git diff --cached --quiet; then
-            git commit -m "Publish Stock OTA manifest"
-            git fetch origin main
-            git rebase origin/main
-            git push origin HEAD:main
-          fi
+          git commit -m "Publish Stock OTA manifest ${OTA_VERSION}"
+          git push origin HEAD:main
