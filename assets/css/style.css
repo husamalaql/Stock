@@ -736,8 +736,10 @@ th{background:#e9eef5;color:#33445c}
 .stock-download-progress{width:100%;margin:7px 0 2px;direction:rtl}
 .stock-download-progress[hidden]{display:none}
 .stock-download-progress-track{height:9px;width:100%;overflow:hidden;border-radius:99px;background:#e2e8f0;border:1px solid #d2dbe7}
-.stock-download-progress-fill{height:100%;width:0;background:#2875d7;border-radius:99px;transition:width .16s ease}
+.stock-download-progress-fill{height:100%;width:0;background:#087fbd;border-radius:99px;transition:width .16s ease}
 .stock-download-progress-meta{display:flex;justify-content:space-between;gap:8px;margin-top:5px;color:#53647b;font-size:10px}
+.stock-download-progress-meta span:first-child{color:#53647b;font-weight:600}
+.stock-download-progress-meta span:last-child{color:#087fbd;font-size:12px;font-weight:900;font-variant-numeric:tabular-nums}
 
 
 /* Remove Android WebView's default pale-blue tap flash from interactive controls. */
