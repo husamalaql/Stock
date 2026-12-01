@@ -111,11 +111,16 @@ async function sessionUser(id,touch=false){
  if(touch)await run("UPDATE app_sessions SET last_activity=? WHERE session_id=?",[new Date().toISOString(),id]);
  return s;
 }
-async function login(password){
- const entered=String(password||"");if(!entered||entered.length>256)throw new Error("أدخل كلمة المرور.");
- const active=await rows("SELECT user_id,username,password_hash,user_status,is_admin FROM users WHERE user_status=1"),lib=await bcrypt(),matches=[];
- for(const u of active)if(await lib.compare(entered,u.password_hash))matches.push(u);
- if(matches.length!==1)throw new Error("كلمة المرور غير صحيحة أو الحساب غير مفعّل.");
+async function login(password,withoutPassword=false){
+ const entered=String(password||"");
+ if(!withoutPassword&&(!entered||entered.length>256))throw new Error("أدخل كلمة المرور.");
+ const active=await rows("SELECT user_id,username,password_hash,user_status,is_admin FROM users WHERE user_status=1"),lib=withoutPassword?null:await bcrypt(),matches=[];
+ if(withoutPassword){
+  if(active.length===1)matches.push(active[0]);
+ }else{
+  for(const u of active)if(await lib.compare(entered,u.password_hash))matches.push(u);
+ }
+ if(matches.length!==1)throw new Error(withoutPassword?"تعذر الدخول دون كلمة مرور.":"كلمة المرور غير صحيحة أو الحساب غير مفعّل.");
  const u=matches[0],id=makeSessionId(),now=new Date().toISOString();
  await run("INSERT INTO app_sessions (session_id,user_id,created_at,last_activity,active) VALUES (?,?,?,?,1)",[id,Number(u.user_id),now,now]);
  const dt=adenDateParts();await run("INSERT INTO pass_log (user_id,login_date,login_time) VALUES (?,?,?)",[Number(u.user_id),dt.date,dt.time]);
@@ -141,7 +146,7 @@ export async function replaceLocalInventory(items){
 }
 export async function localStockApi(action,payload={}){
  await initLocalStock();const sid=String(payload.sessionId||"");
- if(action==="login")return login(payload.password);
+ if(action==="login")return login(payload.password,!!payload.withoutPassword);
  if(action==="logout"){if(sid)await run("DELETE FROM app_sessions WHERE session_id=?",[sid]);return {ok:true};}
  if(action==="session_status"||action==="admin_status"){
   const u=await sessionUser(sid,false);if(!u){if(action==="session_status")return {valid:false};throw new Error("انتهت الجلسة. سجّل الدخول مجدداً.");}
