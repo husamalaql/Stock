@@ -151,7 +151,8 @@ export async function localStockApi(action,payload={}){
   const current=String(payload.currentPassword||""),next=String(payload.newPassword||"");
   if(!current||next.length<4||next.length>256)throw new Error("تحقق من كلمة المرور الحالية والجديدة.");
   const lib=await bcrypt();
-  if(!(await lib.compare(current,user.password_hash)))throw new Error("كلمة المرور الحالية غير صحيحة.");
+  const stored=(await rows("SELECT password_hash FROM users WHERE user_id=? LIMIT 1",[Number(user.user_id)]))[0];
+  if(!stored||!(await lib.compare(current,stored.password_hash)))throw new Error("كلمة المرور الحالية غير صحيحة.");
   const hash=await lib.hash(next,12);
   await run("UPDATE users SET password_hash=? WHERE user_id=?",[hash,Number(user.user_id)]);
   return {ok:true};
