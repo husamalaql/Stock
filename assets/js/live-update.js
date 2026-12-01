@@ -13,7 +13,8 @@ const downloadProgressText = document.getElementById("stock-download-progress-te
 
 function showDownloadProgress(percent) {
   if (!downloadProgress || !downloadProgressFill || !downloadProgressText) return;
-  const value = Math.max(0, Math.min(100, Math.round(percent)));
+  const numericPercent = Number(percent);
+  const value = Number.isFinite(numericPercent) ? Math.max(0, Math.min(100, Math.round(numericPercent))) : 0;
   downloadProgress.hidden = false;
   downloadProgressFill.style.width = value + "%";
   downloadProgress.setAttribute("aria-valuenow", String(value));
