@@ -832,3 +832,18 @@ button:focus:not(:focus-visible),a:focus:not(:focus-visible),[role="button"]:foc
   accent-color:#2458dc;cursor:pointer;
 }
 .update-settings-card .stock-update-button{width:100%}
+
+
+/* Passwordless sign-in preference in application settings */
+.passwordless-setting-row{
+ display:flex;align-items:center;justify-content:space-between;gap:14px;
+ min-height:52px;padding:10px 12px;border:1.5px solid #cbd6e4;
+ border-radius:11px;background:#f7f9fc;color:#263a54;
+ font-size:14px;font-weight:800;cursor:pointer;
+}
+.passwordless-setting-row input{
+ width:22px;height:22px;flex:0 0 22px;margin:0;
+ accent-color:#2458dc;cursor:pointer;
+}
+.passwordless-setting-row input:disabled{opacity:.55;cursor:wait}
+.passwordless-settings-card .import-message:empty{display:none}
