@@ -564,10 +564,8 @@ function loadImportSheet(sheetName){
  const mapped=Object.keys(importMapping).length;
  importMessage(mapped?"تم التعرف تلقائيًا على "+mapped+" عمودًا من عناوين الملف. راجع الربط قبل الاستيراد.":"لم يتم التعرف على عناوين الأعمدة تلقائيًا؛ يمكنك ربطها يدويًا من القوائم.");
 }
-async function initSettings(){
+async function initImport(){
  if(!await ensurePageSession())return;setupLogout();
- try{const access=await api("admin_status");if(!access.is_admin){location.replace("dashboard.html");return;}}
- catch(e){importMessage(e.message||"تعذر التحقق من صلاحية المدير المحلية.","error");return;}
  const fileInput=$("excel-file");
  const importOpenButton=document.querySelector(".import-open-btn");
  const useNativePicker=Capacitor.isNativePlatform()&&Capacitor.getPlatform()==="android";
@@ -612,6 +610,51 @@ async function initSettings(){
  });
 }
 
+async function initSettings(){
+ if(!await ensurePageSession())return;
+ setupLogout();
+ const form=$("change-password-form"),message=$("password-change-message"),button=$("change-password-btn");
+ form?.addEventListener("submit",async event=>{
+  event.preventDefault();
+  const current=$("current-password").value;
+  const next=$("new-password").value;
+  const confirmPassword=$("confirm-new-password").value;
+  if(!current||!next){message.textContent="أكمل حقول كلمة المرور.";message.className="import-message error";return;}
+  if(next.length<4){message.textContent="كلمة المرور الجديدة يجب ألا تقل عن 4 خانات.";message.className="import-message error";return;}
+  if(next!==confirmPassword){message.textContent="تأكيد كلمة المرور غير مطابق.";message.className="import-message error";return;}
+  button.disabled=true;button.textContent="جارٍ التغيير...";
+  try{
+   await api("change_password",{currentPassword:current,newPassword:next});
+   form.reset();message.textContent="تم تغيير كلمة المرور.";message.className="import-message success";
+  }catch(error){message.textContent=error.message||"تعذر تغيير كلمة المرور.";message.className="import-message error";}
+  finally{button.disabled=false;button.textContent="حفظ كلمة المرور الجديدة";}
+ });
+ $("export-excel-btn")?.addEventListener("click",async()=>{
+  const btn=$("export-excel-btn"),status=$("export-message");
+  btn.disabled=true;btn.textContent="جارٍ تجهيز الملف...";
+  try{
+   const XLSX=await import("xlsx");
+   const result=await api("export_inventory");
+   const labels={row_no:"رقم الصف",group_name:"المجموعة",barcode:"الباركود",item_no:"رقم الصنف",item_name:"اسم الصنف",unit:"الوحدة",quantity:"الكمية",cost:"تكلفة الوحدة",total_cost:"إجمالي التكلفة",sale_price:"سعر البيع",total_sale_price:"إجمالي سعر البيع",brand:"الماركة",negative_qty:"الكمية السالبة",qty_in:"الكميات الداخلة",qty_out:"الكميات الخارجة",discount_price:"سعر التخفيض",total_discount_price:"إجمالي سعر التخفيض",item_category:"الفئة",item_status:"الحالة"};
+   const fields=Object.keys(labels);
+   const rows=result.items.map(item=>Object.fromEntries(fields.map(key=>[labels[key],item[key]??""])));
+   const sheet=XLSX.utils.json_to_sheet(rows);
+   sheet["!cols"]=fields.map(key=>({wch:Math.max(14,Math.min(32,labels[key].length+5))}));
+   const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,sheet,"الأصناف");
+   const baseName="Stock-Inventory-"+new Date().toISOString().slice(0,10)+".xlsx";
+   if(Capacitor.isNativePlatform()&&Capacitor.getPlatform()==="android"){
+    const base64=XLSX.write(book,{bookType:"xlsx",type:"base64"});
+    await StockFilePicker.saveExcelFile({name:baseName,base64});
+   }else{
+    XLSX.writeFile(book,baseName);
+   }
+   status.textContent="تم تجهيز ملف Excel ("+number(rows.length)+" صنف).";status.className="import-message success";
+  }catch(error){status.textContent=error.message||"تعذر تصدير البيانات.";status.className="import-message error";}
+  finally{btn.disabled=false;btn.textContent="تصدير إلى Excel";}
+ });
+}
+
+
 const page=document.body.dataset.page;
 if(isNativeApp){
   import("@capacitor/app").then(({ App }) => {
@@ -650,5 +693,6 @@ if(isNativeApp){
 if(page==="login")initLogin();
 if(page==="dashboard")initDashboard();
 if(page==="settings")initSettings();
+if(page==="import")initImport();
 if(page==="item")initItem();
 if(page==="items")initItems();
