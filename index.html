@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#f3f5f8"><meta name="app-version" content="1.0.2"><title>تسجيل الدخول</title>
+<meta name="theme-color" content="#f3f5f8"><meta name="app-version" content="1.0.4"><title>تسجيل الدخول</title>
 <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body class="login-body" data-page="login">
@@ -12,10 +12,14 @@
     <button id="login-btn" type="submit">دخول</button>
     <button id="stock-update-button" class="stock-update-button" type="button">التحقق من وجود تحديث</button>
     <p id="stock-update-status" class="stock-update-status" role="status" aria-live="polite"></p>
-    <p id="stock-app-version" class="stock-app-version">الإصدار الحالي: 1.0.2</p>
+    <div id="stock-download-progress" class="stock-download-progress" hidden role="progressbar" aria-label="تقدم تنزيل ملف التثبيت" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div class="stock-download-progress-track"><div id="stock-download-progress-fill" class="stock-download-progress-fill"></div></div>
+      <div class="stock-download-progress-meta"><span>تنزيل ملف التثبيت</span><span id="stock-download-progress-text">0%</span></div>
+    </div>
+    <p id="stock-app-version" class="stock-app-version">الإصدار الحالي: 1.0.4</p>
     <p id="login-error" class="form-error" role="alert"></p>
   </form>
 </main>
-<script type="module" src="assets/js/app.js?v=20261201-2"></script>
-<script type="module" src="assets/js/live-update.js?v=20261201-2"></script>
+<script type="module" src="assets/js/app.js?v=20261201-4"></script>
+<script type="module" src="assets/js/live-update.js?v=20261201-4"></script>
 </body></html>
