@@ -798,3 +798,24 @@ button:focus:not(:focus-visible),a:focus:not(:focus-visible),[role="button"]:foc
 @media(max-width:560px){
   .search-controls .numeric-input-btn{width:49px;min-width:49px;height:50px;flex-basis:49px}
 }
+
+
+/* Settings and Excel data management */
+.settings-home{max-width:760px;padding-top:18px}
+.settings-actions-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.settings-action-card{min-height:116px;padding:18px 14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;border:1.5px solid #d6deea;border-radius:16px;background:#fff;color:#172943;text-decoration:none;font:inherit;cursor:pointer;box-shadow:0 3px 12px rgba(18,37,63,.05)}
+.settings-action-card:active{background:#f0f5fc;transform:translateY(1px)}
+.settings-action-card strong{font-size:15px;font-weight:800}
+.settings-action-icon{width:46px;height:46px;display:grid;place-items:center;border-radius:13px;background:#edf3fb;color:#2458dc}
+.settings-action-icon svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.password-settings-card{margin-top:22px;padding:18px;border:1.5px solid #d6deea;border-radius:16px;background:#fff;box-shadow:0 3px 12px rgba(18,37,63,.04)}
+.password-settings-card h2{margin:0 0 16px;color:#172943;font-size:17px;font-weight:800}
+.password-change-form{display:grid;gap:9px}
+.password-change-form label{margin-top:5px;color:#46566e;font-size:13px;font-weight:700}
+.password-change-form input{width:100%;min-height:48px;padding:10px 13px;border:1.4px solid #cbd5e1;border-radius:10px;background:#fff;color:#172943;font:inherit;outline:none}
+.password-change-form input:focus{border-color:#2458dc;box-shadow:0 0 0 3px rgba(36,88,220,.1)}
+.password-change-form .confirm-import-btn{width:100%;margin-top:9px}
+.settings-link{flex:0 0 42px;width:42px;height:42px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.17);border-radius:11px;background:#1c2a40;color:#fff;text-decoration:none}
+.settings-link svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.settings-link:active{background:#2b4162}
+@media(max-width:420px){.settings-actions-grid{gap:9px}.settings-action-card{min-height:106px;padding:14px 8px}.password-settings-card{padding:15px}}
