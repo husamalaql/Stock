@@ -1,6 +1,7 @@
 import { isNativeApp, initLocalStock, localStockApi } from "./local-stock.js";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 const StockBarcodeScanner = registerPlugin("StockBarcodeScanner");
+const StockFilePicker = registerPlugin("StockFilePicker");
 
 const $ = (id) => document.getElementById(id);
 const money = (v) => new Intl.NumberFormat("en-US",{maximumFractionDigits:2}).format(Number(v||0)) + " ر.ي";
@@ -435,6 +436,18 @@ function updateImportReadiness(){
  const status=$("mapping-status");
  if(status)status.textContent=missing.length?"اربط الحقول المطلوبة: "+missing.map(k=>IMPORT_TARGETS.find(x=>x[0]===k)[1]).join("، "):"تم ربط الحقول المطلوبة. راجع المعاينة قبل الاستيراد.";
 }
+async function processExcelBuffer(buffer,fileName){
+ if(buffer.byteLength>15*1024*1024)throw new Error("حجم الملف يتجاوز 15 ميجابايت.");
+ $("selected-file-name").textContent=fileName||"ملف Excel";
+ $("import-file-info").classList.remove("hidden");
+ importMessage("جارٍ قراءة الملف...");
+ XLSXModule=await import("xlsx");
+ importWorkbook=XLSXModule.read(buffer,{type:"array",cellDates:false});
+ const select=$("worksheet-select");
+ select.innerHTML=importWorkbook.SheetNames.map(name=>'<option value="'+escapeHtml(name)+'">'+escapeHtml(name)+'</option>').join("");
+ $("worksheet-wrap").classList.remove("hidden");
+ loadImportSheet(select.value);
+}
 function loadImportSheet(sheetName){
  if(!importWorkbook||!sheetName)return;
  const sheet=importWorkbook.Sheets[sheetName];
@@ -451,13 +464,29 @@ async function initSettings(){
  try{const access=await api("admin_status");if(!access.is_admin){location.replace("dashboard.html");return;}}
  catch(e){importMessage(e.message||"تعذر التحقق من صلاحية المدير المحلية.","error");return;}
  const fileInput=$("excel-file");
+ const importOpenButton=document.querySelector(".import-open-btn");
+ const useNativePicker=Capacitor.isNativePlatform()&&Capacitor.getPlatform()==="android";
+ if(useNativePicker){
+  importOpenButton?.addEventListener("click",async event=>{
+   event.preventDefault();
+   try{
+    const picked=await StockFilePicker.pickExcelFile();
+    if(!picked||picked.cancelled)return;
+    if(!/\\.(xlsx|xls|csv)$/i.test(picked.name||""))throw new Error("اختر ملف Excel أو CSV.");
+    const binary=atob(picked.base64||"");
+    const bytes=new Uint8Array(binary.length);
+    for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+    await processExcelBuffer(bytes.buffer,picked.name);
+   }catch(e){
+    if(!String(e?.message||"").toLowerCase().includes("cancel"))importMessage(e.message||"تعذّر فتح ملف Excel.","error");
+   }
+  });
+ }
  fileInput?.addEventListener("change",async()=>{
-  const file=fileInput.files?.[0];if(!file)return;$("selected-file-name").textContent=file.name;$("import-file-info").classList.remove("hidden");importMessage("جارٍ قراءة الملف...");
+  const file=fileInput.files?.[0];if(!file)return;
   try{
-   if(file.size>15*1024*1024)throw new Error("حجم الملف يتجاوز 15 ميجابايت.");
    const buffer=typeof file.arrayBuffer==="function"?await file.arrayBuffer():await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error||new Error("تعذرت قراءة الملف من الجهاز."));reader.readAsArrayBuffer(file);});
-   XLSXModule=await import("xlsx");importWorkbook=XLSXModule.read(buffer,{type:"array",cellDates:false});
-   const select=$("worksheet-select");select.innerHTML=importWorkbook.SheetNames.map(name=>'<option value="'+escapeHtml(name)+'">'+escapeHtml(name)+'</option>').join("");$("worksheet-wrap").classList.remove("hidden");loadImportSheet(select.value);
+   await processExcelBuffer(buffer,file.name);
   }catch(e){importWorkbook=null;importMessage(e.message||"تعذرت قراءة الملف.","error");}
  });
  $("worksheet-select")?.addEventListener("change",e=>loadImportSheet(e.target.value));
