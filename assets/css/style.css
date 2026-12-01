@@ -732,3 +732,9 @@ th{background:#e9eef5;color:#33445c}
 .import-open-btn{position:relative;display:flex;align-items:center;}
 .file-picker-input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;}
 .import-open-btn:focus-within{outline:3px solid #3568e855;outline-offset:3px;}
+
+.stock-download-progress{width:100%;margin:7px 0 2px;direction:rtl}
+.stock-download-progress[hidden]{display:none}
+.stock-download-progress-track{height:9px;width:100%;overflow:hidden;border-radius:99px;background:#e2e8f0;border:1px solid #d2dbe7}
+.stock-download-progress-fill{height:100%;width:0;background:#2875d7;border-radius:99px;transition:width .16s ease}
+.stock-download-progress-meta{display:flex;justify-content:space-between;gap:8px;margin-top:5px;color:#53647b;font-size:10px}
