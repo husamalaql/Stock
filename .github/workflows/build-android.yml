@@ -68,6 +68,17 @@ jobs:
               for name in ("ic_launcher.png", "ic_launcher_round.png"):
                   subprocess.run(["rsvg-convert","-w",str(size),"-h",str(size),str(source),"-o",str(target/name)],check=True)
           print("Generated STOCK launcher icons for all Android densities.")
+
+          # Capacitor's template includes adaptive-icon XML files under mipmap-anydpi-v26.
+          # Those XML resources take precedence over the density PNGs on modern Android,
+          # which can leave the default Capacitor artwork visible. Remove them so Android
+          # uses the STOCK PNG launcher icons generated above.
+          adaptive = Path("android/app/src/main/res/mipmap-anydpi-v26")
+          for name in ("ic_launcher.xml", "ic_launcher_round.xml"):
+              target = adaptive / name
+              if target.exists():
+                  target.unlink()
+          print("Removed default adaptive launcher references; STOCK PNG icons will be used.")
           PY
 
       - name: Configure native APK installer, version and ABI splits
