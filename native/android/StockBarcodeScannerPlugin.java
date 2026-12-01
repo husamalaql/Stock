@@ -10,11 +10,12 @@ import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.util.TypedValue;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 
 import androidx.camera.camera2.interop.Camera2Interop;
 import android.hardware.camera2.CaptureRequest;
@@ -92,40 +93,39 @@ public class StockBarcodeScannerPlugin extends Plugin {
 
                 LinearLayout root = new LinearLayout(getContext());
                 root.setOrientation(LinearLayout.VERTICAL);
-                root.setBackgroundColor(0xFF101827);
-                root.setPadding(dp(12), dp(10), dp(12), dp(12));
+                GradientDrawable panelBackground = new GradientDrawable();
+                panelBackground.setColor(0xFF101827);
+                panelBackground.setCornerRadius(dp(22));
+                root.setBackground(panelBackground);
+                root.setClipToOutline(true);
+                root.setPadding(dp(8), dp(7), dp(8), dp(8));
 
                 LinearLayout header = new LinearLayout(getContext());
-                header.setGravity(Gravity.CENTER_VERTICAL);
-                TextView title = new TextView(getContext());
-                title.setText("وجّه الباركود داخل الإطار");
-                title.setTextColor(0xFFFFFFFF);
-                title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-                title.setTypeface(null, 1);
-                header.addView(title, new LinearLayout.LayoutParams(0, dp(42), 1));
-                Button flash = new Button(getContext());
-                flash.setText("الفلاش");
-                header.addView(flash, new LinearLayout.LayoutParams(dp(78), dp(42)));
-                Button close = new Button(getContext());
-                close.setText("إغلاق");
-                header.addView(close, new LinearLayout.LayoutParams(dp(72), dp(42)));
-                root.addView(header);
+                header.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
+                header.setOrientation(LinearLayout.HORIZONTAL);
+
+                TextView flash = scannerIconButton("⚡", "تشغيل أو إيقاف الفلاش");
+                TextView close = scannerIconButton("×", "إغلاق الكاميرا");
+                header.addView(flash, new LinearLayout.LayoutParams(dp(44), dp(40)));
+                LinearLayout.LayoutParams closeParams = new LinearLayout.LayoutParams(dp(44), dp(40));
+                closeParams.setMarginStart(dp(7));
+                header.addView(close, closeParams);
+                root.addView(header, new LinearLayout.LayoutParams(-1, dp(44)));
 
                 FrameLayout cameraFrame = new FrameLayout(getContext());
+                GradientDrawable cameraBackground = new GradientDrawable();
+                cameraBackground.setColor(Color.BLACK);
+                cameraBackground.setCornerRadius(dp(16));
+                cameraFrame.setBackground(cameraBackground);
+                cameraFrame.setClipToOutline(true);
                 PreviewView previewView = new PreviewView(getContext());
                 previewView.setImplementationMode(PreviewView.ImplementationMode.COMPATIBLE);
                 previewView.setScaleType(PreviewView.ScaleType.FILL_CENTER);
                 cameraFrame.addView(previewView, new FrameLayout.LayoutParams(-1, -1));
                 cameraFrame.addView(new ScanRegionOverlay(getContext()), new FrameLayout.LayoutParams(-1, -1));
-                root.addView(cameraFrame, new LinearLayout.LayoutParams(-1, 0, 1));
-
-                TextView hint = new TextView(getContext());
-                hint.setText("ثبّت الهاتف واجعل الباركود واضحًا داخل المستطيل");
-                hint.setTextColor(0xFFE5EAF2);
-                hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-                hint.setGravity(Gravity.CENTER);
-                hint.setPadding(0, dp(10), 0, dp(2));
-                root.addView(hint);
+                LinearLayout.LayoutParams cameraParams = new LinearLayout.LayoutParams(-1, 0, 1);
+                cameraParams.topMargin = dp(2);
+                root.addView(cameraFrame, cameraParams);
 
                 dialog = new Dialog(getActivity());
                 dialog.setContentView(root);
@@ -134,7 +134,7 @@ public class StockBarcodeScannerPlugin extends Plugin {
                 android.view.Window window = dialog.getWindow();
                 if (window != null) {
                     window.setBackgroundDrawableResource(android.R.color.transparent);
-                    window.setLayout((int)(getContext().getResources().getDisplayMetrics().widthPixels * 0.94), (int)(getContext().getResources().getDisplayMetrics().heightPixels * 0.66));
+                    window.setLayout((int)(getContext().getResources().getDisplayMetrics().widthPixels * 0.94), (int)(getContext().getResources().getDisplayMetrics().heightPixels * 0.56));
                     window.setGravity(Gravity.CENTER);
                 }
                 close.setOnClickListener(v -> dialog.dismiss());
@@ -243,6 +243,24 @@ public class StockBarcodeScannerPlugin extends Plugin {
             try { scanner.close(); } catch (Exception ignored) {}
             scanner = null;
         }
+    }
+
+    private TextView scannerIconButton(String glyph, String description) {
+        TextView button = new TextView(getContext());
+        button.setText(glyph);
+        button.setTextColor(Color.WHITE);
+        button.setTextSize(TypedValue.COMPLEX_UNIT_SP, glyph.equals("×") ? 30 : 22);
+        button.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD);
+        button.setGravity(Gravity.CENTER);
+        button.setContentDescription(description);
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(0xFF26364F);
+        background.setCornerRadius(dp(12));
+        button.setBackground(background);
+        button.setClickable(true);
+        button.setFocusable(true);
+        button.setSoundEffectsEnabled(false);
+        return button;
     }
 
     private int dp(float value) {
