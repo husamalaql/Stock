@@ -45,7 +45,7 @@ async function initLogin(){
   const loginSettings=await localStockApi("get_login_settings",{});
   passwordless=!!loginSettings.passwordless;
   if(token()){const state=await api("session_status");if(state.valid){location.replace("dashboard.html");return;}sessionStorage.removeItem("stock_session");sessionStorage.removeItem("stock_is_admin");}
- }catch(e){if(errorBox)errorBox.textContent=e.message||"تعذر فتح قاعدة SQLite.";return;}
+ }catch(e){document.body.classList.remove("login-pending");if(errorBox)errorBox.textContent=e.message||"تعذر فتح قاعدة SQLite.";return;}
  const performLogin=async()=>{
   if(!button||button.disabled)return;
   const password=passwordInput?.value||"";
