@@ -615,20 +615,35 @@ async function initSettings(){
 const page=document.body.dataset.page;
 if(isNativeApp){
   import("@capacitor/app").then(({ App }) => {
-    App.addListener("backButton", ({ canGoBack }) => {
+    App.addListener("backButton", () => {
+      // Follow explicit app destinations; never traverse stale WebView history.
       if(page==="item"){
         const params=new URLSearchParams(location.search);
-        const target=params.get("from")==="items"
-          ? (sessionStorage.getItem("stock_item_back_target")||sessionStorage.getItem("stock_items_return_url"))
-          : "";
-        if(target&&/(^|\/)items\.html(?:\?|$)/.test(target)){
-          location.replace(target);
+        const savedTarget=sessionStorage.getItem("stock_item_back_target")
+          ||sessionStorage.getItem("stock_items_return_url");
+        const fromItems=params.get("from")==="items"
+          &&savedTarget&&/(^|\\/)items\\.html(?:\\?|$)/.test(savedTarget);
+        if(fromItems){
+          location.replace(savedTarget);
           return;
         }
+        const referrer=new URL(document.referrer||location.href);
+        const target=referrer.origin===location.origin&&referrer.pathname!==location.pathname
+          ? referrer.href
+          : "dashboard.html";
+        location.replace(target);
+        return;
       }
-      if (canGoBack) window.history.back();
-      else if (page !== "dashboard" && page !== "login") location.href = "dashboard.html";
-      else { clearAnalysisPreferences(); App.exitApp(); }
+      if(page==="items"||page==="settings"){
+        location.replace("dashboard.html");
+        return;
+      }
+      if(page==="dashboard"||page==="login"){
+        if(page==="dashboard")clearAnalysisPreferences();
+        App.exitApp();
+        return;
+      }
+      location.replace("dashboard.html");
     });
   }).catch(error => console.warn("Native back handler unavailable:", error));
 }
