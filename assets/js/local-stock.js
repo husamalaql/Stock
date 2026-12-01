@@ -169,12 +169,17 @@ export async function localStockApi(action,payload={}){
  if(action==="export_inventory")return {items:await allItems()};
  if(action==="change_password"){
   const current=String(payload.currentPassword||""),next=String(payload.newPassword||"");
-  if(!current||next.length<1||next.length>256)throw new Error("تحقق من كلمة المرور الحالية والجديدة.");
+  if(next.length<1||next.length>256)throw new Error("تحقق من كلمة المرور الجديدة.");
+  const pref=(await rows("SELECT value FROM app_meta WHERE key='passwordless_login' LIMIT 1"))[0];
+  const passwordless=pref?.value==="1";
+  if(!passwordless&&!current)throw new Error("أدخل كلمة المرور الحالية.");
   const lib=await bcrypt();
   const stored=(await rows("SELECT password_hash FROM users WHERE user_id=? LIMIT 1",[Number(user.user_id)]))[0];
-  if(!stored||!(await lib.compare(current,stored.password_hash)))throw new Error("كلمة المرور الحالية غير صحيحة.");
+  if(!stored)throw new Error("تعذر العثور على المستخدم.");
+  if(!passwordless&&!(await lib.compare(current,stored.password_hash)))throw new Error("كلمة المرور الحالية غير صحيحة.");
   const hash=await lib.hash(next,12);
   await run("UPDATE users SET password_hash=? WHERE user_id=?",[hash,Number(user.user_id)]);
+  if(passwordless)await run("INSERT OR REPLACE INTO app_meta (key,value) VALUES ('passwordless_login','0')");
   return {ok:true};
  }
  if(action==="search"){
