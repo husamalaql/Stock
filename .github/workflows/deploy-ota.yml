@@ -92,5 +92,7 @@ jobs:
           git add live-update-manifest.json
           if ! git diff --cached --quiet; then
             git commit -m "Publish Stock OTA manifest"
+            git fetch origin main
+            git rebase origin/main
             git push origin HEAD:main
           fi
