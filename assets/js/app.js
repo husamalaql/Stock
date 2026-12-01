@@ -36,16 +36,34 @@ function startSessionGuard(){
  })).catch(error=>console.warn("Native app-state listener unavailable:",error));
 }
 async function initLogin(){
- const form=$("login-form"),button=$("login-btn"),errorBox=$("login-error");
+ const form=$("login-form"),button=$("login-btn"),errorBox=$("login-error"),passwordInput=$("password"),noPassword=$("no-password-login");
  try{
   await initLocalStock();
   if(token()){const state=await api("session_status");if(state.valid){location.replace("dashboard.html");return;}sessionStorage.removeItem("stock_session");sessionStorage.removeItem("stock_is_admin");}
  }catch(e){if(errorBox)errorBox.textContent=e.message||"تعذر فتح قاعدة SQLite.";return;}
+ const performLogin=async(withoutPassword=false)=>{
+  if(!button||button.disabled)return;
+  const password=passwordInput?.value||"";
+  button.disabled=true;button.textContent="جارٍ الدخول...";if(errorBox)errorBox.textContent="";
+  try{
+   const result=await api("login",{password,withoutPassword});
+   sessionStorage.setItem("stock_session",result.token);
+   sessionStorage.setItem("stock_is_admin",result.is_admin?"1":"0");
+   location.replace("dashboard.html");
+  }catch(e){
+   if(errorBox)errorBox.textContent=e.message||"تعذر تسجيل الدخول.";
+   button.disabled=false;button.textContent="دخول";
+  }
+ };
+ noPassword?.addEventListener("change",()=>{
+  if(noPassword.checked)performLogin(true);
+  else{if(passwordInput)passwordInput.required=true;passwordInput?.focus();}
+ });
+ if(passwordInput)passwordInput.required=!noPassword?.checked;
  form?.addEventListener("submit",async event=>{
-  event.preventDefault();if(!button||button.disabled)return;
-  const password=$("password")?.value||"";button.disabled=true;button.textContent="جارٍ التحقق...";if(errorBox)errorBox.textContent="";
-  try{const result=await api("login",{password});sessionStorage.setItem("stock_session",result.token);sessionStorage.setItem("stock_is_admin",result.is_admin?"1":"0");location.replace("dashboard.html");}
-  catch(e){if(errorBox)errorBox.textContent=e.message||"تعذر تسجيل الدخول.";button.disabled=false;button.textContent="دخول";}
+  event.preventDefault();
+  if(noPassword?.checked){await performLogin(true);return;}
+  await performLogin(false);
  });
 }
 
