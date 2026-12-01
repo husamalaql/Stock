@@ -646,10 +646,14 @@ async function initSettings(){
     const base64=XLSX.write(book,{bookType:"xlsx",type:"base64"});
     const saved=await StockFilePicker.saveExcelFile({name:baseName,base64});
     if(saved?.cancelled){status.textContent="تم إلغاء حفظ الملف.";status.className="import-message";return;}
+    if(!saved?.saved)throw new Error("لم يؤكد Android حفظ ملف Excel.");
+    status.textContent="تم حفظ ملف Excel: "+(saved.name||baseName)+" ("+number(rows.length)+" صنف).";
+    status.className="import-message success";
+    return;
    }else{
     XLSX.writeFile(book,baseName);
    }
-   status.textContent="تم تجهيز ملف Excel ("+number(rows.length)+" صنف).";status.className="import-message success";
+   status.textContent="تم تنزيل ملف Excel ("+number(rows.length)+" صنف).";status.className="import-message success";
   }catch(error){status.textContent=error.message||"تعذر تصدير البيانات.";status.className="import-message error";}
   finally{btn.disabled=false;btn.textContent="تصدير إلى Excel";}
  });
