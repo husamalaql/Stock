@@ -374,7 +374,7 @@ async function initItem(){
   const backLink=document.querySelector(".item-topbar .icon-back");
   if(params.get("from")==="items"){
     const savedReturn=sessionStorage.getItem("stock_items_return_url");
-    if(savedReturn&&/(^|\\/)items\\.html(?:\\?|$)/.test(savedReturn)){
+    if(savedReturn&&/(^|\/)items\.html(?:\?|$)/.test(savedReturn)){
       if(backLink)backLink.href=savedReturn;
       // Android's hardware/back gesture must return to the originating list too.
       sessionStorage.setItem("stock_item_back_target",savedReturn);
@@ -595,7 +595,7 @@ if(isNativeApp){
         const target=params.get("from")==="items"
           ? (sessionStorage.getItem("stock_item_back_target")||sessionStorage.getItem("stock_items_return_url"))
           : "";
-        if(target&&/(^|\\/)items\\.html(?:\\?|$)/.test(target)){
+        if(target&&/(^|\/)items\.html(?:\?|$)/.test(target)){
           location.replace(target);
           return;
         }
