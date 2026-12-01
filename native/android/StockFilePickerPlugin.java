@@ -17,8 +17,12 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import androidx.activity.result.ActivityResult;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.UUID;
 
 @CapacitorPlugin(name = "StockFilePicker")
 public class StockFilePickerPlugin extends Plugin {
@@ -39,8 +43,51 @@ public class StockFilePickerPlugin extends Plugin {
 
 
     @PluginMethod
+    public void prepareExcelFile(PluginCall call) {
+        String base64 = call.getString("base64", "");
+        if (base64.isEmpty()) {
+            call.reject("لم يتم تجهيز بيانات ملف Excel.");
+            return;
+        }
+        if (base64.length() > 36 * 1024 * 1024) {
+            call.reject("حجم ملف Excel يتجاوز 25 ميجابايت.");
+            return;
+        }
+        File tempFile = null;
+        try {
+            byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
+            if (bytes.length == 0) throw new IllegalArgumentException("ملف Excel فارغ.");
+            if (bytes.length > 25 * 1024 * 1024) throw new IllegalArgumentException("حجم ملف Excel يتجاوز 25 ميجابايت.");
+            File directory = new File(getContext().getCacheDir(), "stock-excel-export");
+            if (!directory.exists() && !directory.mkdirs()) {
+                throw new IllegalStateException("تعذر إنشاء مساحة مؤقتة لملف Excel.");
+            }
+            String token = UUID.randomUUID().toString() + ".xlsx";
+            tempFile = new File(directory, token);
+            try (FileOutputStream output = new FileOutputStream(tempFile)) {
+                output.write(bytes);
+                output.flush();
+                output.getFD().sync();
+            }
+            JSObject result = new JSObject();
+            result.put("fileToken", token);
+            result.put("size", bytes.length);
+            call.resolve(result);
+        } catch (Exception e) {
+            if (tempFile != null && tempFile.exists()) tempFile.delete();
+            call.reject(e.getMessage() == null ? "تعذر تجهيز ملف Excel." : e.getMessage(), e);
+        }
+    }
+
+    @PluginMethod
     public void saveExcelFile(PluginCall call) {
         String name = call.getString("name", "Stock-Inventory.xlsx");
+        String token = call.getString("fileToken", "");
+        File prepared = getPreparedExcelFile(token);
+        if (prepared == null || !prepared.isFile() || prepared.length() == 0) {
+            call.reject("ملف Excel المؤقت غير موجود أو فارغ. أعد تجهيز الملف.");
+            return;
+        }
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
@@ -49,30 +96,68 @@ public class StockFilePickerPlugin extends Plugin {
         startActivityForResult(call, intent, "saveExcelResult");
     }
 
+    @PluginMethod
+    public void discardPreparedExcel(PluginCall call) {
+        String token = call.getString("fileToken", "");
+        File prepared = getPreparedExcelFile(token);
+        boolean deleted = prepared == null || !prepared.exists() || prepared.delete();
+        JSObject result = new JSObject();
+        result.put("deleted", deleted);
+        call.resolve(result);
+    }
+
+    private File getPreparedExcelFile(String token) {
+        if (token == null || !token.matches("[a-fA-F0-9-]{36}\\.xlsx")) return null;
+        try {
+            File directory = new File(getContext().getCacheDir(), "stock-excel-export").getCanonicalFile();
+            File candidate = new File(directory, token).getCanonicalFile();
+            return candidate.getParentFile().equals(directory) ? candidate : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     @ActivityCallback
     private void saveExcelResult(PluginCall call, ActivityResult result) {
         if (call == null) return;
+        String token = call.getString("fileToken", "");
+        File prepared = getPreparedExcelFile(token);
         if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null || result.getData().getData() == null) {
+            if (prepared != null && prepared.exists()) prepared.delete();
             JSObject cancelled = new JSObject();
             cancelled.put("cancelled", true);
             call.resolve(cancelled);
             return;
         }
         Uri uri = result.getData().getData();
-        try (OutputStream output = getContext().getContentResolver().openOutputStream(uri, "w")) {
-            if (output == null) throw new IllegalStateException("تعذر إنشاء ملف Excel في الموقع المحدد.");
-            String base64 = call.getString("base64", "");
-            if (base64.isEmpty()) throw new IllegalArgumentException("ملف Excel فارغ.");
-            byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
-            if (bytes.length > 25 * 1024 * 1024) throw new IllegalArgumentException("حجم ملف Excel يتجاوز 25 ميجابايت.");
-            output.write(bytes);
-            output.flush();
+        try {
+            if (prepared == null || !prepared.isFile() || prepared.length() == 0) {
+                throw new IllegalStateException("ملف Excel المؤقت غير موجود أو فارغ.");
+            }
+            try (InputStream input = new FileInputStream(prepared);
+                 OutputStream output = getContext().getContentResolver().openOutputStream(uri, "w")) {
+                if (output == null) throw new IllegalStateException("تعذر إنشاء ملف Excel في الموقع المحدد.");
+                byte[] buffer = new byte[16 * 1024];
+                int count;
+                long total = 0;
+                while ((count = input.read(buffer)) != -1) {
+                    total += count;
+                    output.write(buffer, 0, count);
+                }
+                output.flush();
+                if (total != prepared.length() || total == 0) {
+                    throw new IllegalStateException("لم تكتمل كتابة ملف Excel.");
+                }
+            }
             JSObject saved = new JSObject();
             saved.put("saved", true);
+            saved.put("size", prepared.length());
             saved.put("name", getDisplayName(uri));
             call.resolve(saved);
         } catch (Exception e) {
             call.reject(e.getMessage() == null ? "تعذر حفظ ملف Excel." : e.getMessage(), e);
+        } finally {
+            if (prepared != null && prepared.exists()) prepared.delete();
         }
     }
 
