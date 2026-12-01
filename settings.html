@@ -3,29 +3,38 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101827"><title>Stock | الإعدادات</title>
-<link rel="stylesheet" href="assets/css/style.css?v=20261201-6">
+<link rel="stylesheet" href="assets/css/style.css?v=20261201-8">
 </head>
 <body data-page="settings">
 <header class="topbar compact-topbar">
  <strong>الإعدادات</strong>
- <a class="icon-back" href="dashboard.html" aria-label="تراجع إلى لوحة التحكم" title="تراجع"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18 9 12l6-6M9 12h11"/></svg><span>تراجع</span></a>
+ <a class="icon-back" href="dashboard.html" aria-label="العودة إلى لوحة التحكم" title="رجوع"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18 9 12l6-6M9 12h11"/></svg><span>رجوع</span></a>
 </header>
-<main class="page-wrap settings-page">
- <section class="settings-section">
-  <div class="import-actions">
-  <label class="import-open-btn" for="excel-file"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg><span>استيراد ملف Excel</span></label>
-  <button type="button" id="confirm-import" class="confirm-import-btn" disabled>استيراد البيانات</button>
-  </div>
-  <input id="excel-file" class="file-picker-input" type="file" accept=".xlsx,.xls,.csv" aria-label="اختيار ملف Excel">
-  <div class="import-file-row">
-   <div id="import-file-info" class="import-file-info hidden"><strong id="selected-file-name"></strong></div>
-   <div id="worksheet-wrap" class="worksheet-wrap hidden"><select id="worksheet-select" class="settings-select"></select></div>
-  </div>
-  <p id="mapping-status" class="mapping-status"></p>
-  <div id="import-message" class="import-message" role="status" aria-live="polite"></div>
-  <div id="import-result" class="import-result hidden"><strong>تم الاستيراد بنجاح</strong><span>عدد الصفوف: <b id="import-result-count"></b></span></div>
+<main class="page-wrap settings-home">
+ <section class="settings-actions-grid">
+  <a class="settings-action-card" href="import.html">
+   <span class="settings-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg></span>
+   <strong>استيراد من Excel</strong>
+  </a>
+  <button class="settings-action-card" id="export-excel-btn" type="button">
+   <span class="settings-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v12m-5-5 5 5 5-5M4 4h16v5H4z"/></svg></span>
+   <strong>تصدير إلى Excel</strong>
+  </button>
  </section>
- <div id="import-preview" class="import-preview"></div>
+ <p id="export-message" class="import-message" role="status" aria-live="polite"></p>
+ <section class="password-settings-card">
+  <h2>تغيير كلمة المرور</h2>
+  <form id="change-password-form" class="password-change-form">
+   <label for="current-password">كلمة المرور الحالية</label>
+   <input id="current-password" type="password" inputmode="numeric" autocomplete="current-password" required>
+   <label for="new-password">كلمة المرور الجديدة</label>
+   <input id="new-password" type="password" inputmode="numeric" autocomplete="new-password" minlength="4" required>
+   <label for="confirm-new-password">تأكيد كلمة المرور الجديدة</label>
+   <input id="confirm-new-password" type="password" inputmode="numeric" autocomplete="new-password" minlength="4" required>
+   <button id="change-password-btn" class="confirm-import-btn" type="submit">حفظ كلمة المرور الجديدة</button>
+  </form>
+  <p id="password-change-message" class="import-message" role="status" aria-live="polite"></p>
+ </section>
 </main>
-<script type="module" src="assets/js/app.js?v=20261201-10"></script>
+<script type="module" src="assets/js/app.js?v=20261201-14"></script>
 </body></html>
