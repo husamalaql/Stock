@@ -67,7 +67,7 @@ jobs:
           echo "bundle_id=${BUNDLE_ID}" >> "$GITHUB_OUTPUT"
           echo "asset_name=${ASSET_NAME}" >> "$GITHUB_OUTPUT"
           echo "checksum=${CHECKSUM}" >> "$GITHUB_OUTPUT"
-          echo "min_app_version=${BASE_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "min_app_version=1.0.4" >> "$GITHUB_OUTPUT"
 
       # Each bundle gets its own immutable asset URL. This prevents a later
       # run from replacing the ZIP while a manifest still points to it.
