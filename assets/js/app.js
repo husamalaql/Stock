@@ -316,6 +316,8 @@ async function ensurePageSession(){
  }catch(e){console.warn("SQLite session check failed:",e);requireSession();return false;}
 }
 async function initItems(){
+  // Keep the list's scroll position under our control when opening item details.
+  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
   setupLogout();
   if(!await ensurePageSession())return;
   const host=$("filtered-items-grid"),heading=$("filtered-items-title"),count=$("filtered-items-count");
@@ -341,18 +343,24 @@ async function initItems(){
     host.querySelectorAll(".result-card").forEach(card=>{
       if(card.dataset.id===selectedId)card.classList.add("is-selected");
       const open=()=>{
+        // Persist the exact list URL and viewport position before leaving the list.
         sessionStorage.setItem("stock_items_return_url",returnUrl);
         sessionStorage.setItem("stock_items_scroll_y",String(window.scrollY));
         sessionStorage.setItem("stock_items_selected_id",card.dataset.id);
         card.classList.add("is-selected");
-        location.href="item.html?id="+encodeURIComponent(card.dataset.id)+"&from=items";
+        location.assign("item.html?id="+encodeURIComponent(card.dataset.id)+"&from=items");
       };
       card.addEventListener("click",open);
       card.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();open();}});
     });
     const restoreScroll=sessionStorage.getItem("stock_items_scroll_y");
     if(restoreScroll!==null){
-      requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo(0,Number(restoreScroll)||0)));
+      const y=Math.max(0,Number(restoreScroll)||0);
+      // Wait for the filtered cards to be laid out, then restore the saved window scroll.
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{
+        window.scrollTo({top:y,left:0,behavior:"instant"});
+        setTimeout(()=>window.scrollTo({top:y,left:0,behavior:"instant"}),120);
+      }));
     }
   }catch(error){
     count.textContent="";
@@ -366,7 +374,11 @@ async function initItem(){
   const backLink=document.querySelector(".item-topbar .icon-back");
   if(params.get("from")==="items"){
     const savedReturn=sessionStorage.getItem("stock_items_return_url");
-    if(backLink&&savedReturn&&savedReturn.startsWith("items.html"))backLink.href=savedReturn;
+    if(savedReturn&&savedReturn.startsWith("items.html")){
+      if(backLink)backLink.href=savedReturn;
+      // Android's hardware/back gesture must return to the originating list too.
+      sessionStorage.setItem("stock_item_back_target",savedReturn);
+    }
   }
   if(!await ensurePageSession())return;
   const id=params.get("id");
@@ -578,6 +590,16 @@ const page=document.body.dataset.page;
 if(isNativeApp){
   import("@capacitor/app").then(({ App }) => {
     App.addListener("backButton", ({ canGoBack }) => {
+      if(page==="item"){
+        const params=new URLSearchParams(location.search);
+        const target=params.get("from")==="items"
+          ? (sessionStorage.getItem("stock_item_back_target")||sessionStorage.getItem("stock_items_return_url"))
+          : "";
+        if(target&&target.startsWith("items.html")){
+          location.replace(target);
+          return;
+        }
+      }
       if (canGoBack) window.history.back();
       else if (page !== "dashboard" && page !== "login") location.href = "dashboard.html";
       else App.exitApp();
