@@ -550,7 +550,7 @@ async function initSettings(){
   try{
    await api("import_inventory",{rows});
    importCompleted=true;
-   importMessage("");
+   importMessage("تم استيراد "+number(rows.length)+" صنف.");
    $("mapping-status").textContent="";
    $("import-result")?.classList.add("hidden");
   }catch(e){importMessage(e.message||"فشل الاستيراد. لم تُعتمد العملية.","error");}
