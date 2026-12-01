@@ -87,8 +87,9 @@ jobs:
           echo "checksum=${CHECKSUM}" >> "$GITHUB_OUTPUT"
           echo "min_app_version=1.0.4" >> "$GITHUB_OUTPUT"
 
-      # Each bundle gets its own immutable asset URL. This prevents a later
-      # run from replacing the ZIP while a manifest still points to it.
+      # Replace an orphaned asset if an earlier run uploaded the ZIP but
+      # failed before publishing its manifest. Published versions advance
+      # from the manifest, so this name is not used by a successful release.
       - name: Upload versioned OTA bundle
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -100,7 +101,7 @@ jobs:
               --notes "حزم تحديث واجهة تطبيق Stock. يتم تطبيقها يدوياً من شاشة تسجيل الدخول." \
               --prerelease
           else
-            gh release upload ota-latest "${ASSET_NAME}"
+            gh release upload ota-latest "${ASSET_NAME}" --clobber
           fi
 
       - name: Publish update manifest
