@@ -431,7 +431,6 @@ async function initItem(){
             </label>
           </div>
           <button class="item-prices-save" type="submit" id="save-prices">حفظ</button>
-          <span class="save-message" id="save-message" role="status" aria-live="polite"></span>
         </form>
       </section>
       <section class="item-details-panel">
@@ -444,23 +443,23 @@ async function initItem(){
     });
     $("prices-form").addEventListener("submit",async(e)=>{
       e.preventDefault();
-      const btn=$("save-prices"),msg=$("save-message");
+      const btn=$("save-prices");
       const salePrice=Number($("sale-price").value),discountPrice=Number($("discount-price").value);
       if(!Number.isFinite(salePrice)||salePrice<0||!Number.isFinite(discountPrice)||discountPrice<0){
-        msg.textContent="تحقق من السعرين.";msg.className="save-message failed";return;
+        showToast("تحقق من السعرين.");return;
       }
-      btn.disabled=true;msg.textContent="جارٍ الحفظ...";msg.className="save-message";
+      btn.disabled=true;btn.textContent="جارٍ الحفظ...";
       try{
-        const updated=await api("update_prices",{id:item.id,sale_price:salePrice,discount_price:discountPrice});
-        Object.assign(item,updated.item);
-        msg.textContent="تم الحفظ في SQLite";msg.className="save-message saved";
-        const totals={"إجمالي سعر البيع":money(item.total_sale_price),"إجمالي سعر التخفيض":money(item.total_discount_price)};
-        document.querySelectorAll(".item-detail-table .detail-cell").forEach(cell=>{
-          const label=cell.querySelector("span")?.textContent;
-          if(totals[label])cell.querySelector("strong").textContent=totals[label];
-        });
-      }catch(error){msg.textContent=error.message||"تعذر الحفظ";msg.className="save-message failed";}
-      btn.disabled=false;
+        await api("update_prices",{id:item.id,sale_price:salePrice,discount_price:discountPrice});
+        const savedReturn=sessionStorage.getItem("stock_items_return_url");
+        const fromItems=params.get("from")==="items"&&savedReturn&&/(^|\/)items\.html(?:\?|$)/.test(savedReturn);
+        const referrer=new URL(document.referrer||location.href);
+        const returnTarget=fromItems?savedReturn:(referrer.origin===location.origin&&referrer.pathname!==location.pathname?referrer.href:"dashboard.html");
+        location.replace(returnTarget);
+      }catch(error){
+        showToast(error.message||"تعذر حفظ الأسعار.");
+        btn.disabled=false;btn.textContent="حفظ";
+      }
     });
   }catch(error){$("item-content").innerHTML=`<div class="loading-card">${escapeHtml(error.message)}</div>`;}
 }
