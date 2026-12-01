@@ -418,7 +418,7 @@ const IMPORT_TARGETS=[
 ];
 const REQUIRED_IMPORT=["group_name","barcode","item_no","item_name","item_category","item_status"];
 const NUMERIC_IMPORT=new Set(["row_no","item_no","quantity","cost","sale_price","negative_qty","qty_in","qty_out","discount_price"]);
-let importWorkbook=null,XLSXModule=null,importHeaders=[],importData=[],importMapping={};
+let importWorkbook=null,XLSXModule=null,importHeaders=[],importData=[],importMapping={},importCompleted=false;
 const IMPORT_HEADER_ALIASES={
  row_no:["رقم الصف","تسلسل","التسلسل","row no","row number"],
  group_name:["المجموعة","اسم المجموعة","المجموعه","group","group name"],
@@ -477,9 +477,9 @@ function renderImportPreview(){
 function updateImportReadiness(){
  const missing=REQUIRED_IMPORT.filter(key=>!Object.values(importMapping).includes(key));
  const button=$("confirm-import");
- if(button){button.disabled=!importData.length||missing.length>0;}
+ if(button){button.disabled=importCompleted||!importData.length||missing.length>0;}
  const status=$("mapping-status");
- if(status)status.textContent=missing.length?"اربط الحقول المطلوبة: "+missing.map(k=>IMPORT_TARGETS.find(x=>x[0]===k)[1]).join("، "):"تم ربط الحقول المطلوبة. راجع المعاينة قبل الاستيراد.";
+ if(status)status.textContent=importCompleted?"":missing.length?"اربط الحقول المطلوبة: "+missing.map(k=>IMPORT_TARGETS.find(x=>x[0]===k)[1]).join("، "):"تم ربط الحقول المطلوبة. راجع المعاينة قبل الاستيراد.";
 }
 async function processExcelBuffer(buffer,fileName){
  if(buffer.byteLength>15*1024*1024)throw new Error("حجم الملف يتجاوز 15 ميجابايت.");
@@ -500,6 +500,8 @@ function loadImportSheet(sheetName){
  if(matrix.length<2){importHeaders=[];importData=[];importMessage("الورقة لا تحتوي على صف عناوين وبيانات.","error");renderImportPreview();return;}
  importHeaders=matrix[0].map((v,i)=>String(v??"").trim()||("عمود "+(i+1)));
  importData=matrix.slice(1).filter(row=>row.some(v=>String(v??"").trim()!==""));
+ importCompleted=false;
+ $("import-result")?.classList.add("hidden");
  importMapping=autoMapImportHeaders(importHeaders);
  renderImportPreview();
  const mapped=Object.keys(importMapping).length;
@@ -542,8 +544,13 @@ async function initSettings(){
   const invalid=rows.filter(row=>REQUIRED_IMPORT.some(k=>!String(row[k]??"").trim()));if(invalid.length){importMessage("يوجد "+invalid.length+" صفاً ينقصه أحد الحقول المطلوبة. صحح الملف ثم أعد اختياره.","error");return;}
   if(!confirm("سيتم استبدال بيانات الأصناف الحالية في SQLite على هذا الجهاز فقط. لا يمكن التراجع بعد التأكيد. عدد الصفوف: "+rows.length+". هل تريد المتابعة؟"))return;
   const button=$("confirm-import");button.disabled=true;button.textContent="جارٍ الاستيراد...";importMessage("جارٍ استيراد البيانات إلى SQLite...");
-  try{const result=await api("import_inventory",{rows}),count=number(result.result.imported_count);importMessage("تم استيراد "+count+" صنف إلى قاعدة SQLite المحلية على هذا الجهاز.","success");$("import-result").classList.remove("hidden");$("import-result-count").textContent=count;}
-  catch(e){importMessage(e.message||"فشل الاستيراد. لم تُعتمد العملية.","error");}
+  try{
+   await api("import_inventory",{rows});
+   importCompleted=true;
+   importMessage("");
+   $("mapping-status").textContent="";
+   $("import-result")?.classList.add("hidden");
+  }catch(e){importMessage(e.message||"فشل الاستيراد. لم تُعتمد العملية.","error");}
   finally{button.textContent="استيراد البيانات";updateImportReadiness();}
  });
 }
