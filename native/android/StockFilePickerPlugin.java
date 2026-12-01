@@ -40,7 +40,9 @@ public class StockFilePickerPlugin extends Plugin {
     private void filePickerResult(PluginCall call, ActivityResult result) {
         if (call == null) return;
         if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null || result.getData().getData() == null) {
-            call.reject("لم يتم اختيار ملف.");
+            JSObject cancelled = new JSObject();
+            cancelled.put("cancelled", true);
+            call.resolve(cancelled);
             return;
         }
         Uri uri = result.getData().getData();
