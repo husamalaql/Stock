@@ -872,3 +872,13 @@ button:focus:not(:focus-visible),a:focus:not(:focus-visible),[role="button"]:foc
 .pdf-page-actions{display:flex;justify-content:flex-start;margin:0 0 9px}
 .pdf-page-actions .pdf-export-btn{min-height:38px}
 @media(max-width:560px){.pdf-export-btn{min-height:39px;padding:6px 9px;font-size:11px}.pdf-export-btn svg{width:24px;height:24px}}
+
+
+/* Compact PDF action in page title bars */
+.topbar-pdf-btn{width:40px;height:40px;min-width:40px;display:inline-grid;place-items:center;padding:5px;border:1px solid #ffffff35;border-radius:10px;background:#ffffff0a;color:#fff;cursor:pointer;box-shadow:none}
+.topbar-pdf-btn svg{width:29px;height:29px;display:block}
+.topbar-pdf-btn:hover{background:#ffffff18;border-color:#ffffff70}
+.topbar-pdf-btn:disabled{opacity:.55;cursor:wait}
+.compact-topbar .topbar-actions{display:flex;align-items:center;gap:9px}
+.compact-topbar .topbar-pdf-btn.is-loading{opacity:.55}
+@media(max-width:560px){.topbar-pdf-btn{width:38px;height:38px;min-width:38px}.topbar-pdf-btn svg{width:27px;height:27px}}
