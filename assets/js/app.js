@@ -484,7 +484,8 @@ async function initItems(){
   host.innerHTML='<div class="loading-card">جارٍ تحميل الأصناف...</div>';
   try{
     const result=await api("filtered_items",{filters});
-    count.textContent=number(result.count)+" صنف";
+    filteredItemsForPdf=result.items||[];
+     count.textContent=number(result.count)+" صنف";
     host.innerHTML=result.items.length?result.items.map(renderCard).join(""):'<div class="empty-state">لا توجد أصناف ضمن هذا التصنيف.</div>';
     const returnUrl=location.pathname+location.search;
     const selectedId=sessionStorage.getItem("stock_items_selected_id")||"";
