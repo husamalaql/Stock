@@ -6,6 +6,7 @@ const StockFilePicker = registerPlugin("StockFilePicker");
 
 const $ = (id) => document.getElementById(id);
 const money = (v) => new Intl.NumberFormat("en-US",{maximumFractionDigits:2}).format(Number(v||0)) + " ر.ي";
+const pdfMoney = (v) => new Intl.NumberFormat("en-US",{maximumFractionDigits:2}).format(Number(v||0));
 const number = (v) => new Intl.NumberFormat("en-US",{maximumFractionDigits:0}).format(Number(v||0));
 const token=()=>sessionStorage.getItem("stock_session")||"";
 async function api(action,payload={}){await initLocalStock();return localStockApi(action,{...payload,sessionId:token()});}
@@ -101,15 +102,17 @@ const PDF_FIELD_LABELS=[
  ["total_discount_price","إجمالي سعر التخفيض"],["row_no","#"]
 ];
 function pdfTable(headers,rows,wide=false){
+ const wideWidths=[2.5,4.5,6.5,12,4.5,8,5.5,4.5,3.5,4.5,4.5,3.5,3.5,5.5,5.5,5.5,5.5,5.5,5];
+ const colgroup=wide?'<colgroup>'+wideWidths.map(w=>'<col style="width:'+w+'%">').join('')+'</colgroup>':'';
  const head="<thead><tr>"+headers.map(h=>"<th>"+escapeHtml(h)+"</th>").join("")+"</tr></thead>";
  const body="<tbody>"+(rows.length?rows.map(row=>"<tr>"+row.map(v=>"<td>"+escapeHtml(v??"—")+"</td>").join("")+"</tr>").join(""):'<tr><td colspan="'+headers.length+'">لا توجد بيانات.</td></tr>')+"</tbody>";
- return '<table class="pdf-table'+(wide?' pdf-wide-table':'')+'">'+head+body+'</table>';
+ return '<table class="pdf-table'+(wide?' pdf-wide-table':'')+'">'+colgroup+head+body+'</table>';
 }
 function pdfReportHeader(title,subtitle){
  const stamp=new Intl.DateTimeFormat("ar-YE",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Aden"}).format(new Date());
- return '<header class="pdf-report-header"><div class="pdf-brand">STOCK</div><div class="pdf-heading"><h1>'+escapeHtml(title)+'</h1><p>'+escapeHtml(subtitle||"تقرير نظام إدارة المخزون")+'</p></div><div class="pdf-date">تاريخ التقرير<br>'+escapeHtml(stamp)+'</div></header>';
+ return '<header class="pdf-report-header"><div class="pdf-heading"><h1>'+escapeHtml(title)+'</h1><p>'+escapeHtml(subtitle||"تقرير نظام إدارة المخزون")+'</p></div><div class="pdf-date">تاريخ التقرير<br>'+escapeHtml(stamp)+'</div></header>';
 }
-function pdfReportFooter(){return '<footer class="pdf-report-footer"><span>Stock · تقرير آلي من قاعدة بيانات المخزون</span><span>سري للاستخدام الداخلي</span></footer>';}
+function pdfReportFooter(){return '<footer class="pdf-report-footer"><span class="pdf-page-number"></span></footer>';}
 function pdfExportErrorMessage(error){
  const message=String(error?.message||error||"");
  if(/not implemented|not available|plugin.*not found|does not have a method/i.test(message)){
@@ -125,30 +128,28 @@ async function exportPdfDocument({name,title,subtitle,content,landscape=false}){
  let style=$("stock-pdf-print-style");
  if(!style){style=document.createElement("style");style.id="stock-pdf-print-style";document.head.appendChild(style);}
  style.textContent=[
- "@page{size:A4 "+(landscape?"landscape":"portrait")+";margin:11mm 10mm 14mm}",
+ "@page{size:A4 "+(landscape?"landscape":"portrait")+";margin:4mm 2.5mm 7mm}",
  "@media screen{#stock-pdf-report{display:none!important}}",
- "@media print{html,body{background:#fff!important;color:#17243a!important;margin:0!important;padding:0!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}",
+ "@media print{html,body{background:#fff!important;color:#000!important;margin:0!important;padding:0!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}",
  "body>*:not(#stock-pdf-report){display:none!important}",
- "#stock-pdf-report{display:block!important;position:static!important;width:100%!important;color:#17243a!important;font-family:Arial,'Noto Naskh Arabic',sans-serif!important;direction:rtl!important;font-size:9pt!important;line-height:1.45!important}",
- "#stock-pdf-report *{box-sizing:border-box}",
- ".pdf-report-header{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:2px solid #263d60;padding:0 0 9px;margin:0 0 14px}",
- ".pdf-brand{font:bold 19pt Arial,sans-serif;letter-spacing:1px;color:#1e3558;border:2px solid #1e3558;border-radius:5px;padding:4px 8px;direction:ltr}",
- ".pdf-heading{text-align:center;flex:1}.pdf-heading h1{font-size:16pt;margin:0 0 3px;color:#14243d}.pdf-heading p{margin:0;color:#68778c;font-size:8pt}",
- ".pdf-date{font-size:8pt;color:#59677b;text-align:left;white-space:nowrap}",
- ".pdf-section-title{font-size:11pt;font-weight:800;color:#1d3558;margin:13px 0 7px;padding:0 0 5px;border-bottom:1px solid #c5cfdd}",
- ".pdf-summary-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:0 0 12px}",
- ".pdf-summary-card{border:1px solid #cbd5e1;border-radius:5px;padding:7px 9px;break-inside:avoid}",
- ".pdf-summary-card span{display:block;font-size:8pt;color:#66758a}.pdf-summary-card strong{display:block;font-size:11pt;color:#172b49;margin-top:2px}",
- ".pdf-divider{border:0;border-top:2px solid #6c7f98;margin:16px 0 13px}",
- ".pdf-table{width:100%;border-collapse:collapse;table-layout:auto;font-size:8pt;margin:0 0 10px}",
+ "#stock-pdf-report{display:block!important;position:static!important;width:100%!important;color:#000!important;font-family:Arial,'Noto Naskh Arabic',Tahoma,sans-serif!important;direction:rtl!important;font-size:14px!important;line-height:1.35!important}",
+ "#stock-pdf-report *{box-sizing:border-box;color:#000!important}",
+ ".pdf-report-header{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid #000;padding:0 0 4px;margin:0 0 6px;break-inside:avoid;page-break-inside:avoid;break-after:avoid-page;page-break-after:avoid}",
+ ".pdf-heading{text-align:center;flex:1}.pdf-heading h1{font-size:17px;margin:0 0 2px;font-weight:800}.pdf-heading p{margin:0;font-size:12px}",
+ ".pdf-date{font-size:12px;text-align:left;white-space:nowrap}",
+ ".pdf-section-title{font-size:15px;font-weight:800;margin:7px 0 5px;padding:0 0 3px;border-bottom:1px solid #000;break-after:avoid-page;page-break-after:avoid}",
+ ".pdf-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:0 0 7px}",
+ ".pdf-summary-card{border:1px solid #555;border-radius:3px;padding:4px 6px;break-inside:avoid;page-break-inside:avoid}",
+ ".pdf-summary-card span{display:block;font-size:12px}.pdf-summary-card strong{display:block;font-size:14px;margin-top:1px}",
+ ".pdf-divider{border:0;border-top:1px solid #000;margin:8px 0 6px}",
+ ".pdf-table{width:100%;border-collapse:collapse;table-layout:auto;font-size:14px;margin:0 0 6px;color:#000}",
  ".pdf-table thead{display:table-header-group}.pdf-table tr{break-inside:avoid;page-break-inside:avoid}",
- ".pdf-table th{background:#eaf0f7!important;color:#1e3558;font-weight:800}",
- ".pdf-table th,.pdf-table td{border:1px solid #cbd4e0;padding:5px 6px;text-align:right;vertical-align:middle;white-space:normal;overflow-wrap:anywhere}",
- ".pdf-table tbody tr:nth-child(even){background:#f7f9fc!important}",
- ".pdf-wide-table{font-size:6.2pt;table-layout:fixed}.pdf-wide-table th,.pdf-wide-table td{padding:3px 2px;line-height:1.25}",
- ".pdf-item-table td:first-child{width:34%;font-weight:700;color:#53647b;background:#f5f7fa}",
- ".pdf-note{font-size:8pt;color:#65748a;margin:5px 0 10px}",
- ".pdf-report-footer{position:fixed;bottom:-8mm;left:0;right:0;display:flex;justify-content:space-between;border-top:1px solid #cbd4e0;padding-top:4px;color:#7b8797;font-size:7pt}}"
+ ".pdf-table th{background:#eee!important;font-weight:800}",
+ ".pdf-table th,.pdf-table td{border:1px solid #555;padding:3px 4px;text-align:right;vertical-align:middle;white-space:normal;overflow-wrap:anywhere;color:#000!important}",
+ ".pdf-wide-table{font-size:14px;table-layout:fixed}.pdf-wide-table th,.pdf-wide-table td{padding:2px 2px;line-height:1.25;word-break:normal}",
+ ".pdf-item-table td:first-child{width:34%;font-weight:700;background:#eee}",
+ ".pdf-note{font-size:12px;margin:3px 0 5px;color:#000!important}",
+ ".pdf-report-footer{position:fixed;bottom:-5mm;left:0;right:0;height:4mm;border-top:1px solid #000;text-align:center;padding-top:1px;font-size:11px;color:#000!important}.pdf-page-number:after{content:counter(page)}}"
  ].join("");
  if(isNativeApp&&Capacitor.getPlatform()==="android"){
   if(typeof StockFilePicker.printPdf!=="function")throw new Error("ميزة طباعة PDF غير متوفرة في نسخة التطبيق الحالية. ثبّت آخر APK.");
@@ -166,11 +167,11 @@ async function exportDashboardPdf(){
   const dimensions=selectedDimensions.concat(selectedFilters.map(f=>f.dimension).filter(k=>!selectedDimensions.includes(k)));
   const [summary,analysis]=await Promise.all([api("summary"),api("analysis",{dimensions,filters:selectedFilters})]);
   const s=summary.summary.overall;
-  const entries=[["عدد الأصناف",number(s.items)],["إجمالي الكمية",number(s.quantity)],["إجمالي التكلفة",money(s.total_cost)],["قيمة البيع",money(s.total_sale_price)],["قيمة التخفيض",money(s.total_discount_price)],["الكميات الداخلة",number(s.qty_in)],["الكميات الخارجة",number(s.qty_out)],["الكمية السالبة",number(s.negative_qty)]];
+  const entries=[["عدد الأصناف",number(s.items)],["إجمالي الكمية",number(s.quantity)],["إجمالي التكلفة",pdfMoney(s.total_cost)],["قيمة البيع",pdfMoney(s.total_sale_price)],["قيمة التخفيض",pdfMoney(s.total_discount_price)],["الكميات الداخلة",number(s.qty_in)],["الكميات الخارجة",number(s.qty_out)],["الكمية السالبة",number(s.negative_qty)]];
   const summaryHtml='<h2 class="pdf-section-title">أولاً: تقرير الجرد العام</h2>'+pdfSummaryCards(entries);
   const dimensionText=dimensions.map(d=>ANALYSIS_DIMENSIONS[d]).join("، ");
   const filterText=selectedFilters.length?selectedFilters.map(f=>ANALYSIS_DIMENSIONS[f.dimension]+": "+f.value).join("، "):"لا توجد تصفية إضافية";
-  const rows=analysis.nodes.map(n=>[n.name,number(n.items),number(n.quantity),number(n.qty_in),number(n.qty_out),number(n.negative_qty),money(n.total_cost),money(n.total_sale_price),money(n.total_discount_price)]);
+  const rows=analysis.nodes.map(n=>[n.name,number(n.items),number(n.quantity),number(n.qty_in),number(n.qty_out),number(n.negative_qty),pdfMoney(n.total_cost),pdfMoney(n.total_sale_price),pdfMoney(n.total_discount_price)]);
   const analysisHtml='<hr class="pdf-divider"><h2 class="pdf-section-title">ثانياً: تقرير الفرز والتصفية</h2><p class="pdf-note">أبعاد الفرز: '+escapeHtml(dimensionText)+' · معايير التصفية: '+escapeHtml(filterText)+'</p>'+pdfTable(["التصنيف","عدد الأصناف","إجمالي الكمية","الداخل","الخارج","السالب","إجمالي التكلفة","قيمة البيع","قيمة التخفيض"],rows);
   await exportPdfDocument({name:"Stock-Inventory-Report",title:"تقرير المخزون",subtitle:"ملخص الجرد العام وتحليل الفرز والتصفية",content:summaryHtml+analysisHtml});
  }catch(error){showToast(pdfExportErrorMessage(error));}
@@ -181,7 +182,7 @@ async function exportItemsPdf(items,heading){
  try{
   if(!Array.isArray(items)||!items.length)throw new Error("لا توجد أصناف لتصديرها.");
   const headers=["#","رقم الصنف","الباركود","اسم الصنف","الفئة","المجموعة","الماركة","الحالة","الوحدة","الكمية","السالب","الداخل","الخارج","تكلفة الوحدة","إجمالي التكلفة","سعر البيع","إجمالي البيع","سعر التخفيض","إجمالي التخفيض"];
-  const rows=items.map((x,i)=>[number(i+1),x.item_no||"—",x.barcode||"—",x.item_name||"—",x.item_category||"—",x.group_name||"—",x.brand||"—",x.item_status||"—",x.unit||"—",number(x.quantity),number(x.negative_qty),number(x.qty_in),number(x.qty_out),money(x.cost),money(x.total_cost),money(x.sale_price),money(x.total_sale_price),money(x.discount_price),money(x.total_discount_price)]);
+  const rows=items.map((x,i)=>[number(i+1),x.item_no||"—",x.barcode||"—",x.item_name||"—",x.item_category||"—",x.group_name||"—",x.brand||"—",x.item_status||"—",x.unit||"—",number(x.quantity),number(x.negative_qty),number(x.qty_in),number(x.qty_out),pdfMoney(x.cost),pdfMoney(x.total_cost),pdfMoney(x.sale_price),pdfMoney(x.total_sale_price),pdfMoney(x.discount_price),pdfMoney(x.total_discount_price)]);
   const content='<h2 class="pdf-section-title">بيانات الأصناف</h2><p class="pdf-note">التصنيف: '+escapeHtml(heading||"الأصناف المحددة")+' · عدد السجلات: '+number(items.length)+'</p>'+pdfTable(headers,rows,true);
   await exportPdfDocument({name:"Stock-Items-Report",title:"تقرير بيانات الأصناف",subtitle:"جدول تفصيلي — كل صنف في صف مستقل",content,landscape:true});
  }catch(error){showToast(error.message||"تعذر إنشاء تقرير PDF.");}
@@ -190,7 +191,7 @@ async function exportItemsPdf(items,heading){
 async function exportItemPdf(item){
  const button=$("item-pdf-btn");if(button){button.disabled=true;button.classList.add("is-loading");}
  try{
-  const rows=PDF_FIELD_LABELS.map(([key,label])=>{let value=item[key]??"—";if(key==="row_no"||["quantity","negative_qty","qty_in","qty_out"].includes(key))value=number(value);else if(["cost","total_cost","sale_price","total_sale_price","discount_price","total_discount_price"].includes(key))value=money(value);return [label,value];});
+  const rows=PDF_FIELD_LABELS.map(([key,label])=>{let value=item[key]??"—";if(key==="row_no"||["quantity","negative_qty","qty_in","qty_out"].includes(key))value=number(value);else if(["cost","total_cost","sale_price","total_sale_price","discount_price","total_discount_price"].includes(key))value=pdfMoney(value);return [label,value];});
   const content='<h2 class="pdf-section-title">بيانات الصنف</h2>'+pdfTable(["البيان","القيمة"],rows);
   await exportPdfDocument({name:"Stock-Item-"+String(item.item_no||item.id),title:"بطاقة بيانات صنف",subtitle:item.item_name||"بيانات الصنف",content});
  }catch(error){showToast(error.message||"تعذر إنشاء تقرير PDF.");}
@@ -200,7 +201,7 @@ async function exportItemPdf(item){
 function reportRows(items){
   if(!items.length)return '<tr><td colspan="9">لا توجد بيانات.</td></tr>';
   const labels=["الاسم","الأصناف","الكمية","الداخل","الخارج","السالب","التكلفة","البيع","التخفيض"];
-  return items.map(x=>`<tr><td data-label="${labels[0]}">${escapeHtml(x.name)}</td><td data-label="${labels[1]}">${number(x.items)}</td><td data-label="${labels[2]}">${number(x.quantity)}</td><td data-label="${labels[3]}">${number(x.qty_in)}</td><td data-label="${labels[4]}">${number(x.qty_out)}</td><td data-label="${labels[5]}">${number(x.negative_qty)}</td><td data-label="${labels[6]}">${money(x.total_cost)}</td><td data-label="${labels[7]}">${money(x.total_sale_price)}</td><td data-label="${labels[8]}">${money(x.total_discount_price)}</td></tr>`).join("");
+  return items.map(x=>`<tr><td data-label="${labels[0]}">${escapeHtml(x.name)}</td><td data-label="${labels[1]}">${number(x.items)}</td><td data-label="${labels[2]}">${number(x.quantity)}</td><td data-label="${labels[3]}">${number(x.qty_in)}</td><td data-label="${labels[4]}">${number(x.qty_out)}</td><td data-label="${labels[5]}">${number(x.negative_qty)}</td><td data-label="${labels[6]}">${pdfMoney(x.total_cost)}</td><td data-label="${labels[7]}">${pdfMoney(x.total_sale_price)}</td><td data-label="${labels[8]}">${pdfMoney(x.total_discount_price)}</td></tr>`).join("");
 }
 function escapeHtml(value){
   return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -335,9 +336,9 @@ async function initDashboard(){
   $("stats-grid").innerHTML=[
    statCard("عدد الأصناف",number(s.items),"عدد السجلات في الجرد","inventory"),
    statCard("إجمالي الكمية",number(s.quantity),"إجمالي الوحدات المتوفرة","boxes"),
-   statCard("إجمالي التكلفة",money(s.total_cost),"قيمة المخزون بالتكلفة","cost"),
-   statCard("إجمالي قيمة البيع",money(s.total_sale_price),"قيمة المخزون بسعر البيع","sales"),
-   statCard("إجمالي قيمة التخفيض",money(s.total_discount_price),"قيمة المخزون بسعر التخفيض","discount"),
+   statCard("إجمالي التكلفة",pdfMoney(s.total_cost),"قيمة المخزون بالتكلفة","cost"),
+   statCard("إجمالي قيمة البيع",pdfMoney(s.total_sale_price),"قيمة المخزون بسعر البيع","sales"),
+   statCard("إجمالي قيمة التخفيض",pdfMoney(s.total_discount_price),"قيمة المخزون بسعر التخفيض","discount"),
    statCard("إجمالي الكميات الداخلة",number(s.qty_in),"مجموع حركة الإدخال","in"),
    statCard("إجمالي الكميات الخارجة",number(s.qty_out),"مجموع حركة الإخراج","out"),
    statCard("إجمالي الكمية السالبة",number(s.negative_qty),"الكمية المسجلة بالسالب","negative")
@@ -357,7 +358,7 @@ function showToast(message){
   clearTimeout(showToast.timer);
   toast.textContent=message;
   toast.classList.add("visible");
-  showToast.timer=setTimeout(()=>toast.classList.remove("visible"),3000);
+  showToast.timer=setTimeout(()=>toast.classList.remove("visible"),5000);
 }
 function initScanner(input){
   let nativeScannerActive=false;
