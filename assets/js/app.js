@@ -181,7 +181,7 @@ async function exportItemsPdf(items,heading){
 async function exportItemPdf(item){
  const button=$("item-pdf-btn");if(button){button.disabled=true;button.classList.add("is-loading");}
  try{
-  const rows=PDF_FIELD_LABELS.map(([key,label])=>[label,key==="row_no"?number(item[key]):(["quantity","negative_qty","qty_in","qty_out"].includes(key)?number(item[key]):(["cost","total_cost","sale_price","total_sale_price","discount_price","total_discount_price"].includes(key)?money(item[key]):(item[key]??"—"))]);
+  const rows=PDF_FIELD_LABELS.map(([key,label])=>{let value=item[key]??"—";if(key==="row_no"||["quantity","negative_qty","qty_in","qty_out"].includes(key))value=number(value);else if(["cost","total_cost","sale_price","total_sale_price","discount_price","total_discount_price"].includes(key))value=money(value);return [label,value];});
   const content='<h2 class="pdf-section-title">بيانات الصنف</h2>'+pdfTable(["البيان","القيمة"],rows);
   await exportPdfDocument({name:"Stock-Item-"+String(item.item_no||item.id),title:"بطاقة بيانات صنف",subtitle:item.item_name||"بيانات الصنف",content});
  }catch(error){showToast(error.message||"تعذر إنشاء تقرير PDF.");}
