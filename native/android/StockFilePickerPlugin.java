@@ -1,6 +1,9 @@
 package com.husam.stock;
 
 import android.app.Activity;
+import android.content.Context;
+import android.print.PrintAttributes;
+import android.print.PrintManager;
 import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
@@ -26,6 +29,38 @@ import java.util.UUID;
 
 @CapacitorPlugin(name = "StockFilePicker")
 public class StockFilePickerPlugin extends Plugin {
+
+    @PluginMethod
+    public void printPdf(PluginCall call) {
+        Activity activity = getActivity();
+        if (activity == null) {
+            call.reject("تعذر الوصول إلى نافذة التطبيق لطباعة PDF.");
+            return;
+        }
+        String name = call.getString("name", "Stock-Report");
+        boolean landscape = call.getBoolean("landscape", false);
+        activity.runOnUiThread(() -> {
+            try {
+                PrintManager printManager = (PrintManager) activity.getSystemService(Context.PRINT_SERVICE);
+                if (printManager == null) throw new IllegalStateException("خدمة الطباعة غير متاحة على هذا الجهاز.");
+                PrintAttributes.MediaSize mediaSize = landscape
+                    ? PrintAttributes.MediaSize.ISO_A4.asLandscape()
+                    : PrintAttributes.MediaSize.ISO_A4;
+                PrintAttributes attributes = new PrintAttributes.Builder()
+                    .setMediaSize(mediaSize)
+                    .setResolution(new PrintAttributes.Resolution("stock_pdf", "Stock PDF", 300, 300))
+                    .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+                    .build();
+                printManager.print(name, getBridge().getWebView().createPrintDocumentAdapter(name), attributes);
+                JSObject result = new JSObject();
+                result.put("started", true);
+                call.resolve(result);
+            } catch (Exception e) {
+                call.reject(e.getMessage() == null ? "تعذر فتح نافذة تصدير PDF." : e.getMessage(), e);
+            }
+        });
+    }
+
     @PluginMethod
     public void pickExcelFile(PluginCall call) {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
