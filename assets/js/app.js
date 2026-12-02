@@ -145,7 +145,9 @@ async function exportPdfDocument({name,title,subtitle,content,landscape=false}){
  ].join("");
  if(isNativeApp&&Capacitor.getPlatform()==="android"){
   if(typeof StockFilePicker.printPdf!=="function")throw new Error("ميزة طباعة PDF غير متوفرة في نسخة التطبيق الحالية. ثبّت آخر APK.");
-  await StockFilePicker.printPdf({name,landscape});
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  const result=await StockFilePicker.printPdf({name,landscape});
+  if(!result?.started)throw new Error("لم تبدأ خدمة الطباعة. تحقق من توفر خدمة الطباعة في Android ثم أعد المحاولة.");
  }else window.print();
 }
 function pdfSummaryCards(entries){
