@@ -860,3 +860,15 @@ button:focus:not(:focus-visible),a:focus:not(:focus-visible),[role="button"]:foc
 .item-search-area .search-controls{margin:0}
 .item-search-area .search-meta{min-height:0;margin:5px 2px 0;font-size:12px;color:#647287}
 .item-search-area .search-meta:empty{display:none}
+
+/* PDF export controls */
+.pdf-export-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:7px 12px;border:1px solid #d5dce6;border-radius:10px;background:#fff;color:#243650;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 2px 7px rgba(18,34,56,.06);white-space:nowrap}
+.pdf-export-btn svg{width:27px;height:27px;flex:none}
+.pdf-export-btn:hover{border-color:#e2231a;background:#fffafa}
+.pdf-export-btn:disabled{opacity:.6;cursor:wait}
+.analysis-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.filtered-items-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.filtered-items-head .pdf-export-btn{margin-inline-start:auto}
+.pdf-page-actions{display:flex;justify-content:flex-start;margin:0 0 9px}
+.pdf-page-actions .pdf-export-btn{min-height:38px}
+@media(max-width:560px){.pdf-export-btn{min-height:39px;padding:6px 9px;font-size:11px}.pdf-export-btn svg{width:24px;height:24px}}
