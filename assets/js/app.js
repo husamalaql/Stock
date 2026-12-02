@@ -110,6 +110,13 @@ function pdfReportHeader(title,subtitle){
  return '<header class="pdf-report-header"><div class="pdf-brand">STOCK</div><div class="pdf-heading"><h1>'+escapeHtml(title)+'</h1><p>'+escapeHtml(subtitle||"تقرير نظام إدارة المخزون")+'</p></div><div class="pdf-date">تاريخ التقرير<br>'+escapeHtml(stamp)+'</div></header>';
 }
 function pdfReportFooter(){return '<footer class="pdf-report-footer"><span>Stock · تقرير آلي من قاعدة بيانات المخزون</span><span>سري للاستخدام الداخلي</span></footer>';}
+function pdfExportErrorMessage(error){
+ const message=String(error?.message||error||"");
+ if(/not implemented|not available|plugin.*not found|does not have a method/i.test(message)){
+  return "تصدير PDF يحتاج إلى تحديث التطبيق. افتح الإعدادات ثم تحديث التطبيق وثبّت الإصدار الجديد.";
+ }
+ return message||"تعذر إنشاء تقرير PDF.";
+}
 async function exportPdfDocument({name,title,subtitle,content,landscape=false}){
  let root=$("stock-pdf-report");
  if(!root){root=document.createElement("div");root.id="stock-pdf-report";document.body.appendChild(root);}
@@ -166,7 +173,7 @@ async function exportDashboardPdf(){
   const rows=analysis.nodes.map(n=>[n.name,number(n.items),number(n.quantity),number(n.qty_in),number(n.qty_out),number(n.negative_qty),money(n.total_cost),money(n.total_sale_price),money(n.total_discount_price)]);
   const analysisHtml='<hr class="pdf-divider"><h2 class="pdf-section-title">ثانياً: تقرير الفرز والتصفية</h2><p class="pdf-note">أبعاد الفرز: '+escapeHtml(dimensionText)+' · معايير التصفية: '+escapeHtml(filterText)+'</p>'+pdfTable(["التصنيف","عدد الأصناف","إجمالي الكمية","الداخل","الخارج","السالب","إجمالي التكلفة","قيمة البيع","قيمة التخفيض"],rows);
   await exportPdfDocument({name:"Stock-Inventory-Report",title:"تقرير المخزون",subtitle:"ملخص الجرد العام وتحليل الفرز والتصفية",content:summaryHtml+analysisHtml});
- }catch(error){showToast(error.message||"تعذر إنشاء تقرير PDF.");}
+ }catch(error){showToast(pdfExportErrorMessage(error));}
  finally{if(button){button.disabled=false;button.classList.remove("is-loading");}}
 }
 async function exportItemsPdf(items,heading){
