@@ -856,7 +856,7 @@ button:focus:not(:focus-visible),a:focus:not(:focus-visible),[role="button"]:foc
 .login-body.login-pending .login-simple-form{visibility:hidden}
 
 /* Inline item-page search controls */
-.item-search-area{margin:0 0 22px !important;padding:10px;border:1.5px solid #aebaca;border-radius:12px;background:#fff}
+.item-search-area{margin:0 0 10px !important;padding:0;border:0;border-radius:0;background:transparent}
 .item-search-area .search-controls{margin:0}
 .item-search-area .search-meta{min-height:0;margin:5px 2px 0;font-size:12px;color:#647287}
 .item-search-area .search-meta:empty{display:none}
