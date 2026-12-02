@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.content.Context;
 import android.print.PrintAttributes;
 import android.print.PrintManager;
+import android.print.PrintJob;
+import android.webkit.WebView;
 import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
@@ -46,14 +48,19 @@ public class StockFilePickerPlugin extends Plugin {
                 PrintAttributes.MediaSize mediaSize = landscape
                     ? PrintAttributes.MediaSize.ISO_A4.asLandscape()
                     : PrintAttributes.MediaSize.ISO_A4;
+                WebView webView = getBridge() == null ? null : getBridge().getWebView();
+                if (webView == null) throw new IllegalStateException("تعذر تجهيز صفحة التقرير للطباعة.");
                 PrintAttributes attributes = new PrintAttributes.Builder()
                     .setMediaSize(mediaSize)
                     .setResolution(new PrintAttributes.Resolution("stock_pdf", "Stock PDF", 300, 300))
-                    .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+                    .setMinMargins(new PrintAttributes.Margins(250, 250, 250, 250))
+                    .setColorMode(PrintAttributes.COLOR_MODE_COLOR)
                     .build();
-                printManager.print(name, getBridge().getWebView().createPrintDocumentAdapter(name), attributes);
+                PrintJob job = printManager.print(name, webView.createPrintDocumentAdapter(name), attributes);
+                if (job == null) throw new IllegalStateException("لم يتمكن Android من بدء مهمة PDF. تحقق من خدمة الطباعة.");
                 JSObject result = new JSObject();
                 result.put("started", true);
+                result.put("jobId", job.getId().toString());
                 call.resolve(result);
             } catch (Exception e) {
                 call.reject(e.getMessage() == null ? "تعذر فتح نافذة تصدير PDF." : e.getMessage(), e);
