@@ -5,11 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#101827">
 <title>Stock | الصنف</title>
-<link rel="stylesheet" href="assets/css/style.css?v=20261202-4">
+<link rel="stylesheet" href="assets/css/style.css?v=20261202-5">
 </head>
 <body data-page="item">
 <header class="topbar compact-topbar item-topbar">
 <strong>الصنف</strong>
+<button type="button" id="item-pdf-btn" class="topbar-pdf-btn hidden" title="تصدير بيانات الصنف PDF" aria-label="تصدير بيانات الصنف PDF"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#e2231a" d="M9 2h15l8 8v27H9z"/><path fill="#fff" d="M24 2v8h8"/><text x="23" y="29" font-size="9" font-weight="900" text-anchor="middle" fill="#fff">PDF</text></svg></button>
 <a class="icon-back" href="dashboard.html" aria-label="تراجع إلى لوحة التحكم" title="تراجع"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18 9 12l6-6M9 12h11"/></svg><span>تراجع</span></a>
 </header>
 <main class="page-wrap item-page">
@@ -19,10 +20,10 @@
 <button id="item-numeric-input-btn" class="numeric-input-btn" type="button" title="إدخال رقم" aria-label="إظهار لوحة الأرقام"><span>1</span><span>2</span><span>3</span><span class="is-highlighted">4</span></button>
 <button id="item-camera-btn" class="camera-btn" type="button" title="تصوير الباركود" aria-label="تصوير الباركود"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h3l1.5-2h7L17 7h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
 </div><div id="item-search-status" class="search-meta" aria-live="polite"></div></section>
-<div class="pdf-page-actions"><button type="button" id="item-pdf-btn" class="pdf-export-btn hidden" title="تصدير بيانات الصنف PDF" aria-label="تصدير بيانات الصنف PDF"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#e2231a" d="M9 2h15l8 8v27H9z"/><path fill="#fff" d="M24 2v8h8"/><text x="23" y="29" font-size="9" font-weight="900" text-anchor="middle" fill="#fff">PDF</text></svg><span>بيانات الصنف PDF</span></button></div>
+
 <div id="item-content"><div class="loading-card"></div></div>
 </main>
 <div class="scanner-modal hidden" id="scanner-modal"><div class="scanner-card"><div class="scanner-head"><p class="eyebrow">قارئ الباركود</p><button id="close-scanner" class="icon-btn" aria-label="إغلاق">×</button></div><video id="scanner-video" playsinline muted></video></div></div>
-<script type="module" src="assets/js/app.js?v=20261202-4"></script>
+<script type="module" src="assets/js/app.js?v=20261202-5"></script>
 </body>
 </html>
