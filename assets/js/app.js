@@ -428,6 +428,30 @@ async function initItem(){
     }
   }
   if(!await ensurePageSession())return;
+  const searchInput=$("item-search-input"),searchStatus=$("item-search-status");
+  let searchTimer=null;
+  async function searchFromItemPage(){
+    const query=searchInput?.value.trim()||"";
+    if(!query){if(searchStatus)searchStatus.textContent="";return;}
+    if(searchStatus)searchStatus.textContent="";
+    try{
+      const result=await api("search",{query});
+      if(result.items.length===1){
+        const foundId=String(result.items[0].id);
+        location.replace("item.html?id="+encodeURIComponent(foundId)+"&from=search");
+      }else if(searchStatus){
+        searchStatus.textContent=result.items.length===0?"لا توجد نتيجة مطابقة.":"توجد "+number(result.items.length)+" أصناف مطابقة؛ أدخل رقم الصنف أو الباركود بصورة أدق.";
+      }
+    }catch(error){if(searchStatus)searchStatus.textContent=error.message||"تعذر البحث.";}
+  }
+  searchInput?.addEventListener("input",()=>{
+    clearTimeout(searchTimer);
+    searchTimer=setTimeout(searchFromItemPage,250);
+  });
+  $("item-numeric-input-btn")?.addEventListener("click",()=>{searchInput?.focus();searchInput?.click();});
+  const camera=$("item-camera-btn");
+  if(camera)camera.id="camera-btn";
+  initScanner(searchInput);
   const id=params.get("id");
   if(!id){$("item-content").innerHTML='<div class="empty-state">لم يتم تحديد الصنف المطلوب.</div>';return;}
   try{
@@ -476,6 +500,11 @@ async function initItem(){
       btn.disabled=true;btn.textContent="جارٍ الحفظ...";
       try{
         await api("update_prices",{id:item.id,sale_price:salePrice,discount_price:discountPrice});
+        if(params.get("from")==="search"){
+          showToast("تم حفظ الأسعار.");
+          location.replace("item.html?id="+encodeURIComponent(item.id)+"&from=search");
+          return;
+        }
         const savedReturn=sessionStorage.getItem("stock_items_return_url");
         const fromItems=params.get("from")==="items"&&savedReturn&&/(^|\/)items\.html(?:\?|$)/.test(savedReturn);
         const referrer=new URL(document.referrer||location.href);
