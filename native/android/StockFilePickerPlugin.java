@@ -53,7 +53,7 @@ public class StockFilePickerPlugin extends Plugin {
                 PrintAttributes attributes = new PrintAttributes.Builder()
                     .setMediaSize(mediaSize)
                     .setResolution(new PrintAttributes.Resolution("stock_pdf", "Stock PDF", 300, 300))
-                    .setMinMargins(new PrintAttributes.Margins(250, 250, 250, 250))
+                    .setMinMargins(new PrintAttributes.Margins(80, 80, 80, 80))
                     .setColorMode(PrintAttributes.COLOR_MODE_COLOR)
                     .build();
                 PrintJob job = printManager.print(name, webView.createPrintDocumentAdapter(name), attributes);
