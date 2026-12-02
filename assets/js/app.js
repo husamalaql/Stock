@@ -90,6 +90,104 @@ function iconSvg(name){
 function statCard(title,value,note,icon){
   return `<article class="stat-card"><div class="stat-top"><span>${title}</span><span class="stat-icon">${iconSvg(icon)}</span></div><div class="stat-value">${value}</div></article>`;
 }
+
+const PDF_FIELD_LABELS=[
+ ["item_no","رقم الصنف"],["barcode","الباركود"],["item_name","اسم الصنف"],
+ ["item_category","الفئة"],["group_name","المجموعة"],["brand","الماركة"],
+ ["item_status","الحالة"],["unit","الوحدة"],["quantity","الكمية"],
+ ["negative_qty","الكمية السالبة"],["qty_in","الكميات الداخلة"],["qty_out","الكميات الخارجة"],
+ ["cost","تكلفة الوحدة"],["total_cost","إجمالي التكلفة"],["sale_price","سعر البيع"],
+ ["total_sale_price","إجمالي سعر البيع"],["discount_price","سعر التخفيض"],
+ ["total_discount_price","إجمالي سعر التخفيض"],["row_no","#"]
+];
+function pdfTable(headers,rows,wide=false){
+ const head="<thead><tr>"+headers.map(h=>"<th>"+escapeHtml(h)+"</th>").join("")+"</tr></thead>";
+ const body="<tbody>"+(rows.length?rows.map(row=>"<tr>"+row.map(v=>"<td>"+escapeHtml(v??"—")+"</td>").join("")+"</tr>").join(""):'<tr><td colspan="'+headers.length+'">لا توجد بيانات.</td></tr>')+"</tbody>";
+ return '<table class="pdf-table'+(wide?' pdf-wide-table':'')+'">'+head+body+'</table>';
+}
+function pdfReportHeader(title,subtitle){
+ const stamp=new Intl.DateTimeFormat("ar-YE",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Aden"}).format(new Date());
+ return '<header class="pdf-report-header"><div class="pdf-brand">STOCK</div><div class="pdf-heading"><h1>'+escapeHtml(title)+'</h1><p>'+escapeHtml(subtitle||"تقرير نظام إدارة المخزون")+'</p></div><div class="pdf-date">تاريخ التقرير<br>'+escapeHtml(stamp)+'</div></header>';
+}
+function pdfReportFooter(){return '<footer class="pdf-report-footer"><span>Stock · تقرير آلي من قاعدة بيانات المخزون</span><span>سري للاستخدام الداخلي</span></footer>';}
+async function exportPdfDocument({name,title,subtitle,content,landscape=false}){
+ let root=$("stock-pdf-report");
+ if(!root){root=document.createElement("div");root.id="stock-pdf-report";document.body.appendChild(root);}
+ root.className=landscape?"pdf-landscape":"pdf-portrait";
+ root.innerHTML=pdfReportHeader(title,subtitle)+content+pdfReportFooter();
+ let style=$("stock-pdf-print-style");
+ if(!style){style=document.createElement("style");style.id="stock-pdf-print-style";document.head.appendChild(style);}
+ style.textContent=[
+ "@page{size:A4 "+(landscape?"landscape":"portrait")+";margin:11mm 10mm 14mm}",
+ "@media screen{#stock-pdf-report{display:none!important}}",
+ "@media print{html,body{background:#fff!important;color:#17243a!important;margin:0!important;padding:0!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}",
+ "body>*:not(#stock-pdf-report){display:none!important}",
+ "#stock-pdf-report{display:block!important;position:static!important;width:100%!important;color:#17243a!important;font-family:Arial,'Noto Naskh Arabic',sans-serif!important;direction:rtl!important;font-size:9pt!important;line-height:1.45!important}",
+ "#stock-pdf-report *{box-sizing:border-box}",
+ ".pdf-report-header{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:2px solid #263d60;padding:0 0 9px;margin:0 0 14px}",
+ ".pdf-brand{font:bold 19pt Arial,sans-serif;letter-spacing:1px;color:#1e3558;border:2px solid #1e3558;border-radius:5px;padding:4px 8px;direction:ltr}",
+ ".pdf-heading{text-align:center;flex:1}.pdf-heading h1{font-size:16pt;margin:0 0 3px;color:#14243d}.pdf-heading p{margin:0;color:#68778c;font-size:8pt}",
+ ".pdf-date{font-size:8pt;color:#59677b;text-align:left;white-space:nowrap}",
+ ".pdf-section-title{font-size:11pt;font-weight:800;color:#1d3558;margin:13px 0 7px;padding:0 0 5px;border-bottom:1px solid #c5cfdd}",
+ ".pdf-summary-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:0 0 12px}",
+ ".pdf-summary-card{border:1px solid #cbd5e1;border-radius:5px;padding:7px 9px;break-inside:avoid}",
+ ".pdf-summary-card span{display:block;font-size:8pt;color:#66758a}.pdf-summary-card strong{display:block;font-size:11pt;color:#172b49;margin-top:2px}",
+ ".pdf-divider{border:0;border-top:2px solid #6c7f98;margin:16px 0 13px}",
+ ".pdf-table{width:100%;border-collapse:collapse;table-layout:auto;font-size:8pt;margin:0 0 10px}",
+ ".pdf-table thead{display:table-header-group}.pdf-table tr{break-inside:avoid;page-break-inside:avoid}",
+ ".pdf-table th{background:#eaf0f7!important;color:#1e3558;font-weight:800}",
+ ".pdf-table th,.pdf-table td{border:1px solid #cbd4e0;padding:5px 6px;text-align:right;vertical-align:middle;white-space:normal;overflow-wrap:anywhere}",
+ ".pdf-table tbody tr:nth-child(even){background:#f7f9fc!important}",
+ ".pdf-wide-table{font-size:6.2pt;table-layout:fixed}.pdf-wide-table th,.pdf-wide-table td{padding:3px 2px;line-height:1.25}",
+ ".pdf-item-table td:first-child{width:34%;font-weight:700;color:#53647b;background:#f5f7fa}",
+ ".pdf-note{font-size:8pt;color:#65748a;margin:5px 0 10px}",
+ ".pdf-report-footer{position:fixed;bottom:-8mm;left:0;right:0;display:flex;justify-content:space-between;border-top:1px solid #cbd4e0;padding-top:4px;color:#7b8797;font-size:7pt}}"
+ ].join("");
+ if(isNativeApp&&Capacitor.getPlatform()==="android"){
+  if(typeof StockFilePicker.printPdf!=="function")throw new Error("ميزة طباعة PDF غير متوفرة في نسخة التطبيق الحالية. ثبّت آخر APK.");
+  await StockFilePicker.printPdf({name,landscape});
+ }else window.print();
+}
+function pdfSummaryCards(entries){
+ return '<div class="pdf-summary-grid">'+entries.map(([label,value])=>'<div class="pdf-summary-card"><span>'+escapeHtml(label)+'</span><strong>'+escapeHtml(value)+'</strong></div>').join("")+'</div>';
+}
+async function exportDashboardPdf(){
+ const button=$("dashboard-pdf-btn");if(button){button.disabled=true;button.classList.add("is-loading");}
+ try{
+  const dimensions=selectedDimensions.concat(selectedFilters.map(f=>f.dimension).filter(k=>!selectedDimensions.includes(k)));
+  const [summary,analysis]=await Promise.all([api("summary"),api("analysis",{dimensions,filters:selectedFilters})]);
+  const s=summary.summary.overall;
+  const entries=[["عدد الأصناف",number(s.items)],["إجمالي الكمية",number(s.quantity)],["إجمالي التكلفة",money(s.total_cost)],["قيمة البيع",money(s.total_sale_price)],["قيمة التخفيض",money(s.total_discount_price)],["الكميات الداخلة",number(s.qty_in)],["الكميات الخارجة",number(s.qty_out)],["الكمية السالبة",number(s.negative_qty)]];
+  const summaryHtml='<h2 class="pdf-section-title">أولاً: تقرير الجرد العام</h2>'+pdfSummaryCards(entries);
+  const dimensionText=dimensions.map(d=>ANALYSIS_DIMENSIONS[d]).join("، ");
+  const filterText=selectedFilters.length?selectedFilters.map(f=>ANALYSIS_DIMENSIONS[f.dimension]+": "+f.value).join("، "):"لا توجد تصفية إضافية";
+  const rows=analysis.nodes.map(n=>[n.name,number(n.items),number(n.quantity),number(n.qty_in),number(n.qty_out),number(n.negative_qty),money(n.total_cost),money(n.total_sale_price),money(n.total_discount_price)]);
+  const analysisHtml='<hr class="pdf-divider"><h2 class="pdf-section-title">ثانياً: تقرير الفرز والتصفية</h2><p class="pdf-note">أبعاد الفرز: '+escapeHtml(dimensionText)+' · معايير التصفية: '+escapeHtml(filterText)+'</p>'+pdfTable(["التصنيف","عدد الأصناف","إجمالي الكمية","الداخل","الخارج","السالب","إجمالي التكلفة","قيمة البيع","قيمة التخفيض"],rows);
+  await exportPdfDocument({name:"Stock-Inventory-Report",title:"تقرير المخزون",subtitle:"ملخص الجرد العام وتحليل الفرز والتصفية",content:summaryHtml+analysisHtml});
+ }catch(error){showToast(error.message||"تعذر إنشاء تقرير PDF.");}
+ finally{if(button){button.disabled=false;button.classList.remove("is-loading");}}
+}
+async function exportItemsPdf(items,heading){
+ const button=$("items-pdf-btn");if(button){button.disabled=true;button.classList.add("is-loading");}
+ try{
+  if(!Array.isArray(items)||!items.length)throw new Error("لا توجد أصناف لتصديرها.");
+  const headers=["#","رقم الصنف","الباركود","اسم الصنف","الفئة","المجموعة","الماركة","الحالة","الوحدة","الكمية","السالب","الداخل","الخارج","تكلفة الوحدة","إجمالي التكلفة","سعر البيع","إجمالي البيع","سعر التخفيض","إجمالي التخفيض"];
+  const rows=items.map((x,i)=>[number(i+1),x.item_no||"—",x.barcode||"—",x.item_name||"—",x.item_category||"—",x.group_name||"—",x.brand||"—",x.item_status||"—",x.unit||"—",number(x.quantity),number(x.negative_qty),number(x.qty_in),number(x.qty_out),money(x.cost),money(x.total_cost),money(x.sale_price),money(x.total_sale_price),money(x.discount_price),money(x.total_discount_price)]);
+  const content='<h2 class="pdf-section-title">بيانات الأصناف</h2><p class="pdf-note">التصنيف: '+escapeHtml(heading||"الأصناف المحددة")+' · عدد السجلات: '+number(items.length)+'</p>'+pdfTable(headers,rows,true);
+  await exportPdfDocument({name:"Stock-Items-Report",title:"تقرير بيانات الأصناف",subtitle:"جدول تفصيلي — كل صنف في صف مستقل",content,landscape:true});
+ }catch(error){showToast(error.message||"تعذر إنشاء تقرير PDF.");}
+ finally{if(button){button.disabled=false;button.classList.remove("is-loading");}}
+}
+async function exportItemPdf(item){
+ const button=$("item-pdf-btn");if(button){button.disabled=true;button.classList.add("is-loading");}
+ try{
+  const rows=PDF_FIELD_LABELS.map(([key,label])=>[label,key==="row_no"?number(item[key]):(["quantity","negative_qty","qty_in","qty_out"].includes(key)?number(item[key]):(["cost","total_cost","sale_price","total_sale_price","discount_price","total_discount_price"].includes(key)?money(item[key]):(item[key]??"—"))]);
+  const content='<h2 class="pdf-section-title">بيانات الصنف</h2>'+pdfTable(["البيان","القيمة"],rows);
+  await exportPdfDocument({name:"Stock-Item-"+String(item.item_no||item.id),title:"بطاقة بيانات صنف",subtitle:item.item_name||"بيانات الصنف",content});
+ }catch(error){showToast(error.message||"تعذر إنشاء تقرير PDF.");}
+ finally{if(button){button.disabled=false;button.classList.remove("is-loading");}}
+}
+
 function reportRows(items){
   if(!items.length)return '<tr><td colspan="9">لا توجد بيانات.</td></tr>';
   const labels=["الاسم","الأصناف","الكمية","الداخل","الخارج","السالب","التكلفة","البيع","التخفيض"];
@@ -210,6 +308,7 @@ function setupAnalysisControls(){
 async function initDashboard(){
  if(!await ensurePageSession())return;
  setupLogout();setupAnalysisControls();
+  $("dashboard-pdf-btn")?.addEventListener("click",exportDashboardPdf);
  const input=$("search-input"),grid=$("results-grid"),status=$("search-status"),count=$("result-count");let timer;
  async function search(){
   const q=input.value.trim();if(!q){grid.innerHTML="";status.textContent="";count.textContent="";return;}
@@ -368,6 +467,8 @@ async function initItems(){
   setupLogout();
   if(!await ensurePageSession())return;
   const host=$("filtered-items-grid"),heading=$("filtered-items-title"),count=$("filtered-items-count");
+  let filteredItemsForPdf=[];
+  $("items-pdf-btn")?.addEventListener("click",()=>exportItemsPdf(filteredItemsForPdf,heading.textContent));
   let filters=[];
   try{
     filters=JSON.parse(new URLSearchParams(location.search).get("filters")||"[]");
@@ -453,9 +554,13 @@ async function initItem(){
   if(camera)camera.id="camera-btn";
   initScanner(searchInput);
   const id=params.get("id");
+   let currentItemForPdf=null;
+   $("item-pdf-btn")?.addEventListener("click",()=>{if(currentItemForPdf)exportItemPdf(currentItemForPdf);});
   if(!id){$("item-content").innerHTML='<div class="empty-state">لم يتم تحديد الصنف المطلوب.</div>';return;}
   try{
     const {item}=await api("item",{id});
+     currentItemForPdf=item;
+     $("item-pdf-btn")?.classList.remove("hidden");
     const fields=[
       ["رقم الصنف",item.item_no,true],["الباركود",item.barcode,true],
       ["المجموعة",item.group_name],["الفئة",item.item_category],
