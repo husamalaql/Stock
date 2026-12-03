@@ -193,35 +193,47 @@ async function exportDashboardPdf(){
  }catch(error){showToast(pdfExportErrorMessage(error));}
  finally{if(button){button.disabled=false;button.classList.remove("is-loading");}}
 }
-async function exportItemsPdf(items,heading){
- const button=$("items-pdf-btn");if(button){button.disabled=true;button.classList.add("is-loading");}
- try{
-  if(!Array.isArray(items)||!items.length)throw new Error("لا توجد أصناف لتصديرها.");
-  const activeDimensions=[...new Set((new URLSearchParams(location.search).get("filters")?JSON.parse(new URLSearchParams(location.search).get("filters")):[]).map(f=>f.dimension))];
-  const columns=[
-   ["#",(x,i)=>number(i+1)],["رقم الصنف",x=>x.item_no||"—"],["الباركود",x=>x.barcode||"—"],
-   ["اسم الصنف",x=>x.item_name||"—"],["المجموعة",x=>x.group_name||"—"],["الماركة",x=>x.brand||"—"],
-   ["الحالة",x=>x.item_status||"—"],["الوحدة",x=>x.unit||"—"],["الكمية",x=>number(x.quantity)],
-   ["السالب",x=>number(x.negative_qty)],["الداخل",x=>number(x.qty_in)],["الخارج",x=>number(x.qty_out)],
-   ["تكلفة الوحدة",x=>pdfMoney(x.cost)],["إجمالي التكلفة",x=>pdfMoney(x.total_cost)],
-   ["سعر البيع",x=>pdfMoney(x.sale_price)],["إجمالي البيع",x=>pdfMoney(x.total_sale_price)],
-   ["سعر التخفيض",x=>pdfMoney(x.discount_price)],["إجمالي التخفيض",x=>pdfMoney(x.total_discount_price)]
-  ];
-  const dimensionToColumn={item_category:"الفئة",group_name:"المجموعة",brand:"الماركة",item_status:"الحالة"};
-  const hiddenColumns=new Set(activeDimensions.map(d=>dimensionToColumn[d]).filter(Boolean));
-  const columnWidths={"#":5,"رقم الصنف":9.5,"الباركود":9.5,"اسم الصنف":23,"المجموعة":13,"الماركة":14,"الحالة":6,"الوحدة":6,"الكمية":6,"السالب":6,"الداخل":6,"الخارج":6,"تكلفة الوحدة":8.5,"إجمالي التكلفة":10.5,"سعر البيع":8.5,"إجمالي البيع":10.5,"سعر التخفيض":8.5,"إجمالي التخفيض":10.5};
-  const visibleColumns=columns.filter(([label])=>!hiddenColumns.has(label));
-  const hiddenWidth=columns.filter(([label])=>hiddenColumns.has(label)).reduce((sum,[label])=>sum+(columnWidths[label]||0),0);
-  const equalShare=visibleColumns.length?hiddenWidth/visibleColumns.length:0;
-  const weights=visibleColumns.map(([label])=>(columnWidths[label]||0)+equalShare);
-  const headers=visibleColumns.map(([label])=>label);
-  const rows=items.map((x,i)=>visibleColumns.map(([,getValue])=>getValue(x,i)));
-  const dimensionNote=activeDimensions.map(d=>ANALYSIS_DIMENSIONS[d]).filter(Boolean).join("، ");
-  const content='<h2 class="pdf-section-title">بيانات الأصناف</h2><p class="pdf-note">التصنيف: '+escapeHtml(heading||"الأصناف المحددة")+(dimensionNote?' · الفرز/التصفية حسب: '+escapeHtml(dimensionNote):'')+' · عدد السجلات: '+number(items.length)+'</p>'+pdfTable(headers,rows,true,{weights});
-  await exportPdfDocument({name:"Stock-Items-Report",title:"تقرير بيانات الأصناف",subtitle:"جدول تفصيلي — كل صنف في صف مستقل",content,landscape:true});
- }catch(error){showToast(error.message||"تعذر إنشاء تقرير PDF.");}
- finally{if(button){button.disabled=false;button.classList.remove("is-loading");}}
-}
+async function exportItemsPdf(items,filters=[]){
+  const button=$("items-pdf-btn");if(button){button.disabled=true;button.classList.add("is-loading");}
+  try{
+   if(!Array.isArray(items)||!items.length)throw new Error("لا توجد أصناف لتصديرها.");
+   const activeDimensions=[...new Set((filters||[]).map(f=>f.dimension))];
+   const columns=[
+    ["#",(x,i)=>number(i+1)],["رقم الصنف",x=>x.item_no||"—"],["الباركود",x=>x.barcode||"—"],
+    ["اسم الصنف",x=>x.item_name||"—"],["المجموعة",x=>x.group_name||"—"],["الماركة",x=>x.brand||"—"],
+    ["الحالة",x=>x.item_status||"—"],["الوحدة",x=>x.unit||"—"],["الكمية",x=>number(x.quantity)],
+    ["السالب",x=>number(x.negative_qty)],["الداخل",x=>number(x.qty_in)],["الخارج",x=>number(x.qty_out)],
+    ["تكلفة الوحدة",x=>pdfMoney(x.cost)],["إجمالي التكلفة",x=>pdfMoney(x.total_cost)],
+    ["سعر البيع",x=>pdfMoney(x.sale_price)],["إجمالي البيع",x=>pdfMoney(x.total_sale_price)],
+    ["سعر التخفيض",x=>pdfMoney(x.discount_price)],["إجمالي التخفيض",x=>pdfMoney(x.total_discount_price)]
+   ];
+   const dimensionToColumn={item_category:"الفئة",group_name:"المجموعة",brand:"الماركة",item_status:"الحالة"};
+   const hiddenColumns=new Set(activeDimensions.map(d=>dimensionToColumn[d]).filter(Boolean));
+   const columnWidths={"#":5,"رقم الصنف":9.5,"الباركود":9.5,"اسم الصنف":23,"المجموعة":13,"الماركة":14,"الحالة":6,"الوحدة":6,"الكمية":6,"السالب":6,"الداخل":6,"الخارج":6,"تكلفة الوحدة":8.5,"إجمالي التكلفة":10.5,"سعر البيع":8.5,"إجمالي البيع":10.5,"سعر التخفيض":8.5,"إجمالي التخفيض":10.5};
+   const visibleColumns=columns.filter(([label])=>!hiddenColumns.has(label));
+   const hiddenWidth=columns.filter(([label])=>hiddenColumns.has(label)).reduce((sum,[label])=>sum+(columnWidths[label]||0),0);
+   const equalShare=visibleColumns.length?hiddenWidth/visibleColumns.length:0;
+   const weights=visibleColumns.map(([label])=>(columnWidths[label]||0)+equalShare);
+   const headers=visibleColumns.map(([label])=>label);
+   const groups=new Map();
+   items.forEach(item=>{
+    const key=String(item.group_name||"بدون مجموعة");
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key).push(item);
+   });
+   const groupPages=[...groups.entries()];
+   const content=groupPages.map(([groupName,groupItems],groupIndex)=>{
+    const rows=groupItems.map((x,i)=>visibleColumns.map(([,getValue])=>getValue(x,i)));
+    const table=pdfTable(headers,rows,true,{weights});
+    return '<section class="pdf-group-page"'+(groupIndex===0?'':' style="break-before:page;page-break-before:always"')+'>'+table+'</section>';
+   }).join("");
+   const labels={item_category:"الفئة",group_name:"المجموعة",brand:"الماركة",item_status:"الحالة"};
+   const details=(filters||[]).map(f=>labels[f.dimension]+": "+f.value);
+   const subtitle="أصناف"+(details.length?" — "+details.join(" — "):"")+" — عدد الصفوف: "+number(items.length);
+   await exportPdfDocument({name:"Stock-Items-Report",title:"تقرير بيانات الأصناف",subtitle,content,landscape:true});
+  }catch(error){showToast(error.message||"تعذر إنشاء تقرير PDF.");}
+  finally{if(button){button.disabled=false;button.classList.remove("is-loading");}}
+ }
 async function exportItemPdf(item){
  const button=$("item-pdf-btn");if(button){button.disabled=true;button.classList.add("is-loading");}
  try{
@@ -512,7 +524,7 @@ async function initItems(){
   if(!await ensurePageSession())return;
   const host=$("filtered-items-grid"),heading=$("filtered-items-title"),count=$("filtered-items-count");
   let filteredItemsForPdf=[];
-  $("items-pdf-btn")?.addEventListener("click",()=>exportItemsPdf(filteredItemsForPdf,heading.textContent));
+  $("items-pdf-btn")?.addEventListener("click",()=>exportItemsPdf(filteredItemsForPdf,filters));
   let filters=[];
   try{
     filters=JSON.parse(new URLSearchParams(location.search).get("filters")||"[]");
