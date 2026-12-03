@@ -157,6 +157,7 @@ async function exportPdfDocument({name,title,subtitle,content,landscape=false}){
  ".pdf-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:0 0 7px}",
  ".pdf-summary-card{border:1px solid #555;border-radius:3px;padding:4px 6px;break-inside:avoid;page-break-inside:avoid}",
  ".pdf-summary-card span{display:block;font-size:14px}.pdf-summary-card strong{display:block;font-size:14px;margin-top:1px}",
+  ".pdf-analysis-group{display:block;width:100%;border:1px solid #333;border-radius:4px;padding:6px 7px;margin:0 0 7px;break-inside:avoid;page-break-inside:avoid}.pdf-analysis-group h3{font-size:15px;font-weight:800;margin:0 0 5px;padding:0 0 3px;border-bottom:1px solid #555}.pdf-analysis-group .pdf-summary-grid{margin:0;grid-template-columns:repeat(4,minmax(0,1fr))}.pdf-analysis-group .pdf-summary-card{border:1px solid #777;padding:4px 5px}",
  ".pdf-divider{border:0;border-top:1px solid #000;margin:8px 0 6px}",
  ".pdf-table{width:100%;border-collapse:collapse;table-layout:auto;font-size:14px;margin:0 0 6px;color:#000}",
  ".pdf-table{border-bottom:1.5px solid #000}.pdf-table thead{display:table-header-group}.pdf-table tr{break-inside:avoid;page-break-inside:avoid}.pdf-table tbody tr:last-child td{border-bottom:1.5px solid #000}",
@@ -187,8 +188,11 @@ async function exportDashboardPdf(){
   const summaryHtml='<h2 class="pdf-section-title">أولاً: تقرير الجرد العام</h2>'+pdfSummaryCards(entries);
   const dimensionText=dimensions.map(d=>ANALYSIS_DIMENSIONS[d]).join("، ");
   const filterText=selectedFilters.length?selectedFilters.map(f=>ANALYSIS_DIMENSIONS[f.dimension]+": "+f.value).join("، "):"لا توجد تصفية إضافية";
-  const rows=analysis.nodes.map(n=>[n.name,number(n.items),number(n.quantity),number(n.qty_in),number(n.qty_out),number(n.negative_qty),pdfMoney(n.total_cost),pdfMoney(n.total_sale_price),pdfMoney(n.total_discount_price)]);
-  const analysisHtml='<hr class="pdf-divider"><h2 class="pdf-section-title">ثانياً: تقرير الفرز والتصفية</h2><p class="pdf-note">أبعاد الفرز: '+escapeHtml(dimensionText)+' · معايير التصفية: '+escapeHtml(filterText)+'</p>'+pdfTable(["التصنيف","عدد الأصناف","إجمالي الكمية","الداخل","الخارج","السالب","إجمالي التكلفة","قيمة البيع","قيمة التخفيض"],rows);
+  const groupCards=analysis.nodes.map(n=>{
+   const metrics=[["عدد الأصناف",number(n.items)],["إجمالي الكمية",number(n.quantity)],["الكميات الداخلة",number(n.qty_in)],["الكميات الخارجة",number(n.qty_out)],["الكمية السالبة",number(n.negative_qty)],["إجمالي التكلفة",pdfMoney(n.total_cost)],["قيمة البيع",pdfMoney(n.total_sale_price)],["قيمة التخفيض",pdfMoney(n.total_discount_price)]];
+   return '<section class="pdf-analysis-group"><h3>'+escapeHtml(n.name||"بدون تصنيف")+'</h3>'+pdfSummaryCards(metrics)+'</section>';
+  }).join("");
+  const analysisHtml='<hr class="pdf-divider"><h2 class="pdf-section-title">ثانياً: تقرير الفرز والتصفية</h2><p class="pdf-note">أبعاد الفرز: '+escapeHtml(dimensionText)+' · معايير التصفية: '+escapeHtml(filterText)+'</p>'+groupCards;
   await exportPdfDocument({name:"Stock-Inventory-Report",title:"تقرير المخزون",subtitle:"ملخص الجرد العام وتحليل الفرز والتصفية",content:summaryHtml+analysisHtml});
  }catch(error){showToast(pdfExportErrorMessage(error));}
  finally{if(button){button.disabled=false;button.classList.remove("is-loading");}}
