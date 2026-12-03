@@ -126,7 +126,7 @@ function pdfTable(headers,rows,wide=false,options={}){
 }
 function pdfReportHeader(title,subtitle){
  const stamp=new Intl.DateTimeFormat("ar-YE",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Aden"}).format(new Date());
- return '<header class="pdf-report-header"><div class="pdf-heading"><h1>'+escapeHtml(title)+'</h1>'+(subtitle===false?'':'<p>'+escapeHtml(subtitle||"تقرير نظام إدارة المخزون")+'</p>')+'</div><div class="pdf-date">تاريخ التقرير<br>'+escapeHtml(stamp)+'</div></header>';
+ return '<header class="pdf-report-header"><div class="pdf-heading"><h1>'+escapeHtml(title)+'</h1>'+(subtitle===false?'':'<p>'+escapeHtml(subtitle||"تقرير نظام إدارة المخزون")+'</p>')+'</div><div class="pdf-date">'+escapeHtml(stamp)+'</div></header>';
 }
 function pdfReportFooter(){return '<footer class="pdf-report-footer"><span class="pdf-page-number"></span></footer>';}
 function pdfExportErrorMessage(error){
@@ -150,9 +150,9 @@ async function exportPdfDocument({name,title,subtitle,content,landscape=false}){
  "body>*:not(#stock-pdf-report){display:none!important}",
  "#stock-pdf-report{display:block!important;position:static!important;width:100%!important;color:#000!important;font-family:Arial,'Noto Naskh Arabic',Tahoma,sans-serif!important;direction:rtl!important;font-size:14px!important;line-height:1.35!important}",
  "#stock-pdf-report *{box-sizing:border-box;color:#000!important}",
- ".pdf-report-header{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid #000;padding:0 0 4px;margin:0 0 6px;break-inside:avoid;page-break-inside:avoid;break-after:avoid-page;page-break-after:avoid}",
- ".pdf-heading{text-align:center;flex:1}.pdf-heading h1{font-size:17px;margin:0 0 2px;font-weight:800}.pdf-heading p{margin:0;font-size:12px}",
- ".pdf-date{font-size:12px;text-align:left;white-space:nowrap}",
+ ".pdf-report-header{display:flex;align-items:center;justify-content:space-between;gap:6px;border-bottom:1px solid #000;padding:0 0 2px;margin:0 0 4px;break-inside:avoid;page-break-inside:avoid;break-after:avoid-page;page-break-after:avoid}",
+ ".pdf-heading{text-align:center;flex:1}.pdf-heading h1{font-size:15px;margin:0 0 1px;font-weight:800}.pdf-heading p{margin:0;font-size:11px}",
+ ".pdf-date{font-size:11px;text-align:left;white-space:nowrap}",
  ".pdf-section-title{font-size:15px;font-weight:800;margin:7px 0 5px;padding:0 0 3px;border-bottom:1px solid #000;break-after:avoid-page;page-break-after:avoid}",
  ".pdf-group-page{display:block;margin:0 0 12px;padding:0;break-inside:auto;page-break-inside:auto}.pdf-items-group-heading{font-size:15px;font-weight:800;text-align:center;margin:0 0 6px;padding:0 0 4px;border-bottom:1px solid #000;break-after:avoid-page;page-break-after:avoid}",
  ".pdf-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:0 0 7px}",
