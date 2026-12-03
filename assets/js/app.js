@@ -217,21 +217,24 @@ async function exportItemsPdf(items,filters=[]){
    const equalShare=visibleColumns.length?hiddenWidth/visibleColumns.length:0;
    const weights=visibleColumns.map(([label])=>(columnWidths[label]||0)+equalShare);
    const headers=visibleColumns.map(([label])=>label);
+   const groupingFields=[
+    ["item_category","الفئة"],["item_status","الحالة"],["group_name","المجموعة"],["brand","الماركة"]
+   ];
    const groups=new Map();
    items.forEach(item=>{
-    const key=String(item.group_name||"بدون مجموعة");
-    if(!groups.has(key))groups.set(key,[]);
-    groups.get(key).push(item);
+    const values=groupingFields.map(([field])=>String(item[field]??"").trim()||"غير محدد");
+    const key=JSON.stringify(values);
+    if(!groups.has(key))groups.set(key,{values,items:[]});
+    groups.get(key).items.push(item);
    });
-   const groupPages=[...groups.entries()];
-   const content=groupPages.map(([groupName,groupItems],groupIndex)=>{
+   const groupPages=[...groups.values()];
+   const content=groupPages.map(({values,items:groupItems},groupIndex)=>{
+    const heading=values.filter(value=>value!=="غير محدد").join(" - ")||"غير محدد";
     const rows=groupItems.map((x,i)=>visibleColumns.map(([,getValue])=>getValue(x,i)));
     const table=pdfTable(headers,rows,true,{weights});
-    return '<section class="pdf-group-page"'+(groupIndex===0?'':' style="break-before:page;page-break-before:always"')+'>'+table+'</section>';
+    return '<section class="pdf-group-page"'+(groupIndex===0?'':' style="break-before:page;page-break-before:always"')+'><h2 class="pdf-items-group-heading">'+escapeHtml(heading)+'</h2>'+table+'</section>';
    }).join("");
-   const labels={item_category:"الفئة",group_name:"المجموعة",brand:"الماركة",item_status:"الحالة"};
-   const details=(filters||[]).map(f=>labels[f.dimension]+": "+f.value);
-   const subtitle="أصناف"+(details.length?" — "+details.join(" — "):"")+" — عدد الصفوف: "+number(items.length);
+   const subtitle="عدد الصفوف: "+number(items.length);
    await exportPdfDocument({name:"Stock-Items-Report",title:"تقرير بيانات الأصناف",subtitle,content,landscape:true});
   }catch(error){showToast(error.message||"تعذر إنشاء تقرير PDF.");}
   finally{if(button){button.disabled=false;button.classList.remove("is-loading");}}
