@@ -97,9 +97,9 @@ const PDF_FIELD_LABELS=[
  ["item_category","الفئة"],["group_name","المجموعة"],["brand","الماركة"],
  ["item_status","الحالة"],["unit","الوحدة"],["quantity","الكمية"],
  ["negative_qty","الكمية السالبة"],["qty_in","الكميات الداخلة"],["qty_out","الكميات الخارجة"],
- ["cost","تكلفة الوحدة"],["total_cost","إجمالي التكلفة"],["sale_price","سعر البيع"],
- ["total_sale_price","إجمالي سعر البيع"],["discount_price","سعر التخفيض"],
- ["total_discount_price","إجمالي سعر التخفيض"],["row_no","#"]
+ ["cost","التكلفة"],["total_cost","اج التكلفة"],["sale_price","البيع"],
+ ["total_sale_price","اج البيع"],["discount_price","التخفيض"],
+ ["total_discount_price","اج التخفيض"],["row_no","#"]
 ];
 function pdfTable(headers,rows,wide=false,options={}){
  let colgroup="",hiddenIndexes=new Set(options.hiddenIndexes||[]);
