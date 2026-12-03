@@ -209,11 +209,15 @@ async function exportItemsPdf(items,heading){
   ];
   const dimensionToColumn={item_category:"الفئة",group_name:"المجموعة",brand:"الماركة",item_status:"الحالة"};
   const hiddenColumns=new Set(activeDimensions.map(d=>dimensionToColumn[d]).filter(Boolean));
+  const columnWidths={"#":4,"رقم الصنف":10,"الباركود":10,"اسم الصنف":16,"المجموعة":12,"الماركة":12,"الحالة":6,"الوحدة":6,"الكمية":6,"السالب":6,"الداخل":6,"الخارج":6,"تكلفة الوحدة":9,"إجمالي التكلفة":11,"سعر البيع":9,"إجمالي البيع":11,"سعر التخفيض":9,"إجمالي التخفيض":11};
   const visibleColumns=columns.filter(([label])=>!hiddenColumns.has(label));
+  const hiddenWidth=columns.filter(([label])=>hiddenColumns.has(label)).reduce((sum,[label])=>sum+(columnWidths[label]||0),0);
+  const equalShare=visibleColumns.length?hiddenWidth/visibleColumns.length:0;
+  const weights=visibleColumns.map(([label])=>(columnWidths[label]||0)+equalShare);
   const headers=visibleColumns.map(([label])=>label);
   const rows=items.map((x,i)=>visibleColumns.map(([,getValue])=>getValue(x,i)));
   const dimensionNote=activeDimensions.map(d=>ANALYSIS_DIMENSIONS[d]).filter(Boolean).join("، ");
-  const content='<h2 class="pdf-section-title">بيانات الأصناف</h2><p class="pdf-note">التصنيف: '+escapeHtml(heading||"الأصناف المحددة")+(dimensionNote?' · الفرز/التصفية حسب: '+escapeHtml(dimensionNote):'')+' · عدد السجلات: '+number(items.length)+'</p>'+pdfTable(headers,rows,true);
+  const content='<h2 class="pdf-section-title">بيانات الأصناف</h2><p class="pdf-note">التصنيف: '+escapeHtml(heading||"الأصناف المحددة")+(dimensionNote?' · الفرز/التصفية حسب: '+escapeHtml(dimensionNote):'')+' · عدد السجلات: '+number(items.length)+'</p>'+pdfTable(headers,rows,true,{weights});
   await exportPdfDocument({name:"Stock-Items-Report",title:"تقرير بيانات الأصناف",subtitle:"جدول تفصيلي — كل صنف في صف مستقل",content,landscape:true});
  }catch(error){showToast(error.message||"تعذر إنشاء تقرير PDF.");}
  finally{if(button){button.disabled=false;button.classList.remove("is-loading");}}
