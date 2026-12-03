@@ -185,8 +185,8 @@ function paginatePdfPages(root,landscape){
     const row=sourceRow.cloneNode(true);current.tbody.appendChild(row);
     if(overflow()){
      row.remove();
-     if(rowsOnPage===0 && body.children.length>1){
-      current.section.remove();startPage(false);current=makeGroup(body);
+     if(rowsOnPage===0 && body.children.length===2 && body.firstElementChild?.classList.contains("pdf-report-header")){
+      current.section.remove();page.remove();pages.pop();startPage(true);current=makeGroup(body);
      }else{
       startPage(false);current=makeGroup(body);
      }
@@ -254,6 +254,15 @@ async function exportPdfDocument({name,title,subtitle,content,landscape=false}){
  style.textContent=[
  "@page{size:A4 "+(landscape?"landscape":"portrait")+";margin:7mm 6mm 9mm}",
  "@media screen{#stock-pdf-report{display:none!important}}",
+ "#stock-pdf-report.pdf-paginating{font-family:Arial,'Noto Naskh Arabic',Tahoma,sans-serif!important;font-size:14px!important;line-height:1.35!important;direction:rtl!important;color:#000!important}",
+ "#stock-pdf-report.pdf-paginating .pdf-report-header{display:flex;align-items:center;justify-content:space-between;gap:6px;border-bottom:1px solid #000;padding:0 0 2px;margin:0 0 4px}",
+ "#stock-pdf-report.pdf-paginating .pdf-heading{text-align:center;flex:1}#stock-pdf-report.pdf-paginating .pdf-heading h1{font-size:15px;margin:0 0 1px;font-weight:800}#stock-pdf-report.pdf-paginating .pdf-heading p{margin:0;font-size:11px}",
+ "#stock-pdf-report.pdf-paginating .pdf-items-group-heading{font-size:15px;font-weight:800;text-align:center;margin:0 0 6px;padding:0 0 4px;border-bottom:1px solid #000}",
+ "#stock-pdf-report.pdf-paginating .pdf-table{width:100%;border-collapse:collapse;table-layout:auto;font-size:14px;margin:0 0 6px}",
+ "#stock-pdf-report.pdf-paginating .pdf-table th,#stock-pdf-report.pdf-paginating .pdf-table td{border:1px solid #555;padding:3px 4px;text-align:right;vertical-align:middle;white-space:normal;overflow-wrap:anywhere}",
+ "#stock-pdf-report.pdf-paginating .pdf-wide-table{font-size:12px;table-layout:fixed}#stock-pdf-report.pdf-paginating .pdf-wide-table th,#stock-pdf-report.pdf-paginating .pdf-wide-table td{padding:2px 2px;line-height:1.25;word-break:normal}",
+ "#stock-pdf-report.pdf-paginating .pdf-analysis-group{display:block;width:100%;border:1px solid #333;border-radius:4px;padding:5px 6px;margin:0 0 7px}",
+ "#stock-pdf-report.pdf-paginating .pdf-section-title{font-size:15px;font-weight:800;margin:7px 0 5px;padding:0 0 3px;border-bottom:1px solid #000}",
  "@media print{html,body{background:#fff!important;color:#000!important;margin:0!important;padding:0!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}",
  "body>*:not(#stock-pdf-report){display:none!important}",
  "#stock-pdf-report{display:block!important;position:static!important;width:100%!important;color:#000!important;font-family:Arial,'Noto Naskh Arabic',Tahoma,sans-serif!important;direction:rtl!important;font-size:14px!important;line-height:1.35!important}",
