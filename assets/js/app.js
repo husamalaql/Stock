@@ -195,9 +195,8 @@ function paginatePdfPages(root,landscape){
    }
   }
  }else{
-  let currentTable=null;
-  const createTablePage=(sourceTable)=>{
-   startPage(false);
+  let pendingHeading=null;
+  const makeTableBody=(sourceTable)=>{
    const table=sourceTable.cloneNode(false);
    const colgroup=sourceTable.querySelector("colgroup"),thead=sourceTable.querySelector("thead");
    if(colgroup)table.appendChild(colgroup.cloneNode(true));
@@ -205,25 +204,34 @@ function paginatePdfPages(root,landscape){
    const tbody=document.createElement("tbody");table.appendChild(tbody);body.appendChild(table);
    return tbody;
   };
-  for(const sourceNode of contentNodes){
+  const startTablePage=(sourceTable,heading)=>{
+   startPage(false);
+   if(heading)body.appendChild(heading.cloneNode(true));
+   return makeTableBody(sourceTable);
+  };
+  for(let index=0;index<contentNodes.length;index++){
+   const sourceNode=contentNodes[index];
+   if(sourceNode.tagName==="H2"&&contentNodes[index+1]?.tagName==="TABLE"){
+    const heading=sourceNode.cloneNode(true);body.appendChild(heading);pendingHeading=sourceNode;continue;
+   }
    if(sourceNode.tagName==="TABLE"){
     const sourceRows=[...sourceNode.querySelectorAll("tbody tr")];
-    let targetBody=null;
-    const ensureTable=()=>{if(!targetBody) {
-      const table=sourceNode.cloneNode(false);
-      const colgroup=sourceNode.querySelector("colgroup"),thead=sourceNode.querySelector("thead");
-      if(colgroup)table.appendChild(colgroup.cloneNode(true));
-      if(thead)table.appendChild(thead.cloneNode(true));
-      targetBody=document.createElement("tbody");table.appendChild(targetBody);body.appendChild(table);
-    }};
-    ensureTable();
+    let targetBody=makeTableBody(sourceNode);
     for(const sourceRow of sourceRows){
      const row=sourceRow.cloneNode(true);targetBody.appendChild(row);
      if(overflow()){
-      row.remove();targetBody=createTablePage(sourceNode);targetBody.appendChild(sourceRow.cloneNode(true));
+      row.remove();
+      const hasRows=targetBody.children.length>0;
+      if(!hasRows&&pendingHeading){
+       const table=targetBody.parentElement;table.remove();
+       const headingInPage=[...body.children].find(el=>el.tagName==="H2"&&el.textContent===pendingHeading.textContent);
+       if(headingInPage)headingInPage.remove();
+      }
+      targetBody=startTablePage(sourceNode,pendingHeading);
+      targetBody.appendChild(sourceRow.cloneNode(true));
      }
     }
-    targetBody=null;currentTable=null;
+    pendingHeading=null;
    }else{
     const clone=sourceNode.cloneNode(true);body.appendChild(clone);
     if(overflow()){
