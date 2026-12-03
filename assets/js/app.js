@@ -209,7 +209,7 @@ async function exportItemsPdf(items,heading){
   ];
   const dimensionToColumn={item_category:"الفئة",group_name:"المجموعة",brand:"الماركة",item_status:"الحالة"};
   const hiddenColumns=new Set(activeDimensions.map(d=>dimensionToColumn[d]).filter(Boolean));
-  const columnWidths={"#":4,"رقم الصنف":10,"الباركود":10,"اسم الصنف":16,"المجموعة":12,"الماركة":12,"الحالة":6,"الوحدة":6,"الكمية":6,"السالب":6,"الداخل":6,"الخارج":6,"تكلفة الوحدة":9,"إجمالي التكلفة":11,"سعر البيع":9,"إجمالي البيع":11,"سعر التخفيض":9,"إجمالي التخفيض":11};
+  const columnWidths={"#":5,"رقم الصنف":9.5,"الباركود":9.5,"اسم الصنف":18,"المجموعة":12,"الماركة":13,"الحالة":6,"الوحدة":6,"الكمية":6,"السالب":6,"الداخل":6,"الخارج":6,"تكلفة الوحدة":8.5,"إجمالي التكلفة":10.5,"سعر البيع":8.5,"إجمالي البيع":10.5,"سعر التخفيض":8.5,"إجمالي التخفيض":10.5};
   const visibleColumns=columns.filter(([label])=>!hiddenColumns.has(label));
   const hiddenWidth=columns.filter(([label])=>hiddenColumns.has(label)).reduce((sum,[label])=>sum+(columnWidths[label]||0),0);
   const equalShare=visibleColumns.length?hiddenWidth/visibleColumns.length:0;
