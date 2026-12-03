@@ -325,11 +325,11 @@ async function exportItemsPdf(items,filters=[]){
     ["#",(x,i)=>number(i+1)],["رقم الصنف",x=>x.item_no||"—"],["الباركود",x=>x.barcode||"—"],
     ["اسم الصنف",x=>x.item_name||"—"],["الوحدة",x=>x.unit||"—"],["الكمية",x=>number(x.quantity)],
     ["السالب",x=>number(x.negative_qty)],["الداخل",x=>number(x.qty_in)],["الخارج",x=>number(x.qty_out)],
-    ["تكلفة الوحدة",x=>pdfMoney(x.cost)],["إجمالي التكلفة",x=>pdfMoney(x.total_cost)],
-    ["سعر البيع",x=>pdfMoney(x.sale_price)],["إجمالي البيع",x=>pdfMoney(x.total_sale_price)],
-    ["سعر التخفيض",x=>pdfMoney(x.discount_price)],["إجمالي التخفيض",x=>pdfMoney(x.total_discount_price)]
+    ["التكلفة",x=>pdfMoney(x.cost)],["اج التكلفة",x=>pdfMoney(x.total_cost)],
+    ["البيع",x=>pdfMoney(x.sale_price)],["اج البيع",x=>pdfMoney(x.total_sale_price)],
+    ["التخفيض",x=>pdfMoney(x.discount_price)],["اج التخفيض",x=>pdfMoney(x.total_discount_price)]
    ];
-   const columnWidths={"#":5,"رقم الصنف":9.5,"الباركود":9.5,"اسم الصنف":30,"الوحدة":6,"الكمية":6,"السالب":6,"الداخل":6,"الخارج":6,"تكلفة الوحدة":8.5,"إجمالي التكلفة":10.5,"سعر البيع":8.5,"إجمالي البيع":10.5,"سعر التخفيض":8.5,"إجمالي التخفيض":10.5};
+   const columnWidths={"#":5,"رقم الصنف":9.5,"الباركود":9.5,"اسم الصنف":30,"الوحدة":6,"الكمية":6,"السالب":6,"الداخل":6,"الخارج":6,"التكلفة":8.5,"اج التكلفة":10.5,"البيع":8.5,"اج البيع":10.5,"التخفيض":8.5,"اج التخفيض":10.5};
    const visibleColumns=columns;
    const weights=visibleColumns.map(([label])=>columnWidths[label]||0);
    const headers=visibleColumns.map(([label])=>label);
