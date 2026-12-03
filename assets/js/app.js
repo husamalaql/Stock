@@ -154,6 +154,7 @@ async function exportPdfDocument({name,title,subtitle,content,landscape=false}){
  ".pdf-heading{text-align:center;flex:1}.pdf-heading h1{font-size:17px;margin:0 0 2px;font-weight:800}.pdf-heading p{margin:0;font-size:12px}",
  ".pdf-date{font-size:12px;text-align:left;white-space:nowrap}",
  ".pdf-section-title{font-size:15px;font-weight:800;margin:7px 0 5px;padding:0 0 3px;border-bottom:1px solid #000;break-after:avoid-page;page-break-after:avoid}",
+ ".pdf-items-group-heading{font-size:15px;font-weight:800;text-align:center;margin:0 0 6px;padding:0 0 4px;border-bottom:1px solid #000;break-after:avoid-page;page-break-after:avoid}",
  ".pdf-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:0 0 7px}",
  ".pdf-summary-card{border:1px solid #555;border-radius:3px;padding:4px 6px;break-inside:avoid;page-break-inside:avoid}",
  ".pdf-summary-card span{display:block;font-size:14px}.pdf-summary-card strong{display:block;font-size:14px;margin-top:1px}",
