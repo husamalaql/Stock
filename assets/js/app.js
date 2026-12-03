@@ -126,7 +126,7 @@ function pdfTable(headers,rows,wide=false,options={}){
 }
 function pdfReportHeader(title,subtitle){
  const stamp=new Intl.DateTimeFormat("ar-YE",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Aden"}).format(new Date());
- return '<header class="pdf-report-header"><div class="pdf-heading"><h1>'+escapeHtml(title)+'</h1><p>'+escapeHtml(subtitle||"تقرير نظام إدارة المخزون")+'</p></div><div class="pdf-date">تاريخ التقرير<br>'+escapeHtml(stamp)+'</div></header>';
+ return '<header class="pdf-report-header"><div class="pdf-heading"><h1>'+escapeHtml(title)+'</h1>'+(subtitle===false?'':'<p>'+escapeHtml(subtitle||"تقرير نظام إدارة المخزون")+'</p>')+'</div><div class="pdf-date">تاريخ التقرير<br>'+escapeHtml(stamp)+'</div></header>';
 }
 function pdfReportFooter(){return '<footer class="pdf-report-footer"><span class="pdf-page-number"></span></footer>';}
 function pdfExportErrorMessage(error){
@@ -200,23 +200,17 @@ async function exportItemsPdf(items,filters=[]){
   const button=$("items-pdf-btn");if(button){button.disabled=true;button.classList.add("is-loading");}
   try{
    if(!Array.isArray(items)||!items.length)throw new Error("لا توجد أصناف لتصديرها.");
-   const activeDimensions=[...new Set((filters||[]).map(f=>f.dimension))];
    const columns=[
     ["#",(x,i)=>number(i+1)],["رقم الصنف",x=>x.item_no||"—"],["الباركود",x=>x.barcode||"—"],
-    ["اسم الصنف",x=>x.item_name||"—"],["المجموعة",x=>x.group_name||"—"],["الماركة",x=>x.brand||"—"],
-    ["الحالة",x=>x.item_status||"—"],["الوحدة",x=>x.unit||"—"],["الكمية",x=>number(x.quantity)],
+    ["اسم الصنف",x=>x.item_name||"—"],["الوحدة",x=>x.unit||"—"],["الكمية",x=>number(x.quantity)],
     ["السالب",x=>number(x.negative_qty)],["الداخل",x=>number(x.qty_in)],["الخارج",x=>number(x.qty_out)],
     ["تكلفة الوحدة",x=>pdfMoney(x.cost)],["إجمالي التكلفة",x=>pdfMoney(x.total_cost)],
     ["سعر البيع",x=>pdfMoney(x.sale_price)],["إجمالي البيع",x=>pdfMoney(x.total_sale_price)],
     ["سعر التخفيض",x=>pdfMoney(x.discount_price)],["إجمالي التخفيض",x=>pdfMoney(x.total_discount_price)]
    ];
-   const dimensionToColumn={item_category:"الفئة",group_name:"المجموعة",brand:"الماركة",item_status:"الحالة"};
-   const hiddenColumns=new Set(activeDimensions.map(d=>dimensionToColumn[d]).filter(Boolean));
-   const columnWidths={"#":5,"رقم الصنف":9.5,"الباركود":9.5,"اسم الصنف":23,"المجموعة":13,"الماركة":14,"الحالة":6,"الوحدة":6,"الكمية":6,"السالب":6,"الداخل":6,"الخارج":6,"تكلفة الوحدة":8.5,"إجمالي التكلفة":10.5,"سعر البيع":8.5,"إجمالي البيع":10.5,"سعر التخفيض":8.5,"إجمالي التخفيض":10.5};
-   const visibleColumns=columns.filter(([label])=>!hiddenColumns.has(label));
-   const hiddenWidth=columns.filter(([label])=>hiddenColumns.has(label)).reduce((sum,[label])=>sum+(columnWidths[label]||0),0);
-   const equalShare=visibleColumns.length?hiddenWidth/visibleColumns.length:0;
-   const weights=visibleColumns.map(([label])=>(columnWidths[label]||0)+equalShare);
+   const columnWidths={"#":5,"رقم الصنف":9.5,"الباركود":9.5,"اسم الصنف":30,"الوحدة":6,"الكمية":6,"السالب":6,"الداخل":6,"الخارج":6,"تكلفة الوحدة":8.5,"إجمالي التكلفة":10.5,"سعر البيع":8.5,"إجمالي البيع":10.5,"سعر التخفيض":8.5,"إجمالي التخفيض":10.5};
+   const visibleColumns=columns;
+   const weights=visibleColumns.map(([label])=>columnWidths[label]||0);
    const headers=visibleColumns.map(([label])=>label);
    const groupingFields=[
     ["item_category","الفئة"],["item_status","الحالة"],["group_name","المجموعة"],["brand","الماركة"]
@@ -230,13 +224,12 @@ async function exportItemsPdf(items,filters=[]){
    });
    const groupPages=[...groups.values()];
    const content=groupPages.map(({values,items:groupItems},groupIndex)=>{
-    const heading=values.filter(value=>value!=="غير محدد").join(" - ")||"غير محدد";
+    const heading=(values.filter(value=>value!=="غير محدد").join(" - ")||"غير محدد")+" - "+number(groupItems.length)+" صف";
     const rows=groupItems.map((x,i)=>visibleColumns.map(([,getValue])=>getValue(x,i)));
     const table=pdfTable(headers,rows,true,{weights});
-    return '<section class="pdf-group-page"'+(groupIndex===0?'':' style="break-before:page;page-break-before:always"')+'><h2 class="pdf-items-group-heading">'+escapeHtml(heading)+'</h2>'+table+'</section>';
+    return '<section class="pdf-group-page"><h2 class="pdf-items-group-heading">'+escapeHtml(heading)+'</h2>'+table+'</section>';
    }).join("");
-   const subtitle="عدد الصفوف: "+number(items.length);
-   await exportPdfDocument({name:"Stock-Items-Report",title:"تقرير بيانات الأصناف",subtitle,content,landscape:true});
+   await exportPdfDocument({name:"Stock-Items-Report",title:"تقرير بيانات الأصناف",subtitle:false,content,landscape:true});
   }catch(error){showToast(error.message||"تعذر إنشاء تقرير PDF.");}
   finally{if(button){button.disabled=false;button.classList.remove("is-loading");}}
  }
