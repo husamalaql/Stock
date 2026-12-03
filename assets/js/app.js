@@ -6,7 +6,7 @@ const StockFilePicker = registerPlugin("StockFilePicker");
 
 const $ = (id) => document.getElementById(id);
 const money = (v) => new Intl.NumberFormat("en-US",{maximumFractionDigits:2}).format(Number(v||0)) + " ر.ي";
-const pdfMoney = (v) => new Intl.NumberFormat("en-US",{maximumFractionDigits:2}).format(Number(v||0));
+const pdfMoney = (v) => new Intl.NumberFormat("en-US",{maximumFractionDigits:0}).format(Math.round(Number(v)||0));
 const number = (v) => new Intl.NumberFormat("en-US",{maximumFractionDigits:0}).format(Number(v||0));
 const token=()=>sessionStorage.getItem("stock_session")||"";
 async function api(action,payload={}){await initLocalStock();return localStockApi(action,{...payload,sessionId:token()});}
@@ -165,7 +165,7 @@ async function exportPdfDocument({name,title,subtitle,content,landscape=false}){
  ".pdf-wide-table{font-size:12px;table-layout:fixed;border-bottom:1.5px solid #000}.pdf-wide-table th,.pdf-wide-table td{padding:2px 2px;line-height:1.25;word-break:normal}.pdf-wide-table tbody tr:last-child td{border-bottom:1.5px solid #000}.pdf-wide-table th{white-space:normal}.pdf-wide-table td{overflow-wrap:anywhere}.pdf-wide-table .pdf-hidden-column{visibility:hidden!important;border-color:transparent!important;background:transparent!important;padding:0!important}",
  ".pdf-item-table td:first-child{width:34%;font-weight:700;background:#eee}",
  ".pdf-note{font-size:12px;margin:3px 0 5px;color:#000!important}",
- ".pdf-report-footer{position:fixed;bottom:0;left:0;right:0;height:3mm;border-top:1px solid #000;text-align:center;padding:0;margin:0;font-size:14px;line-height:2.5mm;color:#000!important;break-inside:avoid;page-break-inside:avoid}.pdf-page-number:after{content:counter(page)}}"
+ ".pdf-report-footer{position:fixed;bottom:0;left:0;right:0;height:3mm;border-top:1px solid #000;text-align:center;padding:0;margin:0;font-size:0;line-height:0;color:#000!important;break-inside:avoid;page-break-inside:avoid}.pdf-page-number{display:none!important}}"
  ].join("");
  if(isNativeApp&&Capacitor.getPlatform()==="android"){
   if(typeof StockFilePicker.printPdf!=="function")throw new Error("ميزة طباعة PDF غير متوفرة في نسخة التطبيق الحالية. ثبّت آخر APK.");
@@ -209,7 +209,7 @@ async function exportItemsPdf(items,heading){
   ];
   const dimensionToColumn={item_category:"الفئة",group_name:"المجموعة",brand:"الماركة",item_status:"الحالة"};
   const hiddenColumns=new Set(activeDimensions.map(d=>dimensionToColumn[d]).filter(Boolean));
-  const columnWidths={"#":5,"رقم الصنف":9.5,"الباركود":9.5,"اسم الصنف":18,"المجموعة":12,"الماركة":13,"الحالة":6,"الوحدة":6,"الكمية":6,"السالب":6,"الداخل":6,"الخارج":6,"تكلفة الوحدة":8.5,"إجمالي التكلفة":10.5,"سعر البيع":8.5,"إجمالي البيع":10.5,"سعر التخفيض":8.5,"إجمالي التخفيض":10.5};
+  const columnWidths={"#":5,"رقم الصنف":9.5,"الباركود":9.5,"اسم الصنف":20,"المجموعة":12,"الماركة":13,"الحالة":6,"الوحدة":6,"الكمية":6,"السالب":6,"الداخل":6,"الخارج":6,"تكلفة الوحدة":8.5,"إجمالي التكلفة":10.5,"سعر البيع":8.5,"إجمالي البيع":10.5,"سعر التخفيض":8.5,"إجمالي التخفيض":10.5};
   const visibleColumns=columns.filter(([label])=>!hiddenColumns.has(label));
   const hiddenWidth=columns.filter(([label])=>hiddenColumns.has(label)).reduce((sum,[label])=>sum+(columnWidths[label]||0),0);
   const equalShare=visibleColumns.length?hiddenWidth/visibleColumns.length:0;
