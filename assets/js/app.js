@@ -185,7 +185,9 @@ function paginatePdfPages(root,landscape){
     const row=sourceRow.cloneNode(true);current.tbody.appendChild(row);
     if(overflow()){
      row.remove();
-     if(rowsOnPage===0 && body.children.length===2 && body.firstElementChild?.classList.contains("pdf-report-header")){
+     if(rowsOnPage===0 && body.children.length===1 && !body.firstElementChild?.classList.contains("pdf-report-header")){
+      current.tbody.appendChild(sourceRow.cloneNode(true));rowsOnPage=1;continue;
+     }else if(rowsOnPage===0 && body.children.length===2 && body.firstElementChild?.classList.contains("pdf-report-header")){
       current.section.remove();page.remove();pages.pop();startPage(true);current=makeGroup(body);
      }else{
       startPage(false);current=makeGroup(body);
