@@ -136,6 +136,70 @@ function pdfExportErrorMessage(error){
  }
  return message||"تعذر إنشاء تقرير PDF.";
 }
+function paginatePdfPages(root,landscape){
+ const header=root.querySelector(".pdf-report-header");
+ const groups=[...root.querySelectorAll(":scope > .pdf-group-page")];
+ const hasGroupedTables=groups.length>0;
+ const width=landscape?"285mm":"198mm";
+ const pageHeight=landscape?"194mm":"281mm";
+ const contentHeight=landscape?"185mm":"272mm";
+ root.classList.add("pdf-paginating");
+ root.style.cssText="display:block!important;position:fixed!important;left:-100000px!important;top:0!important;width:"+width+"!important;margin:0!important;padding:0!important";
+ const pages=[];
+ let page=null,body=null;
+ const makePage=()=>{
+  page=document.createElement("section");page.className="pdf-page";
+  page.style.cssText="position:relative;width:"+width+";height:"+pageHeight+";box-sizing:border-box;break-after:page;page-break-after:always;padding:0 0 9mm;margin:0;overflow:hidden";
+  body=document.createElement("div");body.className="pdf-page-content";
+  body.style.cssText="height:"+contentHeight+";overflow:hidden;box-sizing:border-box;width:100%";
+  page.appendChild(body);
+  const footer=document.createElement("footer");footer.className="pdf-page-footer";
+  footer.style.cssText="position:absolute;bottom:0;left:0;right:0;height:7mm;border-top:1px solid #000;text-align:center;font-size:11px;line-height:6mm";
+  page.appendChild(footer);pages.push(page);root.appendChild(page);
+  footer.textContent=String(pages.length);
+ };
+ const overflow=()=>body.scrollHeight>body.clientHeight+1;
+ const startPage=(includeHeader=false)=>{makePage();if(includeHeader&&header)body.appendChild(header.cloneNode(true));};
+ root.innerHTML="";
+ startPage(true);
+ if(hasGroupedTables){
+  for(const group of groups){
+   const heading=group.querySelector(".pdf-items-group-heading");
+   const sourceTable=group.querySelector("table");
+   if(!heading||!sourceTable)continue;
+   const sourceRows=[...sourceTable.querySelectorAll("tbody tr")];
+   const makeGroup=(targetBody)=>{
+    const section=document.createElement("section");section.className="pdf-group-page";
+    section.style.cssText="display:block;margin:0 0 3mm;padding:0;break-inside:auto;page-break-inside:auto";
+    section.appendChild(heading.cloneNode(true));
+    const table=sourceTable.cloneNode(false);
+    const colgroup=sourceTable.querySelector("colgroup"),thead=sourceTable.querySelector("thead");
+    if(colgroup)table.appendChild(colgroup.cloneNode(true));
+    if(thead)table.appendChild(thead.cloneNode(true));
+    const tbody=document.createElement("tbody");table.appendChild(tbody);section.appendChild(table);targetBody.appendChild(section);
+    return {section,tbody};
+   };
+   let current=makeGroup(body),rowsOnPage=0;
+   for(const sourceRow of sourceRows){
+    const row=sourceRow.cloneNode(true);current.tbody.appendChild(row);
+    if(overflow()){
+     row.remove();
+     if(rowsOnPage===0 && body.children.length>1){
+      current.section.remove();startPage(false);current=makeGroup(body);
+     }else{
+      startPage(false);current=makeGroup(body);
+     }
+     current.tbody.appendChild(sourceRow.cloneNode(true));rowsOnPage=1;
+    }else rowsOnPage++;
+   }
+  }
+ }else{
+  const nodes=[...arguments[2]||[]];
+ }
+ root.classList.remove("pdf-paginating");
+ root.style.cssText="";
+ pages.forEach((p,i)=>{if(i===pages.length-1){p.style.breakAfter="auto";p.style.pageBreakAfter="auto";}});
+}
 async function exportPdfDocument({name,title,subtitle,content,landscape=false}){
  let root=$("stock-pdf-report");
  if(!root){root=document.createElement("div");root.id="stock-pdf-report";document.body.appendChild(root);}
@@ -144,7 +208,7 @@ async function exportPdfDocument({name,title,subtitle,content,landscape=false}){
  let style=$("stock-pdf-print-style");
  if(!style){style=document.createElement("style");style.id="stock-pdf-print-style";document.head.appendChild(style);}
  style.textContent=[
- "@page{size:A4 "+(landscape?"landscape":"portrait")+";margin:4mm 2.5mm 7mm}",
+ "@page{size:A4 "+(landscape?"landscape":"portrait")+";margin:7mm 6mm 9mm}",
  "@media screen{#stock-pdf-report{display:none!important}}",
  "@media print{html,body{background:#fff!important;color:#000!important;margin:0!important;padding:0!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}",
  "body>*:not(#stock-pdf-report){display:none!important}",
@@ -167,8 +231,9 @@ async function exportPdfDocument({name,title,subtitle,content,landscape=false}){
  ".pdf-wide-table{font-size:12px;table-layout:fixed;border-bottom:1.5px solid #000}.pdf-wide-table th,.pdf-wide-table td{padding:2px 2px;line-height:1.25;word-break:normal}.pdf-wide-table tbody tr:last-child td{border-bottom:1.5px solid #000}.pdf-wide-table th{white-space:normal}.pdf-wide-table td{overflow-wrap:anywhere}.pdf-wide-table .pdf-hidden-column{visibility:hidden!important;border-color:transparent!important;background:transparent!important;padding:0!important}",
  ".pdf-item-table td:first-child{width:34%;font-weight:700;background:#eee}",
  ".pdf-note{font-size:12px;margin:3px 0 5px;color:#000!important}",
- ".pdf-report-footer{position:fixed;bottom:0;left:0;right:0;height:3mm;border-top:1px solid #000;text-align:center;padding:0;margin:0;font-size:0;line-height:0;color:#000!important;break-inside:avoid;page-break-inside:avoid}.pdf-page-number{display:none!important}}"
+ ".pdf-report-footer{display:none!important}.pdf-page{display:block!important;position:relative!important;break-after:page!important;page-break-after:always!important;overflow:hidden!important}.pdf-page:last-child{break-after:auto!important;page-break-after:auto!important}.pdf-page-content{overflow:hidden!important}.pdf-page-footer{display:block!important;position:absolute!important;bottom:0!important;left:0!important;right:0!important;height:7mm!important;border-top:1px solid #000!important;text-align:center!important;font-size:11px!important;line-height:6mm!important}}"
  ].join("");
+ paginatePdfPages(root,landscape);
  if(isNativeApp&&Capacitor.getPlatform()==="android"){
   if(typeof StockFilePicker.printPdf!=="function")throw new Error("ميزة طباعة PDF غير متوفرة في نسخة التطبيق الحالية. ثبّت آخر APK.");
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
