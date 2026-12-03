@@ -138,6 +138,7 @@ function pdfExportErrorMessage(error){
 }
 function paginatePdfPages(root,landscape){
  const header=root.querySelector(".pdf-report-header");
+ const contentNodes=[...root.children].filter(node=>!node.matches(".pdf-report-header,.pdf-report-footer"));
  const groups=[...root.querySelectorAll(":scope > .pdf-group-page")];
  const hasGroupedTables=groups.length>0;
  const width=landscape?"285mm":"198mm";
@@ -194,7 +195,42 @@ function paginatePdfPages(root,landscape){
    }
   }
  }else{
-  const nodes=[...arguments[2]||[]];
+  let currentTable=null;
+  const createTablePage=(sourceTable)=>{
+   startPage(false);
+   const table=sourceTable.cloneNode(false);
+   const colgroup=sourceTable.querySelector("colgroup"),thead=sourceTable.querySelector("thead");
+   if(colgroup)table.appendChild(colgroup.cloneNode(true));
+   if(thead)table.appendChild(thead.cloneNode(true));
+   const tbody=document.createElement("tbody");table.appendChild(tbody);body.appendChild(table);
+   return tbody;
+  };
+  for(const sourceNode of contentNodes){
+   if(sourceNode.tagName==="TABLE"){
+    const sourceRows=[...sourceNode.querySelectorAll("tbody tr")];
+    let targetBody=null;
+    const ensureTable=()=>{if(!targetBody) {
+      const table=sourceNode.cloneNode(false);
+      const colgroup=sourceNode.querySelector("colgroup"),thead=sourceNode.querySelector("thead");
+      if(colgroup)table.appendChild(colgroup.cloneNode(true));
+      if(thead)table.appendChild(thead.cloneNode(true));
+      targetBody=document.createElement("tbody");table.appendChild(targetBody);body.appendChild(table);
+    }};
+    ensureTable();
+    for(const sourceRow of sourceRows){
+     const row=sourceRow.cloneNode(true);targetBody.appendChild(row);
+     if(overflow()){
+      row.remove();targetBody=createTablePage(sourceNode);targetBody.appendChild(sourceRow.cloneNode(true));
+     }
+    }
+    targetBody=null;currentTable=null;
+   }else{
+    const clone=sourceNode.cloneNode(true);body.appendChild(clone);
+    if(overflow()){
+     clone.remove();startPage(false);body.appendChild(sourceNode.cloneNode(true));
+    }
+   }
+  }
  }
  root.classList.remove("pdf-paginating");
  root.style.cssText="";
