@@ -101,26 +101,26 @@ const PDF_FIELD_LABELS=[
  ["total_sale_price","إجمالي سعر البيع"],["discount_price","سعر التخفيض"],
  ["total_discount_price","إجمالي سعر التخفيض"],["row_no","#"]
 ];
-function pdfTable(headers,rows,wide=false){
- let colgroup="";
+function pdfTable(headers,rows,wide=false,options={}){
+ let colgroup="",hiddenIndexes=new Set(options.hiddenIndexes||[]);
  if(wide){
-  const weights=headers.map((_,i)=>{
+  const weights=options.weights||headers.map((header,i)=>{
    const values=rows.map(row=>String(row[i]??"")).filter(v=>v&&v!=="—");
    const maxLen=values.reduce((m,v)=>Math.max(m,v.length),1);
    const avgLen=values.length?values.reduce((n,v)=>n+v.length,0)/values.length:1;
    let weight=Math.max(2.4,Math.min(13,(maxLen*.55+avgLen*.45)*.72));
-   if(i===0)weight=2.2;
-   if(i===1||i===2)weight=Math.max(3.5,Math.min(6.5,weight));
-   if(i===3||i===4)weight=Math.max(8,Math.min(15,weight));
-   if(i===5)weight=Math.max(8,Math.min(14,weight*1.3));
-   if(i===6)weight=Math.max(4,Math.min(7,weight));
+   if(header==="#")weight=2.2;
+   if(header==="رقم الصنف"||header==="الباركود")weight=Math.max(3.5,Math.min(6.5,weight));
+   if(header==="اسم الصنف")weight=Math.max(8,Math.min(15,weight));
+   if(header==="الماركة")weight=Math.max(2.4,Math.min(12,weight*1.12));
    return weight;
   });
   const total=weights.reduce((a,b)=>a+b,0);
   colgroup='<colgroup>'+weights.map(w=>'<col style="width:'+((w/total)*100).toFixed(2)+'%">').join('')+'</colgroup>';
  }
- const head="<thead><tr>"+headers.map(h=>"<th>"+escapeHtml(h)+"</th>").join("")+"</tr></thead>";
- const body="<tbody>"+(rows.length?rows.map(row=>"<tr>"+row.map(v=>"<td>"+escapeHtml(v??"—")+"</td>").join("")+"</tr>").join(""):'<tr><td colspan="'+headers.length+'">لا توجد بيانات.</td></tr>')+"</tbody>";
+ const cell=(v,i,tag)=>'<'+tag+(hiddenIndexes.has(i)?' class="pdf-hidden-column" aria-hidden="true"':'')+'>'+escapeHtml(hiddenIndexes.has(i)?"":(v??"—"))+'</'+tag+'>';
+ const head="<thead><tr>"+headers.map((h,i)=>cell(h,i,"th")).join("")+"</tr></thead>";
+ const body="<tbody>"+(rows.length?rows.map(row=>"<tr>"+row.map((v,i)=>cell(v,i,"td")).join("")+"</tr>").join(""):'<tr><td colspan="'+headers.length+'">لا توجد بيانات.</td></tr>')+"</tbody>";
  return '<table class="pdf-table'+(wide?' pdf-wide-table':'')+'">'+colgroup+head+body+'</table>';
 }
 function pdfReportHeader(title,subtitle){
@@ -161,7 +161,7 @@ async function exportPdfDocument({name,title,subtitle,content,landscape=false}){
  ".pdf-table{border-bottom:1.5px solid #000}.pdf-table thead{display:table-header-group}.pdf-table tr{break-inside:avoid;page-break-inside:avoid}.pdf-table tbody tr:last-child td{border-bottom:1.5px solid #000}",
  ".pdf-table th{background:#eee!important;font-weight:800}",
  ".pdf-table th,.pdf-table td{border:1px solid #555;padding:3px 4px;text-align:right;vertical-align:middle;white-space:normal;overflow-wrap:anywhere;color:#000!important}",
- ".pdf-wide-table{font-size:14px;table-layout:fixed;border-bottom:1.5px solid #000}.pdf-wide-table th,.pdf-wide-table td{padding:2px 2px;line-height:1.25;word-break:normal}.pdf-wide-table tbody tr:last-child td{border-bottom:1.5px solid #000}.pdf-wide-table th{white-space:normal}.pdf-wide-table td{overflow-wrap:anywhere}",
+ ".pdf-wide-table{font-size:14px;table-layout:fixed;border-bottom:1.5px solid #000}.pdf-wide-table th,.pdf-wide-table td{padding:2px 2px;line-height:1.25;word-break:normal}.pdf-wide-table tbody tr:last-child td{border-bottom:1.5px solid #000}.pdf-wide-table th{white-space:normal}.pdf-wide-table td{overflow-wrap:anywhere}.pdf-wide-table .pdf-hidden-column{visibility:hidden!important;border-color:transparent!important;background:transparent!important;padding:0!important}",
  ".pdf-item-table td:first-child{width:34%;font-weight:700;background:#eee}",
  ".pdf-note{font-size:12px;margin:3px 0 5px;color:#000!important}",
  ".pdf-report-footer{position:fixed;bottom:0;left:0;right:0;height:3mm;border-top:1px solid #000;text-align:center;padding:0;margin:0;font-size:14px;line-height:2.5mm;color:#000!important;break-inside:avoid;page-break-inside:avoid}.pdf-page-number:after{content:counter(page)}}"
@@ -208,11 +208,11 @@ async function exportItemsPdf(items,heading){
   ];
   const dimensionToColumn={item_category:"الفئة",group_name:"المجموعة",brand:"الماركة",item_status:"الحالة"};
   const hiddenColumns=new Set(activeDimensions.map(d=>dimensionToColumn[d]).filter(Boolean));
-  const visibleColumns=columns.filter(([label])=>!hiddenColumns.has(label));
-  const headers=visibleColumns.map(([label])=>label);
-  const rows=items.map((x,i)=>visibleColumns.map(([,getValue])=>getValue(x,i)));
+  const headers=columns.map(([label])=>label);
+  const hiddenIndexes=new Set(columns.map(([label],index)=>hiddenColumns.has(label)?index:-1).filter(index=>index>=0));
+  const rows=items.map((x,i)=>columns.map(([,getValue])=>getValue(x,i)));
   const dimensionNote=activeDimensions.map(d=>ANALYSIS_DIMENSIONS[d]).filter(Boolean).join("، ");
-  const content='<h2 class="pdf-section-title">بيانات الأصناف</h2><p class="pdf-note">التصنيف: '+escapeHtml(heading||"الأصناف المحددة")+(dimensionNote?' · الفرز/التصفية حسب: '+escapeHtml(dimensionNote):'')+' · عدد السجلات: '+number(items.length)+'</p>'+pdfTable(headers,rows,true);
+  const content='<h2 class="pdf-section-title">بيانات الأصناف</h2><p class="pdf-note">التصنيف: '+escapeHtml(heading||"الأصناف المحددة")+(dimensionNote?' · الفرز/التصفية حسب: '+escapeHtml(dimensionNote):'')+' · عدد السجلات: '+number(items.length)+'</p>'+pdfTable(headers,rows,true,{hiddenIndexes});
   await exportPdfDocument({name:"Stock-Items-Report",title:"تقرير بيانات الأصناف",subtitle:"جدول تفصيلي — كل صنف في صف مستقل",content,landscape:true});
  }catch(error){showToast(error.message||"تعذر إنشاء تقرير PDF.");}
  finally{if(button){button.disabled=false;button.classList.remove("is-loading");}}
