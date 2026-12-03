@@ -112,7 +112,8 @@ function pdfTable(headers,rows,wide=false,options={}){
    if(header==="#")weight=2.2;
    if(header==="رقم الصنف"||header==="الباركود")weight=Math.max(3.5,Math.min(6.5,weight));
    if(header==="اسم الصنف")weight=Math.max(8,Math.min(15,weight));
-   if(header==="الماركة")weight=Math.max(2.4,Math.min(12,weight*1.12));
+   if(header==="المجموعة")weight=Math.max(2.4,Math.min(9,weight*.78));
+   if(header==="الماركة")weight=Math.max(2.4,Math.min(9,weight*.88));
    return weight;
   });
   const total=weights.reduce((a,b)=>a+b,0);
@@ -208,11 +209,11 @@ async function exportItemsPdf(items,heading){
   ];
   const dimensionToColumn={item_category:"الفئة",group_name:"المجموعة",brand:"الماركة",item_status:"الحالة"};
   const hiddenColumns=new Set(activeDimensions.map(d=>dimensionToColumn[d]).filter(Boolean));
-  const headers=columns.map(([label])=>label);
-  const hiddenIndexes=new Set(columns.map(([label],index)=>hiddenColumns.has(label)?index:-1).filter(index=>index>=0));
-  const rows=items.map((x,i)=>columns.map(([,getValue])=>getValue(x,i)));
+  const visibleColumns=columns.filter(([label])=>!hiddenColumns.has(label));
+  const headers=visibleColumns.map(([label])=>label);
+  const rows=items.map((x,i)=>visibleColumns.map(([,getValue])=>getValue(x,i)));
   const dimensionNote=activeDimensions.map(d=>ANALYSIS_DIMENSIONS[d]).filter(Boolean).join("، ");
-  const content='<h2 class="pdf-section-title">بيانات الأصناف</h2><p class="pdf-note">التصنيف: '+escapeHtml(heading||"الأصناف المحددة")+(dimensionNote?' · الفرز/التصفية حسب: '+escapeHtml(dimensionNote):'')+' · عدد السجلات: '+number(items.length)+'</p>'+pdfTable(headers,rows,true,{hiddenIndexes});
+  const content='<h2 class="pdf-section-title">بيانات الأصناف</h2><p class="pdf-note">التصنيف: '+escapeHtml(heading||"الأصناف المحددة")+(dimensionNote?' · الفرز/التصفية حسب: '+escapeHtml(dimensionNote):'')+' · عدد السجلات: '+number(items.length)+'</p>'+pdfTable(headers,rows,true);
   await exportPdfDocument({name:"Stock-Items-Report",title:"تقرير بيانات الأصناف",subtitle:"جدول تفصيلي — كل صنف في صف مستقل",content,landscape:true});
  }catch(error){showToast(error.message||"تعذر إنشاء تقرير PDF.");}
  finally{if(button){button.disabled=false;button.classList.remove("is-loading");}}
