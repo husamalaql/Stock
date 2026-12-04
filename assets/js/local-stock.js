@@ -85,10 +85,10 @@ async function migrateCompactSchema(){
   }
  }
  const seedMarker=tables.has("app_meta")?(await rows("SELECT value FROM app_meta WHERE key='initial_seed_v1' LIMIT 1"))[0]:null;
- const userVersion=Number((await rows("PRAGMA user_version"))[0]?.user_version||0);
+ const applicationId=Number((await rows("PRAGMA application_id"))[0]?.application_id||0);
  const inventoryCount=Number((await rows("SELECT COUNT(*) AS count FROM stock_items"))[0]?.count||0);
- if(!inventoryCount&&userVersion<2&&!seedMarker&&seedData.inventory?.length)await writeInventory(seedData.inventory);
- await db.execute("PRAGMA user_version=2");
+ if(!inventoryCount&&applicationId!==1398035011&&!seedMarker&&seedData.inventory?.length)await writeInventory(seedData.inventory);
+ await db.execute("PRAGMA application_id=1398035011");
  for(const table of ["pass_log","app_sessions","app_meta"])if(tables.has(table))await db.execute("DROP TABLE IF EXISTS "+table);
 }
 function makeSessionId(){const b=new Uint8Array(32);crypto.getRandomValues(b);return Array.from(b).map(x=>x.toString(16).padStart(2,"0")).join("");}
