@@ -33,7 +33,7 @@ public class StockBiometricPlugin extends Plugin {
     @PluginMethod
     public void authenticate(PluginCall call) {
         Activity activity = getActivity();
-        if (!(activity instanceof FragmentActivity)) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed() || !(activity instanceof FragmentActivity)) {
             call.reject("تعذر فتح نافذة التحقق بالبصمة.");
             return;
         }
@@ -44,34 +44,40 @@ public class StockBiometricPlugin extends Plugin {
             return;
         }
 
-        Executor executor = ContextCompat.getMainExecutor(getContext());
-        BiometricPrompt prompt = new BiometricPrompt((FragmentActivity) activity, executor,
-            new BiometricPrompt.AuthenticationCallback() {
-                @Override
-                public void onAuthenticationSucceeded(@NonNull BiometricPrompt.AuthenticationResult result) {
-                    JSObject response = new JSObject();
-                    response.put("authenticated", true);
-                    call.resolve(response);
-                }
+        try {
+            Executor executor = ContextCompat.getMainExecutor(getContext());
+            BiometricPrompt prompt = new BiometricPrompt((FragmentActivity) activity, executor,
+                new BiometricPrompt.AuthenticationCallback() {
+                    @Override
+                    public void onAuthenticationSucceeded(@NonNull BiometricPrompt.AuthenticationResult result) {
+                        JSObject response = new JSObject();
+                        response.put("authenticated", true);
+                        call.resolve(response);
+                    }
 
-                @Override
-                public void onAuthenticationError(int errorCode, @NonNull CharSequence errString) {
-                    call.reject(errString.toString());
-                }
+                    @Override
+                    public void onAuthenticationError(int errorCode, @NonNull CharSequence errString) {
+                        call.reject(errString.toString());
+                    }
 
-                @Override
-                public void onAuthenticationFailed() {
-                    // Keep the system prompt open so the user can retry.
-                }
-            });
+                    @Override
+                    public void onAuthenticationFailed() {
+                        // The system prompt remains open so another fingerprint can be tried.
+                    }
+                });
 
-        BiometricPrompt.PromptInfo promptInfo = new BiometricPrompt.PromptInfo.Builder()
-            .setTitle("تسجيل الدخول إلى Stock")
-            .setSubtitle("استخدم بصمة الهاتف للمتابعة")
-            .setNegativeButtonText("استخدام الرقم السري")
-            .setAllowedAuthenticators(AUTHENTICATORS)
-            .build();
+            BiometricPrompt.PromptInfo promptInfo = new BiometricPrompt.PromptInfo.Builder()
+                .setTitle("تسجيل الدخول إلى Stock")
+                .setSubtitle("استخدم بصمة الهاتف للمتابعة")
+                .setNegativeButtonText("استخدام الرقم السري")
+                .setAllowedAuthenticators(AUTHENTICATORS)
+                .setConfirmationRequired(false)
+                .build();
 
-        prompt.authenticate(promptInfo);
+            prompt.authenticate(promptInfo);
+        } catch (Exception error) {
+            String message = error.getMessage();
+            call.reject("تعذر تشغيل التحقق بالبصمة" + (message == null ? "." : ": " + message), error);
+        }
     }
 }
