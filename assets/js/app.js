@@ -26,20 +26,26 @@ function startSessionGuard(){sessionGuardStarted=true;}
 async function initLogin(){
  const form=$("login-form"),button=$("login-btn"),errorBox=$("login-error"),passwordInput=$("password");
  const biometricButton=$("biometric-login-btn");
- const pinEntry=$("pin-entry"),pinDots=[...document.querySelectorAll("#pin-indicators .pin-dot")],pinIndicators=$("pin-indicators");
+ const pinEntry=$("pin-entry");
  let passwordless=false;
+ let invalidPinTimer=null;
  const revealLoginForm=(focusPin=false)=>{
   document.body.classList.remove("login-pending");
   if(focusPin&&passwordInput){try{passwordInput.focus({preventScroll:true});}catch(_){passwordInput.focus();}}
  };
- const updatePinIndicators=()=>{
-  const value=passwordInput?.value||"";
-  pinDots.forEach((dot,index)=>dot.classList.toggle("is-filled",index<value.length));
-  pinEntry?.classList.toggle("has-value",value.length>0);
+ const showInvalidPin=()=>{
+  if(!pinEntry||!passwordInput)return;
+  passwordInput.value="";
+  pinEntry.classList.add("is-invalid");
+  if(invalidPinTimer)clearTimeout(invalidPinTimer);
+  invalidPinTimer=setTimeout(()=>pinEntry.classList.remove("is-invalid"),1000);
  };
- passwordInput?.addEventListener("input",updatePinIndicators);
+ passwordInput?.addEventListener("input",()=>{
+  const clean=(passwordInput.value||"").replace(/[^0-9]/g,"").slice(0,4);
+  if(passwordInput.value!==clean)passwordInput.value=clean;
+  pinEntry?.classList.remove("is-invalid");
+ });
  pinEntry?.addEventListener("click",()=>passwordInput?.focus());
- updatePinIndicators();
  try{
   await otaReady;
   await initLocalStock();
@@ -58,7 +64,8 @@ async function initLogin(){
    location.replace("dashboard.html");
    return true;
   }catch(e){
-   if(errorBox)errorBox.textContent=e.message||"تعذر تسجيل الدخول.";
+   if(errorBox)errorBox.textContent=e.message||"كلمة المرور غير صحيحة.";
+   if(!biometricAuthenticated)showInvalidPin();
    button.disabled=false;button.textContent="دخول";
    return false;
   }
@@ -73,7 +80,7 @@ async function initLogin(){
  form?.addEventListener("submit",async event=>{event.preventDefault();await performLogin();});
  passwordInput?.addEventListener("input",()=>{
   const pin=passwordInput.value||"";
-  if(pin.length===4&&/^\\d{4}$/.test(pin)&&!button?.disabled)performLogin();
+  if(pin.length===4&&/^\d{4}$/.test(pin)&&!button?.disabled)performLogin();
  });
  let biometricAvailable=false;
  if(biometricButton){
@@ -984,14 +991,16 @@ async function initSettings(){
  const form=$("change-password-form"),message=$("password-change-message"),button=$("change-password-btn");
  const newGroup=$("new-password-group"),confirmGroup=$("confirm-password-group");
  const newInput=$("new-password"),confirmInput=$("confirm-new-password");
- const setupPasswordPin=(input,entryId,indicatorsId)=>{
-  const entry=$(entryId),indicators=$(indicatorsId),dots=[...(indicators?.querySelectorAll(".pin-dot")||[])];
-  const update=()=>{const value=input?.value||"";dots.forEach((dot,index)=>dot.classList.toggle("is-filled",index<value.length));entry?.classList.toggle("has-value",value.length>0);};
-  input?.addEventListener("input",()=>{const clean=(input.value||"").replace(/[^0-9]/g,"").slice(0,4);if(input.value!==clean)input.value=clean;update();});
-  entry?.addEventListener("click",()=>input?.focus());update();
+ const setupPasswordPin=(input,entryId)=>{
+  const entry=$(entryId);
+  input?.addEventListener("input",()=>{
+   const clean=(input.value||"").replace(/[^0-9]/g,"").slice(0,4);
+   if(input.value!==clean)input.value=clean;
+  });
+  entry?.addEventListener("click",()=>input?.focus());
  };
- setupPasswordPin(newInput,"new-password-entry","new-password-indicators");
- setupPasswordPin(confirmInput,"confirm-password-entry","confirm-password-indicators");
+ setupPasswordPin(newInput,"new-password-entry");
+ setupPasswordPin(confirmInput,"confirm-password-entry");
  let storedPasswordless=false;
  const renderPasswordFields=()=>{
   const settingPasswordFromPasswordless=storedPasswordless&&!passwordlessToggle.checked;
