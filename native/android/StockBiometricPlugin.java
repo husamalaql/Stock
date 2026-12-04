@@ -44,40 +44,48 @@ public class StockBiometricPlugin extends Plugin {
             return;
         }
 
-        try {
-            Executor executor = ContextCompat.getMainExecutor(getContext());
-            BiometricPrompt prompt = new BiometricPrompt((FragmentActivity) activity, executor,
-                new BiometricPrompt.AuthenticationCallback() {
-                    @Override
-                    public void onAuthenticationSucceeded(@NonNull BiometricPrompt.AuthenticationResult result) {
-                        JSObject response = new JSObject();
-                        response.put("authenticated", true);
-                        call.resolve(response);
-                    }
+        // BiometricPrompt must be created and started on the FragmentActivity main thread.
+        activity.runOnUiThread(() -> {
+            if (activity.isFinishing() || activity.isDestroyed() || !(activity instanceof FragmentActivity)) {
+                call.reject("تعذر فتح نافذة البصمة لأن شاشة التطبيق لم تعد نشطة.");
+                return;
+            }
 
-                    @Override
-                    public void onAuthenticationError(int errorCode, @NonNull CharSequence errString) {
-                        call.reject(errString.toString());
-                    }
+            try {
+                Executor executor = ContextCompat.getMainExecutor(activity);
+                BiometricPrompt prompt = new BiometricPrompt((FragmentActivity) activity, executor,
+                    new BiometricPrompt.AuthenticationCallback() {
+                        @Override
+                        public void onAuthenticationSucceeded(@NonNull BiometricPrompt.AuthenticationResult result) {
+                            JSObject response = new JSObject();
+                            response.put("authenticated", true);
+                            call.resolve(response);
+                        }
 
-                    @Override
-                    public void onAuthenticationFailed() {
-                        // The system prompt remains open so another fingerprint can be tried.
-                    }
-                });
+                        @Override
+                        public void onAuthenticationError(int errorCode, @NonNull CharSequence errString) {
+                            call.reject(errString.toString());
+                        }
 
-            BiometricPrompt.PromptInfo promptInfo = new BiometricPrompt.PromptInfo.Builder()
-                .setTitle("تسجيل الدخول إلى Stock")
-                .setSubtitle("استخدم بصمة الهاتف للمتابعة")
-                .setNegativeButtonText("استخدام الرقم السري")
-                .setAllowedAuthenticators(AUTHENTICATORS)
-                .setConfirmationRequired(false)
-                .build();
+                        @Override
+                        public void onAuthenticationFailed() {
+                            // Keep the system prompt open so another fingerprint can be tried.
+                        }
+                    });
 
-            prompt.authenticate(promptInfo);
-        } catch (Exception error) {
-            String message = error.getMessage();
-            call.reject("تعذر تشغيل التحقق بالبصمة" + (message == null ? "." : ": " + message), error);
-        }
+                BiometricPrompt.PromptInfo promptInfo = new BiometricPrompt.PromptInfo.Builder()
+                    .setTitle("تسجيل الدخول إلى Stock")
+                    .setSubtitle("استخدم بصمة الهاتف للمتابعة")
+                    .setNegativeButtonText("استخدام الرقم السري")
+                    .setAllowedAuthenticators(AUTHENTICATORS)
+                    .setConfirmationRequired(false)
+                    .build();
+
+                prompt.authenticate(promptInfo);
+            } catch (Exception error) {
+                String message = error.getMessage();
+                call.reject("تعذر تشغيل التحقق بالبصمة" + (message == null ? "." : ": " + message), error);
+            }
+        });
     }
 }
