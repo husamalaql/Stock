@@ -18,25 +18,10 @@ function setupLogout(){
  const btn=$("logout-btn");
  if(btn)btn.addEventListener("click",async()=>{await api("logout").catch(()=>{});sessionStorage.removeItem("stock_session");sessionStorage.removeItem("stock_is_admin");clearAnalysisPreferences();location.replace("index.html");});
 }
-let sessionGuardStarted=false,lastActivityWrite=0;
+let sessionGuardStarted=false;
 function endLocalSession(){sessionStorage.removeItem("stock_session");sessionStorage.removeItem("stock_is_admin");clearAnalysisPreferences();location.replace("index.html");}
-function startSessionGuard(){
- if(sessionGuardStarted)return;sessionGuardStarted=true;
- const activity=()=>{if(Date.now()-lastActivityWrite<10000)return;lastActivityWrite=Date.now();api("touch_session").then(r=>{if(!r.valid)endLocalSession();}).catch(()=>endLocalSession());};
- ["pointerdown","keydown","touchstart","scroll"].forEach(t=>document.addEventListener(t,activity,{passive:true}));
- setInterval(()=>api("session_status").then(r=>{if(!r.valid)endLocalSession();}).catch(()=>endLocalSession()),15000);
- if(isNativeApp)import("@capacitor/app").then(({App})=>App.addListener("appStateChange",async({isActive})=>{
-  // Android file pickers and permission dialogs move the app to the background.
-  // Backgrounding is not a logout; validate the same session only after returning.
-  if(!isActive)return;
-  try{
-   const state=await api("session_status");
-   if(!state.valid)endLocalSession();
-  }catch(error){
-   console.warn("Could not revalidate local session after resume:",error);
-  }
- })).catch(error=>console.warn("Native app-state listener unavailable:",error));
-}
+function startSessionGuard(){sessionGuardStarted=true;}
+
 async function initLogin(){
  const form=$("login-form"),button=$("login-btn"),errorBox=$("login-error"),passwordInput=$("password");
  let passwordless=false;
@@ -65,12 +50,12 @@ async function initLogin(){
  };
  const revealLoginForm=()=>document.body.classList.remove("login-pending");
  if(passwordless){
-  if(passwordInput)passwordInput.required=false;
+  if(passwordInput){passwordInput.required=false;passwordInput.maxLength=4;}
   const loggedIn=await performLogin();
   if(!loggedIn)revealLoginForm();
   return;
  }
- if(passwordInput)passwordInput.required=true;
+ if(passwordInput){passwordInput.required=true;passwordInput.maxLength=4;}
  revealLoginForm();
  form?.addEventListener("submit",async event=>{event.preventDefault();await performLogin();});
 }
@@ -965,8 +950,8 @@ async function initSettings(){
   if(newGroup)newGroup.hidden=passwordlessToggle.checked;
   if(confirmGroup)confirmGroup.hidden=passwordlessToggle.checked;
   if(currentInput){currentInput.required=requireCurrent;if(!requireCurrent)currentInput.value="";}
-  if(newInput)newInput.required=!passwordlessToggle.checked;
-  if(confirmInput)confirmInput.required=!passwordlessToggle.checked;
+  if(newInput){newInput.required=!passwordlessToggle.checked;newInput.maxLength=4;}
+  if(confirmInput){confirmInput.required=!passwordlessToggle.checked;confirmInput.maxLength=4;}
   if(button)button.hidden=passwordlessToggle.checked;
   if(passwordlessMessage){
    passwordlessMessage.textContent=passwordlessToggle.checked
@@ -1004,8 +989,8 @@ async function initSettings(){
  form?.addEventListener("submit",async event=>{
   event.preventDefault();
   const current=currentInput?.value||"",next=newInput?.value||"",confirmPassword=confirmInput?.value||"";
-  if(!storedPasswordless&&!passwordlessToggle.checked&&!current){message.textContent="أدخل كلمة المرور الحالية.";message.className="import-message error";return;}
-  if(!next){message.textContent="أدخل كلمة المرور الجديدة.";message.className="import-message error";return;}
+  if(!storedPasswordless&&!passwordlessToggle.checked&&!/^[0-9]{1,4}$/.test(current)){message.textContent="أدخل كلمة المرور الحالية المكوّنة من 1 إلى 4 أرقام.";message.className="import-message error";return;}
+  if(!/^[0-9]{1,4}$/.test(next)){message.textContent="أدخل رقمًا سريًا من 1 إلى 4 أرقام.";message.className="import-message error";return;}
   if(next!==confirmPassword){message.textContent="تأكيد كلمة المرور غير مطابق.";message.className="import-message error";return;}
   button.disabled=true;button.textContent="جارٍ الحفظ...";
   try{
@@ -1089,7 +1074,7 @@ if(isNativeApp){
         return;
       }
       if(page==="dashboard"||page==="login"){
-        if(page==="dashboard")clearAnalysisPreferences();
+        if(page==="dashboard"){clearAnalysisPreferences();sessionStorage.removeItem("stock_session");sessionStorage.removeItem("stock_is_admin");}
         App.exitApp();
         return;
       }
