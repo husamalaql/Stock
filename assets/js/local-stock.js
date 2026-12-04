@@ -54,7 +54,7 @@ async function migrateCompactSchema(){
  const tableRows=await rows("SELECT name FROM sqlite_master WHERE type='table'");
  const tables=new Set(tableRows.map(x=>x.name));
  const oldMeta=tables.has("app_meta")?(await rows("SELECT value FROM app_meta WHERE key='passwordless_login' LIMIT 1"))[0]:null;
- const oldPasswordless=oldMeta?.value==="1";
+ const oldPasswordless=["1","true","yes"].includes(String(oldMeta?.value??"").toLowerCase());
  const userColumns=await rows("PRAGMA table_info(users)");
  const legacy=userColumns.some(x=>x.name==="user_id")||userColumns.some(x=>x.name==="password_hash"&&!userColumns.some(y=>y.name==="is_enabled"));
  let passwordHash=null,isEnabled=1;
@@ -65,11 +65,11 @@ async function migrateCompactSchema(){
   if(!passwordHash&&isEnabled)passwordHash=await (await bcrypt()).hash("1234",12);
   // Execute the complete table swap as one SQLite-managed transaction.
   // Do not wrap execute() in beginTransaction(): the plugin manages that transaction itself.
-  const safeHash=String(passwordHash||"").replace(/'/g,"''");
+  const safeHash=passwordHash?"'"+String(passwordHash).replace(/'/g,"''")+"'":"NULL";
   await db.execute([
    "DROP TABLE IF EXISTS users_compact",
    "CREATE TABLE users_compact (id INTEGER PRIMARY KEY NOT NULL CHECK(id=1),password_hash TEXT,is_enabled INTEGER NOT NULL DEFAULT 1 CHECK(is_enabled IN (0,1)))",
-   "INSERT INTO users_compact (id,password_hash,is_enabled) VALUES (1,'"+safeHash+"',"+isEnabled+")",
+   "INSERT INTO users_compact (id,password_hash,is_enabled) VALUES (1,"+safeHash+","+isEnabled+")",
    "DROP TABLE users",
    "ALTER TABLE users_compact RENAME TO users"
   ].join(";"));
