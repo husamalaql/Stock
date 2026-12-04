@@ -35,7 +35,6 @@ async function initLogin(){
  const updatePinIndicators=()=>{
   const value=passwordInput?.value||"";
   pinDots.forEach((dot,index)=>dot.classList.toggle("is-filled",index<value.length));
-  if(pinIndicators)pinIndicators.style.setProperty("--pin-count",String(value.length));
   pinEntry?.classList.toggle("has-value",value.length>0);
  };
  passwordInput?.addEventListener("input",updatePinIndicators);
