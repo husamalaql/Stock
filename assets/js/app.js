@@ -25,16 +25,31 @@ function startSessionGuard(){sessionGuardStarted=true;}
 
 async function initLogin(){
  const form=$("login-form"),button=$("login-btn"),errorBox=$("login-error"),passwordInput=$("password");
+ const biometricButton=$("biometric-login-btn");
+ const pinEntry=$("pin-entry"),pinDots=[...document.querySelectorAll("#pin-indicators .pin-dot")],pinIndicators=$("pin-indicators");
  let passwordless=false;
+ const revealLoginForm=(focusPin=false)=>{
+  document.body.classList.remove("login-pending");
+  if(focusPin&&passwordInput){try{passwordInput.focus({preventScroll:true});}catch(_){passwordInput.focus();}}
+ };
+ const updatePinIndicators=()=>{
+  const value=passwordInput?.value||"";
+  pinDots.forEach((dot,index)=>dot.classList.toggle("is-filled",index<value.length));
+  if(pinIndicators)pinIndicators.style.setProperty("--pin-count",String(value.length));
+  pinEntry?.classList.toggle("has-value",value.length>0);
+ };
+ passwordInput?.addEventListener("input",updatePinIndicators);
+ pinEntry?.addEventListener("click",()=>passwordInput?.focus());
+ updatePinIndicators();
  try{
   await otaReady;
   await initLocalStock();
   const loginSettings=await localStockApi("get_login_settings",{});
   passwordless=!!loginSettings.passwordless;
   if(token()){const state=await api("session_status");if(state.valid){location.replace("dashboard.html");return;}sessionStorage.removeItem("stock_session");sessionStorage.removeItem("stock_is_admin");}
- }catch(e){document.body.classList.remove("login-pending");if(errorBox)errorBox.textContent=e.message||"تعذر فتح قاعدة SQLite.";return;}
+ }catch(e){revealLoginForm();if(errorBox)errorBox.textContent=e.message||"تعذر فتح قاعدة SQLite.";return;}
  const performLogin=async(biometricAuthenticated=false)=>{
-  if(!button||button.disabled)return;
+  if(!button||button.disabled)return false;
   const password=passwordInput?.value||"";
   button.disabled=true;button.textContent="جارٍ الدخول...";if(errorBox)errorBox.textContent="";
   try{
@@ -49,7 +64,6 @@ async function initLogin(){
    return false;
   }
  };
- const revealLoginForm=()=>document.body.classList.remove("login-pending");
  if(passwordless){
   if(passwordInput){passwordInput.required=false;passwordInput.maxLength=4;}
   const loggedIn=await performLogin();
@@ -57,32 +71,46 @@ async function initLogin(){
   return;
  }
  if(passwordInput){passwordInput.required=true;passwordInput.maxLength=4;}
- revealLoginForm();
  form?.addEventListener("submit",async event=>{event.preventDefault();await performLogin();});
- const biometricButton=$("biometric-login-btn");
+ let biometricAvailable=false;
  if(biometricButton){
   try{
    const availability=await StockBiometric.isAvailable();
-   if(availability?.available){
-    biometricButton.hidden=false;
-    biometricButton.addEventListener("click",async()=>{
-     biometricButton.disabled=true;biometricButton.textContent="تحقق من البصمة...";
-     if(errorBox)errorBox.textContent="";
-     try{
-      await StockBiometric.authenticate();
-      await performLogin(true);
-     }catch(error){
-      if(errorBox)errorBox.textContent=error.message||"تعذر التحقق بالبصمة. استخدم الرقم السري.";
-     }finally{
-      biometricButton.disabled=false;biometricButton.textContent="الدخول ببصمة الهاتف";
-     }
-    });
-   }
+   biometricAvailable=!!availability?.available;
   }catch(_){}
+  if(biometricAvailable){
+   biometricButton.hidden=false;
+   biometricButton.addEventListener("click",async()=>{
+    biometricButton.disabled=true;biometricButton.textContent="جارٍ التحقق من البصمة...";
+    if(errorBox)errorBox.textContent="";
+    try{
+     await StockBiometric.authenticate();
+     await performLogin(true);
+    }catch(error){
+     const message=String(error?.message||error||"");
+     if(errorBox&&!/cancel|negative|use password|user canceled|canceled/i.test(message))errorBox.textContent=message||"تعذر التحقق بالبصمة. استخدم الرقم السري.";
+    }finally{
+     biometricButton.disabled=false;
+     biometricButton.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11a2 2 0 0 0-2 2c0 2.2-.4 4.3-1.2 6.3M14 13c0 3.1-.6 5.7-1.7 8M8 13a4 4 0 0 1 8 0c0 1.2-.1 2.3-.3 3.3M5.5 13a6.5 6.5 0 0 1 13 0M3 13a9 9 0 0 1 18 0M5.2 17.2c.3 1.2.7 2.3 1.2 3.3"/></svg><span>الدخول بالبصمة</span>';
+    }
+   });
+  }
  }
-
+ if(biometricAvailable){
+  try{
+   await StockBiometric.authenticate();
+   const loggedIn=await performLogin(true);
+   if(!loggedIn)revealLoginForm(true);
+   return;
+  }catch(error){
+   const message=String(error?.message||error||"");
+   if(errorBox&&!/cancel|negative|use password|user canceled|canceled/i.test(message)){
+    errorBox.textContent="تعذر التحقق بالبصمة. يمكنك إدخال الرقم السري.";
+   }
+  }
+ }
+ revealLoginForm(true);
 }
-
 function iconSvg(name){
   const paths={
     inventory:'<path d="M3 7.5 12 3l9 4.5-9 4.5-9-4.5Z"/><path d="M3 12l9 4.5 9-4.5M3 16.5 12 21l9-4.5M12 12v9"/>',
