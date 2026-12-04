@@ -99,11 +99,11 @@ async function sessionUser(id){
  const u=(await rows("SELECT id,is_enabled FROM users WHERE id=1 LIMIT 1"))[0];
  return u?{user_id:1,is_admin:1,is_enabled:Number(u.is_enabled)}:null;
 }
-async function login(password){
+async function login(password,biometricAuthenticated=false){
  const entered=String(password??"");
  const u=(await rows("SELECT id,password_hash,is_enabled FROM users WHERE id=1 LIMIT 1"))[0];
  if(!u)throw new Error("تعذر العثور على إعداد الدخول.");
- if(Number(u.is_enabled)===1){
+ if(Number(u.is_enabled)===1&&!biometricAuthenticated){
   if(!/^[0-9]{1,4}$/.test(entered))throw new Error("أدخل رقمًا سريًا من رقم إلى 4 أرقام.");
   const lib=await bcrypt();
   if(!u.password_hash||!(await lib.compare(entered,u.password_hash)))throw new Error("الرقم السري غير صحيح.");
@@ -134,7 +134,7 @@ export async function localStockApi(action,payload={}){
   const user=(await rows("SELECT is_enabled FROM users WHERE id=1 LIMIT 1"))[0];
   return {passwordless:Number(user?.is_enabled??1)===0};
  }
- if(action==="login")return login(payload.password);
+ if(action==="login")return login(payload.password,payload.biometricAuthenticated===true);
  if(action==="logout")return {ok:true};
  if(action==="session_status"||action==="admin_status"){
   const user=await sessionUser(sid);
