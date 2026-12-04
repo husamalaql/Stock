@@ -32,11 +32,11 @@
   <form id="change-password-form" class="password-change-form">
    <div id="current-password-group" class="password-field-group">
     <label for="current-password">كلمة المرور الحالية</label>
-    <input id="current-password" type="password" inputmode="numeric" autocomplete="current-password">
+    <input id="current-password" type="password" inputmode="numeric" autocomplete="current-password" maxlength="4" pattern="[0-9]{1,4}">
    </div>
    <div id="new-password-group" class="password-field-group">
     <label for="new-password">كلمة المرور الجديدة</label>
-    <input id="new-password" type="password" inputmode="numeric" autocomplete="new-password" minlength="1" required>
+    <input id="new-password" type="password" inputmode="numeric" autocomplete="new-password" minlength="1" maxlength="4" pattern="[0-9]{1,4}" required>
    </div>
    <div id="confirm-password-group" class="password-field-group">
     <label for="confirm-new-password">تأكيد كلمة المرور الجديدة</label>
