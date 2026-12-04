@@ -15,30 +15,15 @@ export async function initLocalStock(){
   const consistency=await sqlite.checkConnectionsConsistency(),connected=(await sqlite.isConnection(DB_NAME,false)).result;
   db=consistency.result&&connected?await sqlite.retrieveConnection(DB_NAME,false):await sqlite.createConnection(DB_NAME,false,"no-encryption",DB_VERSION,false);
   await db.open();
-  // Create each object separately: SQLite execute may stop after the first statement on some native plugin versions.
   const schemaStatements=[
    "CREATE TABLE IF NOT EXISTS stock_items (id INTEGER PRIMARY KEY NOT NULL,row_no INTEGER,group_name TEXT,barcode TEXT,item_no TEXT,item_name TEXT,unit TEXT,quantity REAL,cost REAL,total_cost REAL,sale_price REAL,total_sale_price REAL,brand TEXT,negative_qty REAL,qty_in REAL,qty_out REAL,discount_price REAL,total_discount_price REAL,item_category TEXT,item_status TEXT)",
-   "CREATE TABLE IF NOT EXISTS users (user_id INTEGER PRIMARY KEY NOT NULL,username TEXT NOT NULL UNIQUE,password_hash TEXT NOT NULL,user_status INTEGER NOT NULL DEFAULT 1,is_admin INTEGER NOT NULL DEFAULT 0)",
-   "CREATE TABLE IF NOT EXISTS pass_log (id INTEGER PRIMARY KEY NOT NULL,user_id INTEGER NOT NULL,login_date TEXT NOT NULL,login_time TEXT NOT NULL)",
-   "CREATE TABLE IF NOT EXISTS app_sessions (session_id TEXT PRIMARY KEY NOT NULL,user_id INTEGER NOT NULL,created_at TEXT NOT NULL,last_activity TEXT NOT NULL,active INTEGER NOT NULL DEFAULT 1)",
-   "CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY NOT NULL,value TEXT NOT NULL)",
+   "CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY NOT NULL CHECK(id=1),password_hash TEXT,is_enabled INTEGER NOT NULL DEFAULT 1 CHECK(is_enabled IN (0,1)))",
    "CREATE INDEX IF NOT EXISTS idx_stock_barcode ON stock_items(barcode)",
    "CREATE INDEX IF NOT EXISTS idx_stock_item_no ON stock_items(item_no)",
-   "CREATE INDEX IF NOT EXISTS idx_stock_item_name ON stock_items(item_name)",
-   "CREATE INDEX IF NOT EXISTS idx_pass_log_user ON pass_log(user_id)"
+   "CREATE INDEX IF NOT EXISTS idx_stock_item_name ON stock_items(item_name)"
   ];
-  for(const statement of schemaStatements) await db.execute(statement);
-  // Verify metadata table exists before checking or importing the initial seed.
-  const metaCheck=await rows("SELECT name FROM sqlite_master WHERE type='table' AND name='app_meta'");
-  if(!metaCheck.length) throw new Error("تعذر إنشاء جدول بيانات التطبيق app_meta في SQLite.");
-  const info=await rows("PRAGMA table_info(stock_items)");
-  if(info.some(c=>c.name==="pending_sync"||c.name==="local_updated_at")){
-   await db.execute("CREATE TABLE stock_items_clean (id INTEGER PRIMARY KEY NOT NULL,row_no INTEGER,group_name TEXT,barcode TEXT,item_no TEXT,item_name TEXT,unit TEXT,quantity REAL,cost REAL,total_cost REAL,sale_price REAL,total_sale_price REAL,brand TEXT,negative_qty REAL,qty_in REAL,qty_out REAL,discount_price REAL,total_discount_price REAL,item_category TEXT,item_status TEXT);" +
-    "INSERT INTO stock_items_clean ("+COLUMNS.join(",")+") SELECT "+COLUMNS.join(",")+" FROM stock_items;DROP TABLE stock_items;ALTER TABLE stock_items_clean RENAME TO stock_items;" +
-    "CREATE INDEX IF NOT EXISTS idx_stock_barcode ON stock_items(barcode);CREATE INDEX IF NOT EXISTS idx_stock_item_no ON stock_items(item_no);CREATE INDEX IF NOT EXISTS idx_stock_item_name ON stock_items(item_name);");
-  }
-  await seedInitialData();
-  await ensureSingleUser();
+  for(const statement of schemaStatements)await db.execute(statement);
+  await migrateCompactSchema();
   return true;
  })().catch(e=>{db=null;throw e;}).finally(()=>{initPromise=null;});
  return initPromise;
@@ -65,68 +50,63 @@ async function writeInventory(items){
  }catch(e){try{await db.rollbackTransaction();}catch(_){}throw e;}
  return items.length;
 }
-async function seedInitialData(){
- if((await rows("SELECT value FROM app_meta WHERE key='initial_seed_v1' LIMIT 1")).length)return;
+async function migrateCompactSchema(){
+ const tableRows=await rows("SELECT name FROM sqlite_master WHERE type='table'");
+ const tables=new Set(tableRows.map(x=>x.name));
+ const oldMeta=tables.has("app_meta")?(await rows("SELECT value FROM app_meta WHERE key='passwordless_login' LIMIT 1"))[0]:null;
+ const oldPasswordless=oldMeta?.value==="1";
+ const userColumns=await rows("PRAGMA table_info(users)");
+ const legacy=userColumns.some(x=>x.name==="user_id")||userColumns.some(x=>x.name==="password_hash"&&!userColumns.some(y=>y.name==="is_enabled"));
+ let passwordHash=null,isEnabled=1;
+ if(legacy){
+  const oldUser=(await rows("SELECT user_id,password_hash FROM users ORDER BY CASE WHEN user_id=1 THEN 0 ELSE 1 END LIMIT 1"))[0];
+  isEnabled=oldPasswordless?0:1;
+  passwordHash=isEnabled?(oldUser?.password_hash||null):null;
+  if(!passwordHash&&isEnabled)passwordHash=await (await bcrypt()).hash("1234",12);
+  await db.beginTransaction();
+  try{
+   await db.execute("DROP TABLE IF EXISTS users_compact");
+   await db.execute("CREATE TABLE users_compact (id INTEGER PRIMARY KEY NOT NULL CHECK(id=1),password_hash TEXT,is_enabled INTEGER NOT NULL DEFAULT 1 CHECK(is_enabled IN (0,1)))");
+   await db.run("INSERT INTO users_compact (id,password_hash,is_enabled) VALUES (1,?,?)",[passwordHash,isEnabled],false);
+   await db.execute("DROP TABLE users");
+   await db.execute("ALTER TABLE users_compact RENAME TO users");
+   await db.commitTransaction();
+  }catch(error){try{await db.rollbackTransaction();}catch(_){}throw error;}
+ }else{
+  const existing=(await rows("SELECT id,password_hash,is_enabled FROM users LIMIT 1"))[0];
+  if(existing){
+   isEnabled=Number(existing.is_enabled)===1?1:0;
+   passwordHash=isEnabled?(existing.password_hash||null):null;
+   if(isEnabled&&!passwordHash)passwordHash=await (await bcrypt()).hash("1234",12);
+   await run("UPDATE users SET password_hash=?,is_enabled=? WHERE id=1",[passwordHash,isEnabled]);
+  }else{
+   passwordHash=await (await bcrypt()).hash("1234",12);
+   await run("INSERT INTO users (id,password_hash,is_enabled) VALUES (1,?,1)",[passwordHash]);
+  }
+ }
+ const seedMarker=tables.has("app_meta")?(await rows("SELECT value FROM app_meta WHERE key='initial_seed_v1' LIMIT 1"))[0]:null;
+ const userVersion=Number((await rows("PRAGMA user_version"))[0]?.user_version||0);
  const inventoryCount=Number((await rows("SELECT COUNT(*) AS count FROM stock_items"))[0]?.count||0);
- const usersCount=Number((await rows("SELECT COUNT(*) AS count FROM users"))[0]?.count||0);
- const logsCount=Number((await rows("SELECT COUNT(*) AS count FROM pass_log"))[0]?.count||0);
- if(!inventoryCount&&seedData.inventory?.length)await writeInventory(seedData.inventory);
- if(!usersCount&&seedData.users?.length)await db.executeSet(seedData.users.map(u=>({statement:"INSERT OR IGNORE INTO users (user_id,username,password_hash,user_status,is_admin) VALUES (?,?,?,?,?)",values:[Number(u.user_id),String(u.username),String(u.password_hash),u.user_status?1:0,u.is_admin?1:0]})),true);
- if(!logsCount&&seedData.loginLogs?.length)await db.executeSet(seedData.loginLogs.map(l=>({statement:"INSERT OR IGNORE INTO pass_log (id,user_id,login_date,login_time) VALUES (?,?,?,?)",values:[Number(l.id),Number(l.user_id),String(l.login_date),String(l.login_time)]})),true);
- await run("INSERT OR REPLACE INTO app_meta (key,value) VALUES ('initial_seed_v1',?)",[String(seedData.exportedAt||"imported")]);
-}
-
-async function ensureSingleUser(){
- const marker=(await rows("SELECT value FROM app_meta WHERE key='single_user_v1' LIMIT 1"))[0];
- if(marker)return;
- const lib=await bcrypt();
- const hash=await lib.hash("1234",12);
- // SQLite may still report a transaction opened by seed/import initialization.
- // Reuse it instead of starting a nested transaction.
- const transactionState=await db.isTransactionActive();
- const alreadyActive=!!transactionState?.result;
- if(!alreadyActive)await db.beginTransaction();
- try{
-  await db.run("UPDATE pass_log SET user_id=1",[],false);
-  await db.run("DELETE FROM app_sessions",[],false);
-  await db.run("INSERT OR REPLACE INTO users (user_id,username,password_hash,user_status,is_admin) VALUES (1,'stock',?,1,1)",[hash],false);
-  await db.run("DELETE FROM users WHERE user_id<>1",[],false);
-  await db.run("INSERT OR REPLACE INTO app_meta (key,value) VALUES ('single_user_v1','1')",[],false);
-  await db.commitTransaction();
- }catch(error){try{if((await db.isTransactionActive())?.result)await db.rollbackTransaction();}catch(_){}throw error;}
-}
-
-function adenDateParts(){
- const n=new Date();
- return {date:new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Aden",year:"numeric",month:"2-digit",day:"2-digit"}).format(n),
- time:new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Aden",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).format(n)};
+ if(!inventoryCount&&userVersion<2&&!seedMarker&&seedData.inventory?.length)await writeInventory(seedData.inventory);
+ await db.execute("PRAGMA user_version=2");
+ for(const table of ["pass_log","app_sessions","app_meta"])if(tables.has(table))await db.execute("DROP TABLE IF EXISTS "+table);
 }
 function makeSessionId(){const b=new Uint8Array(32);crypto.getRandomValues(b);return Array.from(b).map(x=>x.toString(16).padStart(2,"0")).join("");}
-async function sessionUser(id,touch=false){
+async function sessionUser(id){
  if(!id)return null;
- const s=(await rows("SELECT s.session_id,s.user_id,s.last_activity,u.username,u.user_status,u.is_admin FROM app_sessions s JOIN users u ON u.user_id=s.user_id WHERE s.session_id=? AND s.active=1 LIMIT 1",[id]))[0];
- if(!s||!Number(s.user_status)){await run("DELETE FROM app_sessions WHERE session_id=?",[id]);return null;}
- const elapsed=Date.now()-Date.parse(s.last_activity);
- if(!Number.isFinite(elapsed)||elapsed>=SESSION_TIMEOUT_MS){await run("DELETE FROM app_sessions WHERE session_id=?",[id]);return null;}
- if(touch)await run("UPDATE app_sessions SET last_activity=? WHERE session_id=?",[new Date().toISOString(),id]);
- return s;
+ const u=(await rows("SELECT id,is_enabled FROM users WHERE id=1 LIMIT 1"))[0];
+ return u?{user_id:1,is_admin:1,is_enabled:Number(u.is_enabled)}:null;
 }
 async function login(password){
- const entered=String(password||"");
- const pref=(await rows("SELECT value FROM app_meta WHERE key='passwordless_login' LIMIT 1"))[0];
- const passwordless=pref?.value==="1";
- if(!passwordless&&(!entered||entered.length>256))throw new Error("أدخل كلمة المرور.");
- const active=await rows("SELECT user_id,username,password_hash,user_status,is_admin FROM users WHERE user_status=1"),lib=passwordless?null:await bcrypt(),matches=[];
- if(passwordless){
-  if(active.length===1)matches.push(active[0]);
- }else{
-  for(const u of active)if(await lib.compare(entered,u.password_hash))matches.push(u);
+ const entered=String(password??"");
+ const u=(await rows("SELECT id,password_hash,is_enabled FROM users WHERE id=1 LIMIT 1"))[0];
+ if(!u)throw new Error("تعذر العثور على إعداد الدخول.");
+ if(Number(u.is_enabled)===1){
+  if(!/^[0-9]{1,4}$/.test(entered))throw new Error("أدخل رقمًا سريًا من رقم إلى 4 أرقام.");
+  const lib=await bcrypt();
+  if(!u.password_hash||!(await lib.compare(entered,u.password_hash)))throw new Error("الرقم السري غير صحيح.");
  }
- if(matches.length!==1)throw new Error(passwordless?"تعذر الدخول دون كلمة مرور.":"كلمة المرور غير صحيحة أو الحساب غير مفعّل.");
- const u=matches[0],id=makeSessionId(),now=new Date().toISOString();
- await run("INSERT INTO app_sessions (session_id,user_id,created_at,last_activity,active) VALUES (?,?,?,?,1)",[id,Number(u.user_id),now,now]);
- const dt=adenDateParts();await run("INSERT INTO pass_log (user_id,login_date,login_time) VALUES (?,?,?)",[Number(u.user_id),dt.date,dt.time]);
- return {token:id,is_admin:!!Number(u.is_admin),expires_at:new Date(Date.now()+SESSION_TIMEOUT_MS).toISOString()};
+ return {token:makeSessionId(),is_admin:true};
 }
 function sumItems(items){
  const r={items:items.length,quantity:0,qty_in:0,qty_out:0,negative_qty:0,total_cost:0,total_sale_price:0,total_discount_price:0};
@@ -149,38 +129,38 @@ export async function replaceLocalInventory(items){
 export async function localStockApi(action,payload={}){
  await initLocalStock();const sid=String(payload.sessionId||"");
  if(action==="get_login_settings"){
-  const setting=(await rows("SELECT value FROM app_meta WHERE key='passwordless_login' LIMIT 1"))[0];
-  return {passwordless:setting?.value==="1"};
+  const user=(await rows("SELECT is_enabled FROM users WHERE id=1 LIMIT 1"))[0];
+  return {passwordless:Number(user?.is_enabled??1)===0};
  }
  if(action==="login")return login(payload.password);
- if(action==="logout"){if(sid)await run("DELETE FROM app_sessions WHERE session_id=?",[sid]);return {ok:true};}
+ if(action==="logout")return {ok:true};
  if(action==="session_status"||action==="admin_status"){
-  const u=await sessionUser(sid,false);if(!u){if(action==="session_status")return {valid:false};throw new Error("انتهت الجلسة. سجّل الدخول مجدداً.");}
-  return action==="session_status"?{valid:true,is_admin:!!Number(u.is_admin)}:{is_admin:!!Number(u.is_admin)};
+  const user=await sessionUser(sid);
+  if(!user){if(action==="session_status")return {valid:false};throw new Error("انتهت الجلسة. سجّل الدخول مجدداً.");}
+  return action==="session_status"?{valid:true,is_admin:true}:{is_admin:true};
  }
- if(action==="touch_session"){const u=await sessionUser(sid,true);return {valid:!!u,is_admin:!!Number(u?.is_admin||0)};}
- const user=await sessionUser(sid,false);if(!user)throw new Error("انتهت الجلسة. سجّل الدخول مجدداً.");
+ if(action==="touch_session"){const user=await sessionUser(sid);return {valid:!!user,is_admin:true};}
+ const user=await sessionUser(sid);if(!user)throw new Error("انتهت الجلسة. سجّل الدخول مجدداً.");
  if(action==="set_login_settings"){
-  const enabled=payload.passwordless? "1":"0";
-  await run("INSERT OR REPLACE INTO app_meta (key,value) VALUES ('passwordless_login',?)",[enabled]);
-  return {passwordless:enabled==="1"};
+  if(!payload.passwordless)throw new Error("لتفعيل كلمة المرور، أدخل رقمًا سريًا جديدًا من 1 إلى 4 أرقام.");
+  await run("UPDATE users SET password_hash=NULL,is_enabled=0 WHERE id=1");
+  return {passwordless:true};
  }
  if(action==="import_inventory"){const r=await replaceLocalInventory(payload.rows||[]);return {result:{imported_count:r.count}};}
  if(action==="export_inventory")return {items:await allItems()};
  if(action==="change_password"){
-  const current=String(payload.currentPassword||""),next=String(payload.newPassword||"");
-  if(next.length<1||next.length>256)throw new Error("تحقق من كلمة المرور الجديدة.");
-  const pref=(await rows("SELECT value FROM app_meta WHERE key='passwordless_login' LIMIT 1"))[0];
-  const passwordless=pref?.value==="1";
-  if(!passwordless&&!current)throw new Error("أدخل كلمة المرور الحالية.");
-  const lib=await bcrypt();
-  const stored=(await rows("SELECT password_hash FROM users WHERE user_id=? LIMIT 1",[Number(user.user_id)]))[0];
-  if(!stored)throw new Error("تعذر العثور على المستخدم.");
-  if(!passwordless&&!(await lib.compare(current,stored.password_hash)))throw new Error("كلمة المرور الحالية غير صحيحة.");
-  const hash=await lib.hash(next,12);
-  await run("UPDATE users SET password_hash=? WHERE user_id=?",[hash,Number(user.user_id)]);
-  if(passwordless)await run("INSERT OR REPLACE INTO app_meta (key,value) VALUES ('passwordless_login','0')");
-  return {ok:true};
+  const current=String(payload.currentPassword??""),next=String(payload.newPassword??"");
+  if(!/^[0-9]{1,4}$/.test(next))throw new Error("يجب أن تكون كلمة المرور رقمًا من 1 إلى 4 أرقام.");
+  const stored=(await rows("SELECT password_hash,is_enabled FROM users WHERE id=1 LIMIT 1"))[0];
+  if(!stored)throw new Error("تعذر العثور على إعداد الدخول.");
+  if(Number(stored.is_enabled)===1){
+   if(!/^[0-9]{1,4}$/.test(current))throw new Error("أدخل كلمة المرور الحالية.");
+   const lib=await bcrypt();
+   if(!stored.password_hash||!(await lib.compare(current,stored.password_hash)))throw new Error("كلمة المرور الحالية غير صحيحة.");
+  }
+  const hash=await (await bcrypt()).hash(next,12);
+  await run("UPDATE users SET password_hash=?,is_enabled=1 WHERE id=1",[hash]);
+  return {ok:true,passwordless:false};
  }
  if(action==="search"){
   const q=String(payload.query||"").trim();if(!q)return {items:[]};const like="%"+q.replace(/[%_]/g,"\\$&")+"%";
