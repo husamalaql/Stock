@@ -151,15 +151,10 @@ export async function localStockApi(action,payload={}){
  if(action==="import_inventory"){const r=await replaceLocalInventory(payload.rows||[]);return {result:{imported_count:r.count}};}
  if(action==="export_inventory")return {items:await allItems()};
  if(action==="change_password"){
-  const current=String(payload.currentPassword??""),next=String(payload.newPassword??"");
+  const next=String(payload.newPassword??"");
   if(!/^[0-9]{1,4}$/.test(next))throw new Error("يجب أن تكون كلمة المرور رقمًا من 1 إلى 4 أرقام.");
   const stored=(await rows("SELECT password_hash,is_enabled FROM users WHERE id=1 LIMIT 1"))[0];
   if(!stored)throw new Error("تعذر العثور على إعداد الدخول.");
-  if(Number(stored.is_enabled)===1){
-   if(!/^[0-9]{1,4}$/.test(current))throw new Error("أدخل كلمة المرور الحالية.");
-   const lib=await bcrypt();
-   if(!stored.password_hash||!(await lib.compare(current,stored.password_hash)))throw new Error("كلمة المرور الحالية غير صحيحة.");
-  }
   const hash=await (await bcrypt()).hash(next,12);
   await run("UPDATE users SET password_hash=?,is_enabled=1 WHERE id=1",[hash]);
   return {ok:true,passwordless:false};
