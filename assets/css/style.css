@@ -1042,3 +1042,41 @@ button:focus:not(:focus-visible),a:focus:not(:focus-visible),[role="button"]:foc
   .pin-indicators{gap:17px}
   .pin-dot{width:17px;height:17px;flex-basis:17px}
 }
+
+
+/* Match settings PIN fields to the four-dot login input */
+.password-change-form .password-pin-entry{
+ position:relative;width:100%;height:82px;display:grid;place-items:center;
+ overflow:hidden;border:1.5px solid #cbd6e5;border-radius:14px;background:#f8faff;
+ transition:border-color .18s,box-shadow .18s;
+}
+.password-change-form .password-pin-entry:focus-within{
+ border-color:#315fba;box-shadow:0 0 0 3px rgba(49,95,186,.12);
+}
+.password-change-form .password-pin-entry .pin-indicators{
+ width:100%;height:100%;display:flex;align-items:center;justify-content:center;
+ gap:22px;position:relative;pointer-events:none;
+}
+.password-change-form .password-pin-entry .pin-dot{
+ display:block;width:19px;height:19px;flex:0 0 19px;
+ border:2px solid #8798af;border-radius:50%;background:transparent;
+ transition:background .15s ease,border-color .15s ease,transform .15s ease;
+}
+.password-change-form .password-pin-entry .pin-dot.is-filled{
+ border-color:#2459a6;background:#2459a6;transform:scale(1.08);
+}
+.password-change-form .password-pin-entry .pin-caret{
+ position:absolute;left:50%;top:50%;width:2px;height:29px;border-radius:2px;
+ background:#2459a6;transform:translate(-50%,-50%);
+ animation:pin-caret-blink 1s steps(2,start) infinite;
+}
+.password-change-form .password-pin-entry input{
+ position:absolute;inset:0;z-index:2;width:100%;height:100%;margin:0;padding:0;
+ opacity:.01;color:transparent!important;caret-color:transparent!important;
+ background:transparent!important;border:0!important;outline:0!important;
+ box-shadow:none!important;text-align:center;direction:ltr;
+}
+@media(max-width:380px){
+ .password-change-form .password-pin-entry .pin-indicators{gap:17px}
+ .password-change-form .password-pin-entry .pin-dot{width:17px;height:17px;flex-basis:17px}
+}
