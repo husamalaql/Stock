@@ -916,3 +916,129 @@ button:focus:not(:focus-visible),a:focus:not(:focus-visible),[role="button"]:foc
 .login-simple-form .form-error{min-height:18px;margin:1px 0 0;color:#c43b4d;font-size:12px;line-height:1.6}
 .login-body.login-pending .login-card{visibility:hidden}
 @media(max-width:380px){.login-card{padding:25px 18px 20px}.pin-indicators{gap:16px}}
+
+
+/* Login card: unified layout and prominent four-position PIN indicator */
+.login-body{
+  display:grid;
+  place-items:center;
+  min-height:100vh;
+  min-height:100svh;
+  padding:22px;
+  background:radial-gradient(ellipse at 50% 12%,#e5edf8 0%,#f3f5f8 62%);
+}
+.login-simple{
+  width:min(100%,410px);
+  margin:auto;
+}
+.login-card{
+  width:100%;
+  padding:34px 30px 28px;
+  border:1px solid #dce4ef;
+  border-radius:22px;
+  background:#fff;
+  box-shadow:0 20px 60px rgba(20,38,65,.13);
+  text-align:center;
+}
+.login-simple-form{
+  display:grid;
+  width:100%;
+  gap:13px;
+}
+.login-simple-form .pin-entry{
+  width:100%;
+  height:82px;
+  margin:2px 0 3px;
+  display:grid;
+  place-items:center;
+  position:relative;
+  overflow:hidden;
+  border:1.5px solid #cbd6e5;
+  border-radius:14px;
+  background:#f8faff;
+}
+.pin-indicators{
+  width:100%;
+  height:100%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:22px;
+  position:relative;
+  pointer-events:none;
+}
+.pin-dot{
+  display:block;
+  width:19px;
+  height:19px;
+  flex:0 0 19px;
+  border:2px solid #8798af;
+  border-radius:50%;
+  background:transparent;
+  transition:background .15s ease,border-color .15s ease,transform .15s ease;
+}
+.pin-dot.is-filled{
+  border-color:#2459a6;
+  background:#2459a6;
+  transform:scale(1.08);
+}
+.pin-caret{
+  position:absolute;
+  left:50%;
+  top:50%;
+  width:2px;
+  height:29px;
+  border-radius:2px;
+  background:#2459a6;
+  transform:translate(-50%,-50%);
+  animation:pin-caret-blink 1s steps(2,start) infinite;
+}
+.login-simple-form .pin-entry input{
+  position:absolute;
+  inset:0;
+  z-index:2;
+  width:100%;
+  height:100%;
+  margin:0;
+  padding:0;
+  opacity:.01;
+  color:transparent!important;
+  caret-color:transparent!important;
+  background:transparent!important;
+  border:0!important;
+  outline:0!important;
+  box-shadow:none!important;
+  text-align:center;
+  direction:ltr;
+}
+.login-simple-form .login-submit-btn,
+.login-simple-form .biometric-login-btn{
+  width:100%;
+  min-height:54px;
+  border-radius:12px;
+}
+.login-simple-form .login-submit-btn{
+  margin-top:2px;
+  background:#2459a6;
+  box-shadow:0 7px 16px rgba(36,89,166,.18);
+}
+.login-simple-form .biometric-login-btn{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:10px;
+  border:1px solid #cbd7e8;
+  background:#fff;
+  color:#234b80;
+}
+.login-simple-form .biometric-login-btn[hidden]{display:none!important}
+.login-simple-form .form-error{
+  min-height:18px;
+  margin:0;
+  text-align:center;
+}
+@media(max-width:380px){
+  .login-card{padding:28px 20px 23px}
+  .pin-indicators{gap:17px}
+  .pin-dot{width:17px;height:17px;flex-basis:17px}
+}
