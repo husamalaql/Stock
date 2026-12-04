@@ -1,7 +1,6 @@
 package com.husam.stock;
 
 import android.app.Activity;
-import android.os.Build;
 
 import androidx.annotation.NonNull;
 import androidx.biometric.BiometricManager;
