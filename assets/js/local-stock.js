@@ -1,5 +1,5 @@
 import seedData from "../../data/local-seed.json";
-const DB_NAME="stock_local",DB_VERSION=1,SESSION_TIMEOUT_MS=300000;
+const DB_NAME="stock_local",DB_VERSION=1;
 const COLUMNS=["id","row_no","group_name","barcode","item_no","item_name","unit","quantity","cost","total_cost","sale_price","total_sale_price","brand","negative_qty","qty_in","qty_out","discount_price","total_discount_price","item_category","item_status"];
 const NUMERIC=new Set(["id","row_no","quantity","cost","total_cost","sale_price","total_sale_price","negative_qty","qty_in","qty_out","discount_price","total_discount_price"]);
 const DIMENSIONS=["item_category","group_name","brand","item_status"];
