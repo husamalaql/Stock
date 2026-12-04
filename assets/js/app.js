@@ -1036,7 +1036,7 @@ async function initSettings(){
   if(next!==confirmPassword){message.textContent="تأكيد كلمة المرور غير مطابق.";message.className="import-message error";return;}
   button.disabled=true;button.textContent="جارٍ الحفظ...";
   try{
-   await api("change_password",{currentPassword:current,newPassword:next});
+   await api("change_password",{newPassword:next});
    storedPasswordless=false;
    passwordlessToggle.checked=false;
    form.reset();
