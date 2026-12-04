@@ -239,9 +239,9 @@ jobs:
               if dependency not in source:
                   deps.append(declaration)
           if deps:
-              if not re.search(r"dependencies\\s*\\{", source):
+              if not re.search(r"dependencies\s*\{", source):
                   raise SystemExit("Could not locate app dependencies block")
-              source = re.sub(r"(dependencies\\s*\\{)", r"\\1" + "\\n    " + "\\n    ".join(deps) + "\\n", source, count=1)
+              source = re.sub(r"(dependencies\s*\{)", r"\1" + "\\n    " + "\\n    ".join(deps) + "\\n", source, count=1)
           gradle.write_text(source)
           print(f"Configured Stock {version}, versionCode {version_code}, R8/resource shrinking, CameraX + bundled ML Kit, and three ABI APKs")
           PY
