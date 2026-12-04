@@ -3,6 +3,7 @@ package com.husam.stock;
 import android.app.Activity;
 
 import androidx.annotation.NonNull;
+import androidx.fragment.app.FragmentActivity;
 import androidx.biometric.BiometricManager;
 import androidx.biometric.BiometricPrompt;
 import androidx.core.content.ContextCompat;
@@ -32,7 +33,7 @@ public class StockBiometricPlugin extends Plugin {
     @PluginMethod
     public void authenticate(PluginCall call) {
         Activity activity = getActivity();
-        if (activity == null) {
+        if (!(activity instanceof FragmentActivity)) {
             call.reject("تعذر فتح نافذة التحقق بالبصمة.");
             return;
         }
@@ -44,7 +45,7 @@ public class StockBiometricPlugin extends Plugin {
         }
 
         Executor executor = ContextCompat.getMainExecutor(getContext());
-        BiometricPrompt prompt = new BiometricPrompt(activity, executor,
+        BiometricPrompt prompt = new BiometricPrompt((FragmentActivity) activity, executor,
             new BiometricPrompt.AuthenticationCallback() {
                 @Override
                 public void onAuthenticationSucceeded(@NonNull BiometricPrompt.AuthenticationResult result) {
