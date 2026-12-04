@@ -886,3 +886,8 @@ button:focus:not(:focus-visible),a:focus:not(:focus-visible),[role="button"]:foc
 
 /* PDF report readability refinements */
 @media print{#stock-pdf-report{color:#000!important}.pdf-report-header{min-height:0}}
+
+/* Biometric login action */
+.login-simple-form .biometric-login-btn{height:50px;border:1px solid #315fba;border-radius:9px;background:#fff;color:#1e3b63;font-size:15px;font-weight:700;cursor:pointer}
+.login-simple-form .biometric-login-btn[hidden]{display:none!important}
+.login-simple-form .biometric-login-btn:disabled{opacity:.65;cursor:wait}
