@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101827"><meta name="app-version" content="1.0.4"><title>Stock | الإعدادات</title>
-<link rel="stylesheet" href="assets/css/style.css?v=20261201-13">
+<link rel="stylesheet" href="assets/css/style.css?v=20261205-06">
 </head>
 <body data-page="settings">
 <header class="topbar compact-topbar">
@@ -30,17 +30,25 @@
   </label>
   <p id="passwordless-login-message" class="import-message" role="status" aria-live="polite"></p>
   <form id="change-password-form" class="password-change-form">
-   <div id="current-password-group" class="password-field-group">
-    <label for="current-password">كلمة المرور الحالية</label>
-    <input id="current-password" type="password" inputmode="numeric" autocomplete="current-password" maxlength="4" pattern="[0-9]{1,4}">
-   </div>
    <div id="new-password-group" class="password-field-group">
     <label for="new-password">كلمة المرور الجديدة</label>
-    <input id="new-password" type="password" inputmode="numeric" autocomplete="new-password" minlength="1" maxlength="4" pattern="[0-9]{1,4}" required>
+    <div class="pin-entry password-pin-entry" id="new-password-entry">
+     <div class="pin-indicators" id="new-password-indicators" aria-hidden="true">
+      <span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span>
+      <span class="pin-caret"></span>
+     </div>
+     <input id="new-password" type="password" inputmode="numeric" autocomplete="new-password" minlength="1" maxlength="4" pattern="[0-9]{1,4}" aria-label="كلمة المرور الجديدة" required>
+    </div>
    </div>
    <div id="confirm-password-group" class="password-field-group">
     <label for="confirm-new-password">تأكيد كلمة المرور الجديدة</label>
-    <input id="confirm-new-password" type="password" inputmode="numeric" autocomplete="new-password" minlength="1" required>
+    <div class="pin-entry password-pin-entry" id="confirm-password-entry">
+     <div class="pin-indicators" id="confirm-password-indicators" aria-hidden="true">
+      <span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span>
+      <span class="pin-caret"></span>
+     </div>
+     <input id="confirm-new-password" type="password" inputmode="numeric" autocomplete="new-password" minlength="1" maxlength="4" pattern="[0-9]{1,4}" aria-label="تأكيد كلمة المرور الجديدة" required>
+    </div>
    </div>
    <button id="change-password-btn" class="confirm-import-btn" type="submit">حفظ كلمة المرور الجديدة</button>
   </form>
@@ -57,6 +65,6 @@
   <p id="stock-app-version" class="stock-app-version">الإصدار الحالي: 1.0.4</p>
  </section>
 </main>
-<script type="module" src="assets/js/app.js?v=20261205-01"></script>
+<script type="module" src="assets/js/app.js?v=20261205-04"></script>
 <script type="module" src="assets/js/live-update.js?v=20261201-8"></script>
 </body></html>
