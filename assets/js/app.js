@@ -95,19 +95,7 @@ async function initLogin(){
    });
   }
  }
- if(biometricAvailable){
-  try{
-   await StockBiometric.authenticate();
-   const loggedIn=await performLogin(true);
-   if(!loggedIn)revealLoginForm(true);
-   return;
-  }catch(error){
-   const message=String(error?.message||error||"");
-   if(errorBox&&!/cancel|negative|use password|user canceled|canceled/i.test(message)){
-    errorBox.textContent="تعذر التحقق بالبصمة. يمكنك إدخال الرقم السري.";
-   }
-  }
- }
+ // Show the PIN screen first. Biometric authentication remains available through its button.
  revealLoginForm(true);
 }
 function iconSvg(name){
