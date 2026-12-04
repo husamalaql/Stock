@@ -63,17 +63,16 @@ async function migrateCompactSchema(){
   isEnabled=oldPasswordless?0:1;
   passwordHash=isEnabled?(oldUser?.password_hash||null):null;
   if(!passwordHash&&isEnabled)passwordHash=await (await bcrypt()).hash("1234",12);
-  await db.beginTransaction();
-  try{
-   // The Capacitor SQLite execute() helper opens its own transaction by default.
-   // Use run(..., false) inside this explicit migration transaction to avoid nesting.
-   await db.run("DROP TABLE IF EXISTS users_compact",[],false);
-   await db.run("CREATE TABLE users_compact (id INTEGER PRIMARY KEY NOT NULL CHECK(id=1),password_hash TEXT,is_enabled INTEGER NOT NULL DEFAULT 1 CHECK(is_enabled IN (0,1)))",[],false);
-   await db.run("INSERT INTO users_compact (id,password_hash,is_enabled) VALUES (1,?,?)",[passwordHash,isEnabled],false);
-   await db.run("DROP TABLE users",[],false);
-   await db.run("ALTER TABLE users_compact RENAME TO users",[],false);
-   await db.commitTransaction();
-  }catch(error){try{await db.rollbackTransaction();}catch(_){}throw error;}
+  // Execute the complete table swap as one SQLite-managed transaction.
+  // Do not wrap execute() in beginTransaction(): the plugin manages that transaction itself.
+  const safeHash=String(passwordHash||"").replace(/'/g,"''");
+  await db.execute([
+   "DROP TABLE IF EXISTS users_compact",
+   "CREATE TABLE users_compact (id INTEGER PRIMARY KEY NOT NULL CHECK(id=1),password_hash TEXT,is_enabled INTEGER NOT NULL DEFAULT 1 CHECK(is_enabled IN (0,1)))",
+   "INSERT INTO users_compact (id,password_hash,is_enabled) VALUES (1,'"+safeHash+"',"+isEnabled+")",
+   "DROP TABLE users",
+   "ALTER TABLE users_compact RENAME TO users"
+  ].join(";"));
  }else{
   const existing=(await rows("SELECT id,password_hash,is_enabled FROM users LIMIT 1"))[0];
   if(existing){
