@@ -71,6 +71,10 @@ async function initLogin(){
  }
  if(passwordInput){passwordInput.required=true;passwordInput.maxLength=4;}
  form?.addEventListener("submit",async event=>{event.preventDefault();await performLogin();});
+ passwordInput?.addEventListener("input",()=>{
+  const pin=passwordInput.value||"";
+  if(pin.length===4&&/^\\d{4}$/.test(pin)&&!button?.disabled)performLogin();
+ });
  let biometricAvailable=false;
  if(biometricButton){
   try{
