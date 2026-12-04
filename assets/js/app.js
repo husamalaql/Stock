@@ -3,6 +3,7 @@ import { isNativeApp, initLocalStock, localStockApi } from "./local-stock.js";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 const StockBarcodeScanner = registerPlugin("StockBarcodeScanner");
 const StockFilePicker = registerPlugin("StockFilePicker");
+const StockBiometric = registerPlugin("StockBiometric");
 
 const $ = (id) => document.getElementById(id);
 const money = (v) => new Intl.NumberFormat("en-US",{maximumFractionDigits:2}).format(Number(v||0)) + " ر.ي";
@@ -32,12 +33,12 @@ async function initLogin(){
   passwordless=!!loginSettings.passwordless;
   if(token()){const state=await api("session_status");if(state.valid){location.replace("dashboard.html");return;}sessionStorage.removeItem("stock_session");sessionStorage.removeItem("stock_is_admin");}
  }catch(e){document.body.classList.remove("login-pending");if(errorBox)errorBox.textContent=e.message||"تعذر فتح قاعدة SQLite.";return;}
- const performLogin=async()=>{
+ const performLogin=async(biometricAuthenticated=false)=>{
   if(!button||button.disabled)return;
   const password=passwordInput?.value||"";
   button.disabled=true;button.textContent="جارٍ الدخول...";if(errorBox)errorBox.textContent="";
   try{
-   const result=await api("login",{password});
+   const result=await api("login",{password,biometricAuthenticated});
    sessionStorage.setItem("stock_session",result.token);
    sessionStorage.setItem("stock_is_admin",result.is_admin?"1":"0");
    location.replace("dashboard.html");
@@ -58,6 +59,28 @@ async function initLogin(){
  if(passwordInput){passwordInput.required=true;passwordInput.maxLength=4;}
  revealLoginForm();
  form?.addEventListener("submit",async event=>{event.preventDefault();await performLogin();});
+ const biometricButton=$("biometric-login-btn");
+ if(biometricButton){
+  try{
+   const availability=await StockBiometric.isAvailable();
+   if(availability?.available){
+    biometricButton.hidden=false;
+    biometricButton.addEventListener("click",async()=>{
+     biometricButton.disabled=true;biometricButton.textContent="تحقق من البصمة...";
+     if(errorBox)errorBox.textContent="";
+     try{
+      await StockBiometric.authenticate();
+      await performLogin(true);
+     }catch(error){
+      if(errorBox)errorBox.textContent=error.message||"تعذر التحقق بالبصمة. استخدم الرقم السري.";
+     }finally{
+      biometricButton.disabled=false;biometricButton.textContent="الدخول ببصمة الهاتف";
+     }
+    });
+   }
+  }catch(_){}
+ }
+
 }
 
 function iconSvg(name){
