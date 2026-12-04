@@ -905,7 +905,7 @@ button:focus:not(:focus-visible),a:focus:not(:focus-visible),[role="button"]:foc
 .pin-indicators{position:relative;display:flex;align-items:center;justify-content:center;gap:19px;width:100%;height:100%;pointer-events:none;--pin-count:0}
 .pin-dot{width:13px;height:13px;flex:none;border:2px solid #9aa8bb;border-radius:50%;background:transparent;transition:background .12s,border-color .12s,transform .12s}
 .pin-dot.is-filled{border-color:#2459a6;background:#2459a6;transform:scale(1.08)}
-.pin-caret{position:absolute;left:calc(50% + (var(--pin-count) - 1.5)*32px);top:50%;width:2px;height:25px;border-radius:2px;background:#2459a6;transform:translate(-50%,-50%);animation:pin-caret-blink 1s steps(2,start) infinite}
+.pin-caret{position:absolute;left:50%;top:50%;width:2px;height:25px;border-radius:2px;background:#2459a6;transform:translate(-50%,-50%);animation:pin-caret-blink 1s steps(2,start) infinite}
 @keyframes pin-caret-blink{to{visibility:hidden}}
 .login-simple-form .pin-entry input{position:absolute;inset:0;width:100%;height:100%;padding:0;margin:0;border:0!important;border-radius:0!important;opacity:.015;color:transparent!important;caret-color:transparent!important;background:transparent!important;box-shadow:none!important;outline:0!important;font-size:16px;text-align:center;direction:ltr;z-index:2}
 .login-simple-form .login-submit-btn{height:50px;margin-top:2px;border-radius:11px;background:#2459a6;font-size:16px;box-shadow:0 6px 14px rgba(36,89,166,.16)}
@@ -915,4 +915,4 @@ button:focus:not(:focus-visible),a:focus:not(:focus-visible),[role="button"]:foc
 .login-simple-form .biometric-login-btn[hidden]{display:none!important}
 .login-simple-form .form-error{min-height:18px;margin:1px 0 0;color:#c43b4d;font-size:12px;line-height:1.6}
 .login-body.login-pending .login-card{visibility:hidden}
-@media(max-width:380px){.login-card{padding:25px 18px 20px}.pin-indicators{gap:16px}.pin-caret{left:calc(50% + (var(--pin-count) - 1.5)*29px)}}
+@media(max-width:380px){.login-card{padding:25px 18px 20px}.pin-indicators{gap:16px}}
