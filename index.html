@@ -3,16 +3,30 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f3f5f8"><meta name="app-version" content="1.0.4"><title>تسجيل الدخول</title>
-<link rel="stylesheet" href="assets/css/style.css?v=20261201-13">
+<link rel="stylesheet" href="assets/css/style.css?v=20261205-02">
 </head>
 <body class="login-body login-pending" data-page="login">
 <main class="login-simple">
-  <form id="login-form" class="login-simple-form">
-    <input id="password" name="password" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="current-password" maxlength="4" pattern="[0-9]{1,4}" placeholder="كلمة المرور" aria-label="كلمة المرور" autofocus>
-    <button id="login-btn" type="submit">دخول</button>
-    <button id="biometric-login-btn" class="biometric-login-btn" type="button" hidden>الدخول ببصمة الهاتف</button>
-    <p id="login-error" class="form-error" role="alert"></p>
-  </form>
+  <section class="login-card" aria-label="تسجيل الدخول إلى Stock">
+    <div class="login-brand">STOCK</div>
+    <h1 class="login-title">تسجيل الدخول</h1>
+    <p class="login-hint">أدخل الرقم السري للمتابعة</p>
+    <form id="login-form" class="login-simple-form">
+      <div class="pin-entry" id="pin-entry">
+        <div class="pin-indicators" id="pin-indicators" aria-hidden="true">
+          <span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span>
+          <span class="pin-caret"></span>
+        </div>
+        <input id="password" name="password" type="password" inputmode="numeric" pattern="[0-9]{1,4}" autocomplete="current-password" maxlength="4" aria-label="الرقم السري المكوّن من أربعة أرقام">
+      </div>
+      <button id="login-btn" class="login-submit-btn" type="submit">دخول</button>
+      <button id="biometric-login-btn" class="biometric-login-btn" type="button" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11a2 2 0 0 0-2 2c0 2.2-.4 4.3-1.2 6.3M14 13c0 3.1-.6 5.7-1.7 8M8 13a4 4 0 0 1 8 0c0 1.2-.1 2.3-.3 3.3M5.5 13a6.5 6.5 0 0 1 13 0M3 13a9 9 0 0 1 18 0M5.2 17.2c.3 1.2.7 2.3 1.2 3.3"/></svg>
+        <span>الدخول بالبصمة</span>
+      </button>
+      <p id="login-error" class="form-error" role="alert" aria-live="polite"></p>
+    </form>
+  </section>
 </main>
-<script type="module" src="assets/js/app.js?v=20261205-01"></script>
+<script type="module" src="assets/js/app.js?v=20261205-02"></script>
 </body></html>
