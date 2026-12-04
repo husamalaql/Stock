@@ -982,16 +982,21 @@ async function initSettings(){
  setupLogout();
  const passwordlessToggle=$("passwordless-login-toggle"),passwordlessMessage=$("passwordless-login-message");
  const form=$("change-password-form"),message=$("password-change-message"),button=$("change-password-btn");
- const currentGroup=$("current-password-group"),newGroup=$("new-password-group"),confirmGroup=$("confirm-password-group");
- const currentInput=$("current-password"),newInput=$("new-password"),confirmInput=$("confirm-new-password");
+ const newGroup=$("new-password-group"),confirmGroup=$("confirm-password-group");
+ const newInput=$("new-password"),confirmInput=$("confirm-new-password");
+ const setupPasswordPin=(input,entryId,indicatorsId)=>{
+  const entry=$(entryId),indicators=$(indicatorsId),dots=[...(indicators?.querySelectorAll(".pin-dot")||[])];
+  const update=()=>{const value=input?.value||"";dots.forEach((dot,index)=>dot.classList.toggle("is-filled",index<value.length));entry?.classList.toggle("has-value",value.length>0);};
+  input?.addEventListener("input",()=>{const clean=(input.value||"").replace(/[^0-9]/g,"").slice(0,4);if(input.value!==clean)input.value=clean;update();});
+  entry?.addEventListener("click",()=>input?.focus());update();
+ };
+ setupPasswordPin(newInput,"new-password-entry","new-password-indicators");
+ setupPasswordPin(confirmInput,"confirm-password-entry","confirm-password-indicators");
  let storedPasswordless=false;
  const renderPasswordFields=()=>{
-  const requireCurrent=!storedPasswordless&&!passwordlessToggle.checked;
   const settingPasswordFromPasswordless=storedPasswordless&&!passwordlessToggle.checked;
-  if(currentGroup)currentGroup.hidden=!requireCurrent;
   if(newGroup)newGroup.hidden=passwordlessToggle.checked;
   if(confirmGroup)confirmGroup.hidden=passwordlessToggle.checked;
-  if(currentInput){currentInput.required=requireCurrent;if(!requireCurrent)currentInput.value="";}
   if(newInput){newInput.required=!passwordlessToggle.checked;newInput.maxLength=4;}
   if(confirmInput){confirmInput.required=!passwordlessToggle.checked;confirmInput.maxLength=4;}
   if(button)button.hidden=passwordlessToggle.checked;
@@ -1000,7 +1005,7 @@ async function initSettings(){
     ?"سيتم الدخول مباشرةً دون طلب كلمة المرور."
     :settingPasswordFromPasswordless
      ?"أدخل كلمة مرور جديدة لتفعيل تسجيل الدخول بها."
-     :"سيُطلب إدخال كلمة المرور الحالية عند تغييرها.";
+     :"";
    passwordlessMessage.className="import-message";
   }
  };
@@ -1030,8 +1035,7 @@ async function initSettings(){
  });
  form?.addEventListener("submit",async event=>{
   event.preventDefault();
-  const current=currentInput?.value||"",next=newInput?.value||"",confirmPassword=confirmInput?.value||"";
-  if(!storedPasswordless&&!passwordlessToggle.checked&&!/^[0-9]{1,4}$/.test(current)){message.textContent="أدخل كلمة المرور الحالية المكوّنة من 1 إلى 4 أرقام.";message.className="import-message error";return;}
+  const next=newInput?.value||"",confirmPassword=confirmInput?.value||"";
   if(!/^[0-9]{1,4}$/.test(next)){message.textContent="أدخل رقمًا سريًا من 1 إلى 4 أرقام.";message.className="import-message error";return;}
   if(next!==confirmPassword){message.textContent="تأكيد كلمة المرور غير مطابق.";message.className="import-message error";return;}
   button.disabled=true;button.textContent="جارٍ الحفظ...";
