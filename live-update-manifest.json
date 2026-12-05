@@ -1,7 +1,7 @@
 {
-  "version": "1.0.16.63",
-  "bundleId": "stock-web-1.0.16.63-6041944",
+  "version": "1.0.16.64",
+  "bundleId": "stock-web-1.0.16.64-8a876fe",
   "minAppVersion": "1.0.4",
-  "url": "https://github.com/husamalaql/Stock/releases/download/ota-latest/stock-web-1.0.16.63.zip",
-  "checksum": "4091d0a1a0bcde294f19179f965d268c338c42afb49553e4144b03e6694336be"
+  "url": "https://github.com/husamalaql/Stock/releases/download/ota-latest/stock-web-1.0.16.64.zip",
+  "checksum": "9915d0a15ea33c0635062f7adde1ecac088a2c5ab4e23414f18ce79669ab62ca"
 }
