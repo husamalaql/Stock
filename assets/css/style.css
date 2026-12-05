@@ -1538,3 +1538,65 @@ button:focus:not(:focus-visible),a:focus:not(:focus-visible),[role="button"]:foc
  .result-bottom-row .result-data-cell span{font-size:8px!important}
  .result-bottom-row .result-data-cell strong{font-size:11px!important}
 }
+
+
+/* Unified Stock message dialogs, following the Adhkar confirmation layout. */
+.stock-message-dialog{
+ width:min(calc(100% - 36px),390px);max-width:390px;max-height:calc(100dvh - 36px);
+ margin:auto;padding:0;border:1px solid #dce4ee;border-radius:22px;background:#fff;
+ color:#17243a;box-shadow:0 22px 65px rgba(8,20,40,.28);overflow:hidden;
+}
+.stock-message-dialog::backdrop{background:rgba(8,18,34,.48);backdrop-filter:blur(5px)}
+.stock-message-panel{padding:25px 22px 0;text-align:center;direction:rtl}
+.stock-message-icon{
+ display:grid;place-items:center;width:58px;height:58px;margin:0 auto 11px;border-radius:19px;
+ background:#fff3d9;color:#b77912;font-size:32px;font-weight:800;line-height:1
+}
+.stock-message-title{margin:0 0 11px;color:#1d2b42;font-size:20px;font-weight:800}
+.stock-message-text{
+ margin:0;padding:14px 13px;border:1px solid #e5eaf1;border-radius:14px;
+ background:#f7f9fc;color:#4c5c72;font-size:14px;font-weight:600;line-height:1.85;
+ text-align:center;overflow-wrap:anywhere
+}
+.stock-message-actions{display:flex;direction:rtl;gap:0;margin:21px -22px 0}
+.stock-message-actions button{
+ flex:1;min-height:51px;padding:12px;border:0;border-radius:0;
+ font:inherit;font-size:14px;font-weight:800;cursor:pointer;transition:filter .15s,transform .15s
+}
+.stock-message-primary{background:#176b43;color:#fff}
+.stock-message-secondary{background:#edf1f6;color:#536176}
+.stock-message-actions button:active{filter:brightness(.94);transform:scale(.98)}
+.stock-message-dialog[data-type="error"] .stock-message-icon{background:#ffeaed;color:#c2384d}
+.stock-message-dialog[data-type="success"] .stock-message-icon{background:#e7f8ef;color:#16834f}
+.stock-message-dialog[data-type="info"] .stock-message-icon{background:#eaf2ff;color:#3568b8}
+.stock-message-dialog[data-type="error"] .stock-message-primary{background:#bd3549}
+.stock-message-dialog[data-type="success"] .stock-message-primary{background:#16834f}
+.stock-message-dialog[data-type="info"] .stock-message-primary{background:#3568b8}
+@media(max-width:380px){.stock-message-panel{padding:22px 16px 0}.stock-message-actions{margin-left:-16px;margin-right:-16px}.stock-message-text{font-size:13px}}
+
+/* Toast messages: semantic colors and a three-second pausable lifetime. */
+.stock-toast{
+ position:fixed!important;z-index:2000!important;left:50%!important;bottom:calc(18px + env(safe-area-inset-bottom))!important;
+ display:flex;align-items:center;justify-content:center;gap:10px;
+ width:max-content;max-width:calc(100vw - 28px);min-height:48px;padding:10px 16px;
+ border:1px solid #b9c7d8;border-right:5px solid #3568b8;border-radius:14px;
+ background:#f7faff;color:#24344e;box-shadow:0 10px 30px rgba(8,18,34,.2);
+ font-size:13px;font-weight:800;line-height:1.6;text-align:center;
+ opacity:0;visibility:hidden;pointer-events:none;transform:translate(-50%,12px);
+ transition:opacity .18s ease,transform .18s ease,visibility .18s;
+}
+.stock-toast.visible{opacity:1;visibility:visible;pointer-events:auto;transform:translate(-50%,0)}
+.stock-toast-icon{
+ display:grid;place-items:center;flex:0 0 25px;width:25px;height:25px;border-radius:50%;
+ background:#dceaff;color:#3568b8;font-size:16px;font-weight:900;line-height:1
+}
+.stock-toast-text{min-width:0;overflow-wrap:anywhere}
+.stock-toast[data-type="success"]{border-color:#b9e5cc;border-right-color:#16834f;background:#effbf4;color:#155d3b}
+.stock-toast[data-type="success"] .stock-toast-icon{background:#d7f3e2;color:#16834f}
+.stock-toast[data-type="warning"]{border-color:#f0d69c;border-right-color:#c18a18;background:#fff9e9;color:#78530d}
+.stock-toast[data-type="warning"] .stock-toast-icon{background:#ffedc2;color:#a46b05}
+.stock-toast[data-type="error"]{border-color:#f0bdc5;border-right-color:#c2384d;background:#fff1f3;color:#8f2638}
+.stock-toast[data-type="error"] .stock-toast-icon{background:#ffdde2;color:#c2384d}
+.stock-toast[data-type="info"]{border-color:#c4d6f4;border-right-color:#3568b8;background:#f2f7ff;color:#294e85}
+.stock-toast[data-type="info"] .stock-toast-icon{background:#dceaff;color:#3568b8}
+@media(prefers-reduced-motion:reduce){.stock-toast,.stock-message-actions button{transition:none}}
