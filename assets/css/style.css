@@ -1892,3 +1892,9 @@ body[data-page="inventory-details"] #inventory-history-content{
  .inventory-history-card .result-bottom-row>.result-data-cell strong{font-size:16px}
  .inventory-history-table{min-width:560px;font-size:11px}
 }
+
+
+/* Inventory history remaining: negative deficit in dark red, positive surplus in dark green. */
+.inventory-history-table td.inventory-remaining-deficit{color:#8f1020!important;font-weight:900;background:#fff0f1!important}
+.inventory-history-table td.inventory-remaining-surplus{color:#075b35!important;font-weight:900;background:#eaf7ef!important}
+.inventory-history-table td.inventory-remaining-balanced{color:#42536c!important;font-weight:800}
