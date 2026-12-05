@@ -1440,3 +1440,19 @@ button:focus:not(:focus-visible),a:focus:not(:focus-visible),[role="button"]:foc
  letter-spacing:0;
 }
 .login-simple-form .pin-entry input:focus::placeholder{color:transparent}
+
+/* Refined password inputs: shorter height and larger readable text */
+.settings-home .password-change-form .password-pin-entry,
+.login-simple-form .pin-entry{
+ height:48px!important;
+ min-height:48px!important;
+}
+.settings-home .password-change-form .password-pin-entry input,
+.login-simple-form .pin-entry input{
+ font-size:22px!important;
+}
+.settings-home .password-change-form .password-pin-entry input::placeholder,
+.login-simple-form .pin-entry input::placeholder{
+ font-size:19px!important;
+ font-weight:600;
+}
