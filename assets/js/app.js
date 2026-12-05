@@ -845,7 +845,7 @@ async function initInventoryDetails(){
   const remove=document.createElement("button");remove.type="button";remove.disabled=true;remove.className="inventory-entry-delete";remove.textContent="حذف";remove.setAttribute("role","menuitem");
   remove.addEventListener("click",async()=>{
    closeEntryMenu();
-   const confirmed=await showStockChoice("تنبيه: سيتم حذف حركة الجرد المحددة نهائيًا. البيانات المحذوفة لا يمكن استعادتها. هل تريد المتابعة؟","حذف","إلغاء","warning");
+   const confirmed=await showStockChoice("تنبيه: سيتم حذف حركة الجرد المحددة نهائيًا. البيانات المحذوفة لا يمكن استعادتها. هل تريد المتابعة؟","حذف","إلغاء","danger");
    if(!confirmed)return;
    remove.disabled=true;
    try{
