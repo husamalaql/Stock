@@ -418,14 +418,14 @@ function escapeHtml(value){
 }
 function renderCard(item){
   const cells=[
-   '<div class="result-data-cell"><span>الكمية:</span><strong>'+number(item.quantity)+'</strong></div>',
+   '<div class="result-data-cell"><span>الكمية</span><strong>'+number(item.quantity)+'</strong></div>',
+   '<div class="result-data-cell"><span>السالبة</span><strong>'+number(item.negative_qty)+'</strong></div>',
    ...(activeFeatureSettings.inventory_enabled?[
-    '<div class="result-data-cell"><span>الجرد:</span><strong>'+number(item.inventory_count)+'</strong></div>',
-    '<div class="result-data-cell"><span>عجز الجرد:</span><strong>'+number(Number(item.quantity||0)+Number(item.negative_qty||0)-Number(item.inventory_count||0))+'</strong></div>'
+    '<div class="result-data-cell"><span>الجرد</span><strong>'+number(item.inventory_count)+'</strong></div>',
+    '<div class="result-data-cell"><span>العجز</span><strong>'+number(Number(item.quantity||0)+Number(item.negative_qty||0)-Number(item.inventory_count||0))+'</strong></div>'
    ]:[]),
-   '<div class="result-data-cell"><span>الكمية السالبة:</span><strong>'+number(item.negative_qty)+'</strong></div>',
-   '<div class="result-data-cell"><span>البيع:</span><strong>'+money(item.sale_price)+'</strong></div>',
-   ...(activeFeatureSettings.pricing_enabled?['<div class="result-data-cell result-discount"><span>التخفيض:</span><strong>'+money(item.discount_price)+'</strong></div>']:[])
+   '<div class="result-data-cell"><span>البيع</span><strong>'+money(item.sale_price)+'</strong></div>',
+   ...(activeFeatureSettings.pricing_enabled?['<div class="result-data-cell result-discount"><span>التخفيض</span><strong>'+money(item.discount_price)+'</strong></div>']:[])
   ];
   return '<article class="result-card" data-id="'+item.id+'" tabindex="0" role="link">'+
     '<div class="result-top-row">'+
