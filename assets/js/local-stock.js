@@ -38,7 +38,7 @@ async function ensureInventoryColumns(){
  for(const [name,type] of Object.entries(additions))if(!existing.has(name))await db.execute("ALTER TABLE stock_items ADD COLUMN "+name+" "+type);
 }
 async function rows(sql,values=[]){const r=await db.query(sql,values);return r.values||[];}
-async function run(sql,values=[]){return db.run(sql,values);}
+async function run(sql,values=[],transaction=false){return db.run(sql,values,transaction);}
 function cleanItem(item,index=0){
  const x={};for(const k of COLUMNS){let v=item[k]??null;if(NUMERIC.has(k)&&v!==null&&v!=="")v=Number(v);x[k]=v;}
  if(!(Number(x.id)>0))x.id=index+1;x.row_no=Number(x.row_no)||index+1;x.inventory_detail=String(x.inventory_detail??"");x.inventory_count=Number(x.inventory_count||0);x.sale_price_new=Number(x.sale_price_new||0);x.discount_price_new=Number(x.discount_price_new||0);
