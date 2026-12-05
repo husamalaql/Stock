@@ -851,7 +851,7 @@ async function initItem(){
    const inventoryForm=$("inventory-form");
    if(inventoryForm){
     const field=$("inventory-value");let holdTimer=null,holdDelay=null;
-    field.addEventListener("input",()=>{field.value=field.value.replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[^0-9.\-]/g,"");});
+    field.addEventListener("input",()=>{field.value=field.value.replace(/[٠-٩۰-۹]/g,d=>String(d.charCodeAt(0)-(d.charCodeAt(0)>=0x06f0?0x06f0:0x0660))).replace(/[^0-9.\-]/g,"");});
     const stop=()=>{clearInterval(holdTimer);clearTimeout(holdDelay);holdTimer=null;holdDelay=null;};
     const change=delta=>{const value=Number(field.value||0);field.value=String((Number.isFinite(value)?value:0)+delta);};
     const bindHold=(button,delta)=>{
