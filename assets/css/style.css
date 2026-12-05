@@ -2238,3 +2238,19 @@ body[data-page="inventory-details"] .inventory-history-table tbody td.inventory-
 #stock-pdf-report.pdf-portrait .pdf-inventory-history-table{table-layout:fixed!important;font-size:11px!important}
 #stock-pdf-report.pdf-portrait .pdf-inventory-history-table th,#stock-pdf-report.pdf-portrait .pdf-inventory-history-table td{padding:4px 3px!important;text-align:center!important;overflow-wrap:anywhere!important}
 .compact-topbar .topbar-actions{display:flex;align-items:center;gap:9px;margin-inline-start:0;direction:ltr;flex-direction:row}
+
+
+/* Long-press action for an individual inventory history row. */
+body[data-page="inventory-details"] .inventory-history-table tbody tr[data-entry-id]{cursor:pointer;-webkit-touch-callout:none;user-select:none}
+body[data-page="inventory-details"] .inventory-history-table tbody tr.is-long-pressed{background:#e6eefb!important}
+.inventory-entry-menu{
+ position:fixed;z-index:3000;min-width:116px;padding:5px;
+ border:1px solid #d7dee9;border-radius:11px;background:#fff;
+ box-shadow:0 8px 28px rgba(12,28,50,.22);direction:rtl
+}
+.inventory-entry-delete{
+ display:flex;align-items:center;justify-content:center;width:100%;min-height:42px;
+ padding:9px 15px;border:0;border-radius:8px;background:#fff0f1;color:#b42336;
+ font:inherit;font-size:14px;font-weight:900;cursor:pointer
+}
+.inventory-entry-delete:active{background:#fbdde1}
