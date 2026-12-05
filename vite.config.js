@@ -11,6 +11,7 @@ export default defineConfig({
         index: "index.html",
         dashboard: "dashboard.html",
         item: "item.html",
+        "inventory-details": "inventory-details.html",
         items: "items.html",
         settings: "settings.html",
         import: "import.html"
