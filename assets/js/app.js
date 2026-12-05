@@ -8,7 +8,7 @@ const StockBiometric = registerPlugin("StockBiometric");
 const $ = (id) => document.getElementById(id);
 let activeFeatureSettings={inventory_enabled:false,pricing_enabled:false};
 async function loadFeatureSettings(){try{activeFeatureSettings=await api("get_feature_settings");}catch(_){activeFeatureSettings={inventory_enabled:false,pricing_enabled:false};}return activeFeatureSettings;}
-const money = (v) => new Intl.NumberFormat("en-US",{maximumFractionDigits:2}).format(Number(v||0)) + " ر.ي";
+const money = (v) => new Intl.NumberFormat("en-US",{maximumFractionDigits:2}).format(Number(v||0));
 const pdfMoney = (v) => new Intl.NumberFormat("en-US",{maximumFractionDigits:0}).format(Math.round(Number(v)||0));
 const number = (v) => new Intl.NumberFormat("en-US",{maximumFractionDigits:0}).format(Number(v||0));
 const token=()=>sessionStorage.getItem("stock_session")||"";
@@ -135,7 +135,7 @@ const PDF_FIELD_LABELS=[
  ["negative_qty","الكمية السالبة"],["qty_in","الكميات الداخلة"],["qty_out","الكميات الخارجة"],
  ["cost","التكلفة"],["total_cost","اج التكلفة"],["sale_price","البيع"],
  ["total_sale_price","اج البيع"],["discount_price","التخفيض"],
- ["total_discount_price","اج التخفيض"],["sale_price_new","سعر البيع الجديد"],["discount_price_new","سعر التخفيض الجديد"],["inventory_detail","تفصيل الجرد"],["inventory_count","الجرد"],["row_no","#"]
+ ["total_discount_price","اج التخفيض"],["inventory_count","الجرد"],["row_no","#"]
 ];
 function pdfTable(headers,rows,wide=false,options={}){
  let colgroup="",hiddenIndexes=new Set(options.hiddenIndexes||[]);
@@ -364,11 +364,11 @@ async function exportItemsPdf(items,filters=[]){
    if(!Array.isArray(items)||!items.length)throw new Error("لا توجد أصناف لتصديرها.");
    const columns=[
     ["#",(x,i)=>number(i+1)],["رقم الصنف",x=>x.item_no||"—"],["الباركود",x=>x.barcode||"—"],
-    ["اسم الصنف",x=>x.item_name||"—"],["الوحدة",x=>x.unit||"—"],["الكمية",x=>number(x.quantity)],
+    ["اسم الصنف",x=>x.item_name||"—"],["الوحدة",x=>x.unit||"—"],["الكمية",x=>number(x.quantity)],...(activeFeatureSettings.inventory_enabled?[["الجرد",x=>number(x.inventory_count)]]:[]),
     ["السالب",x=>number(x.negative_qty)],["الداخل",x=>number(x.qty_in)],["الخارج",x=>number(x.qty_out)],
     ["التكلفة",x=>pdfMoney(x.cost)],["اج التكلفة",x=>pdfMoney(x.total_cost)],
     ["البيع",x=>pdfMoney(x.sale_price)],["اج البيع",x=>pdfMoney(x.total_sale_price)],
-    ...(activeFeatureSettings.pricing_enabled?[["سعر البيع الجديد",x=>pdfMoney(x.sale_price_new)],["سعر التخفيض الجديد",x=>pdfMoney(x.discount_price_new)]]:[]),...(activeFeatureSettings.inventory_enabled?[["تفصيل الجرد",x=>x.inventory_detail||"—"],["الجرد",x=>number(x.inventory_count)]]:[]),
+    ...(activeFeatureSettings.inventory_enabled?[["الجرد",x=>number(x.inventory_count)]]:[]),
     ["التخفيض",x=>pdfMoney(x.discount_price)],["اج التخفيض",x=>pdfMoney(x.total_discount_price)]
    ];
    const columnWidths={"#":5,"رقم الصنف":9.5,"الباركود":9.5,"اسم الصنف":30,"الوحدة":6,"الكمية":6,"السالب":6,"الداخل":6,"الخارج":6,"التكلفة":8.5,"اج التكلفة":10.5,"البيع":8.5,"اج البيع":10.5,"التخفيض":8.5,"اج التخفيض":10.5};
@@ -428,7 +428,6 @@ function renderCard(item){
       '<div class="result-data-cell"><span>الكمية:</span><strong>'+number(item.quantity)+'</strong></div>'+
       '<div class="result-data-cell"><span>السعر:</span><strong>'+money(item.sale_price)+'</strong></div>'+
       '<div class="result-data-cell result-discount"><span>التخفيض:</span><strong>'+money(item.discount_price)+'</strong></div>'+
-      (activeFeatureSettings.pricing_enabled?'<div class="result-data-cell"><span>سعر البيع الجديد:</span><strong>'+money(item.sale_price_new)+'</strong></div><div class="result-data-cell result-discount"><span>سعر التخفيض الجديد:</span><strong>'+money(item.discount_price_new)+'</strong></div>':'')+
       (activeFeatureSettings.inventory_enabled?'<div class="result-data-cell"><span>الجرد:</span><strong>'+number(item.inventory_count)+'</strong></div>':'')+
     '</div></article>';
 }
@@ -806,31 +805,27 @@ async function initItem(){
    ["إجمالي سعر التخفيض",money(item.total_discount_price)],["ترتيب الصف",item.row_no,true]
   ];
   const render=()=>{
-   const detail=String(item.inventory_detail||"").split(",").filter(Boolean).join("، ")||"—";
    itemContent.innerHTML=`
     <section class="item-product-heading"><h1>${escapeHtml(item.item_name||"—")}</h1></section>
     <section class="item-inventory-panel ${features.inventory_enabled?"":"hidden"}">
-     <h2>إدخال الجرد</h2>
      <div class="inventory-summary">
       <div><span>الكمية الدفترية</span><strong>${number(item.quantity)}</strong></div>
       <div><span>الجرد المدخل سابقاً</span><strong>${number(item.inventory_count)}</strong></div>
-      <div><span>تفصيل الجرد</span><strong>${escapeHtml(detail)}</strong></div>
      </div>
      <form id="inventory-form" class="inventory-form">
       <div class="inventory-stepper">
        <button type="button" class="inventory-step inventory-plus" id="inventory-plus" aria-label="زيادة الجرد">+</button>
-       <input id="inventory-value" type="number" step="any" inputmode="decimal" value="0" aria-label="كمية الجرد">
+       <input id="inventory-value" type="text" inputmode="decimal" value="0" aria-label="كمية الجرد" autocomplete="off" spellcheck="false">
        <button type="button" class="inventory-step inventory-minus" id="inventory-minus" aria-label="إنقاص الجرد">−</button>
       </div>
       <button type="submit" class="item-prices-save" id="save-inventory">حفظ الجرد</button>
      </form>
     </section>
     <section class="item-price-panel ${features.pricing_enabled?"":"hidden"}">
-     <h2>أسعار التخفيض والبيع الجديدة</h2>
      <form id="prices-form" class="item-prices-form">
       <div class="item-prices">
-       <label class="item-price-field" for="sale-price"><span>سعر البيع الجديد</span><input id="sale-price" type="text" inputmode="decimal" value="${Number(item.sale_price_new||0)}" placeholder="سعر البيع الجديد" required autocomplete="off"></label>
-       <label class="item-price-field" for="discount-price"><span>سعر التخفيض الجديد</span><input id="discount-price" type="text" inputmode="decimal" value="${Number(item.discount_price_new||0)}" placeholder="سعر التخفيض الجديد" required autocomplete="off"></label>
+       <label class="item-price-field" for="sale-price"><span>سعر البيع</span><input id="sale-price" type="text" inputmode="decimal" value="${Number(item.sale_price||0)}" placeholder="سعر البيع" required autocomplete="off"></label>
+       <label class="item-price-field" for="discount-price"><span>سعر التخفيض</span><input id="discount-price" type="text" inputmode="decimal" value="${Number(item.discount_price||0)}" placeholder="سعر التخفيض" required autocomplete="off"></label>
       </div>
       <button class="item-prices-save" type="submit" id="save-prices">حفظ الأسعار</button>
      </form>
@@ -838,24 +833,24 @@ async function initItem(){
     <section class="item-details-panel">
      <h2>بيانات الصنف</h2>
      <div class="detail-grid item-detail-table">${fields.map(f=>detailCell(f[0],f[1],f[2])).join("")}
-      ${features.pricing_enabled?detailCell("سعر البيع الجديد",money(item.sale_price_new)):""}
-      ${features.pricing_enabled?detailCell("سعر التخفيض الجديد",money(item.discount_price_new)):""}
-      ${features.inventory_enabled?detailCell("تفصيل الجرد",detail):""}
-      ${features.inventory_enabled?detailCell("إجمالي الجرد",number(item.inventory_count)):""}
+      ${features.pricing_enabled&&Number(item.sale_price)!==Number(item.previous_sale_price)?detailCell("سعر البيع السابق",money(item.previous_sale_price)):""}
+      ${features.pricing_enabled&&Number(item.discount_price)!==Number(item.previous_discount_price)?detailCell("سعر التخفيض السابق",money(item.previous_discount_price)):""}
+      ${features.inventory_enabled?detailCell("الجرد",number(item.inventory_count)):""}
      </div>
     </section>`;
-   ["sale-price","discount-price"].forEach(fieldId=>{const field=$(fieldId);field?.addEventListener("focus",()=>field.select());field?.addEventListener("click",()=>field.select());});
+   ["sale-price","discount-price","inventory-value"].forEach(fieldId=>{const field=$(fieldId);field?.addEventListener("focus",()=>field.select());field?.addEventListener("click",()=>field.select());});
    const priceForm=$("prices-form");
    priceForm?.addEventListener("submit",async event=>{
     event.preventDefault();const salePrice=Number($("sale-price").value),discountPrice=Number($("discount-price").value);
     if(!Number.isFinite(salePrice)||salePrice<0||!Number.isFinite(discountPrice)||discountPrice<0){showToast("تحقق من السعرين.");return;}
     const button=$("save-prices");button.disabled=true;button.textContent="جارٍ الحفظ...";
-    try{const result=await api("update_prices",{id:item.id,sale_price:salePrice,discount_price:discountPrice});Object.assign(item,result.item);showToast("تم حفظ الأسعار الجديدة.");render();}
+    try{const result=await api("update_prices",{id:item.id,sale_price:salePrice,discount_price:discountPrice});Object.assign(item,result.item);showToast("تم حفظ الأسعار.");render();}
     catch(error){showToast(error.message||"تعذر حفظ الأسعار.");button.disabled=false;button.textContent="حفظ الأسعار";}
    });
    const inventoryForm=$("inventory-form");
    if(inventoryForm){
     const field=$("inventory-value");let holdTimer=null,holdDelay=null;
+    field.addEventListener("input",()=>{field.value=field.value.replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[^0-9.\-]/g,"");});
     const stop=()=>{clearInterval(holdTimer);clearTimeout(holdDelay);holdTimer=null;holdDelay=null;};
     const change=delta=>{const value=Number(field.value||0);field.value=String((Number.isFinite(value)?value:0)+delta);};
     const bindHold=(button,delta)=>{
