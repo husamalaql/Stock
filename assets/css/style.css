@@ -1263,3 +1263,23 @@ button:focus:not(:focus-visible),a:focus:not(:focus-visible),[role="button"]:foc
  letter-spacing:10px!important;
  padding:0 12px!important;
 }
+
+
+/* Passwordless checkbox: place control before the Arabic label text */
+.settings-home .passwordless-setting-row{
+ flex-direction:row-reverse;
+ justify-content:flex-start;
+ gap:9px;
+ border:0!important;
+ background:transparent!important;
+ box-shadow:none!important;
+ padding-inline:0;
+}
+.settings-home .passwordless-setting-row input{
+ flex:0 0 20px;
+ width:20px;
+ height:20px;
+ margin:0;
+ background:transparent;
+ box-shadow:none;
+}
