@@ -1604,3 +1604,61 @@ button:focus:not(:focus-visible),a:focus:not(:focus-visible),[role="button"]:foc
 .stock-toast[data-type="info"]{border-color:#c4d6f4;border-right-color:#3568b8;background:#f2f7ff;color:#294e85}
 .stock-toast[data-type="info"] .stock-toast-icon{background:#dceaff;color:#3568b8}
 @media(prefers-reduced-motion:reduce){.stock-toast,.stock-message-actions button{transition:none}}
+
+
+/* Search result metrics: show enabled fields in one compact horizontal row. */
+.result-bottom-row.cols-3{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+.result-bottom-row.cols-4{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+.result-bottom-row.cols-5{grid-template-columns:repeat(5,minmax(0,1fr))!important}
+.result-bottom-row.cols-6{grid-template-columns:repeat(6,minmax(0,1fr))!important}
+#results-grid .result-bottom-row.cols-3,
+#results-grid .result-bottom-row.cols-4,
+#results-grid .result-bottom-row.cols-5,
+#results-grid .result-bottom-row.cols-6,
+#filtered-items-grid .result-bottom-row.cols-3,
+#filtered-items-grid .result-bottom-row.cols-4,
+#filtered-items-grid .result-bottom-row.cols-5,
+#filtered-items-grid .result-bottom-row.cols-6,
+#item-search-results .result-bottom-row.cols-3,
+#item-search-results .result-bottom-row.cols-4,
+#item-search-results .result-bottom-row.cols-5,
+#item-search-results .result-bottom-row.cols-6{
+ display:grid!important;gap:0!important;width:100%;direction:rtl;align-items:stretch;
+}
+#results-grid .result-bottom-row.cols-3,#filtered-items-grid .result-bottom-row.cols-3,#item-search-results .result-bottom-row.cols-3{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+#results-grid .result-bottom-row.cols-4,#filtered-items-grid .result-bottom-row.cols-4,#item-search-results .result-bottom-row.cols-4{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+#results-grid .result-bottom-row.cols-5,#filtered-items-grid .result-bottom-row.cols-5,#item-search-results .result-bottom-row.cols-5{grid-template-columns:repeat(5,minmax(0,1fr))!important}
+#results-grid .result-bottom-row.cols-6,#filtered-items-grid .result-bottom-row.cols-6,#item-search-results .result-bottom-row.cols-6{grid-template-columns:repeat(6,minmax(0,1fr))!important}
+#results-grid .result-bottom-row>.result-data-cell,
+#filtered-items-grid .result-bottom-row>.result-data-cell,
+#item-search-results .result-bottom-row>.result-data-cell{
+ min-width:0!important;min-height:35px!important;display:flex!important;flex-direction:row!important;
+ flex-wrap:nowrap!important;align-items:center!important;justify-content:center!important;
+ gap:2px!important;padding:4px 1px!important;overflow:hidden!important;white-space:nowrap!important;
+}
+#results-grid .result-bottom-row>.result-data-cell span,
+#filtered-items-grid .result-bottom-row>.result-data-cell span,
+#item-search-results .result-bottom-row>.result-data-cell span{
+ flex:0 1 auto!important;min-width:0;font-size:9px!important;line-height:1.2!important;
+ white-space:nowrap!important;overflow:hidden;text-overflow:clip;
+}
+#results-grid .result-bottom-row>.result-data-cell strong,
+#filtered-items-grid .result-bottom-row>.result-data-cell strong,
+#item-search-results .result-bottom-row>.result-data-cell strong{
+ flex:0 1 auto!important;min-width:0;font-size:12px!important;line-height:1.2!important;
+ white-space:nowrap!important;overflow:hidden;text-overflow:clip;
+}
+#results-grid .result-bottom-row>.result-data-cell+.result-data-cell,
+#filtered-items-grid .result-bottom-row>.result-data-cell+.result-data-cell,
+#item-search-results .result-bottom-row>.result-data-cell+.result-data-cell{border-right:1px solid #aebaca}
+@media(max-width:420px){
+ #results-grid .result-bottom-row>.result-data-cell,
+ #filtered-items-grid .result-bottom-row>.result-data-cell,
+ #item-search-results .result-bottom-row>.result-data-cell{gap:1px!important;padding:3px 0!important}
+ #results-grid .result-bottom-row>.result-data-cell span,
+ #filtered-items-grid .result-bottom-row>.result-data-cell span,
+ #item-search-results .result-bottom-row>.result-data-cell span{font-size:8px!important}
+ #results-grid .result-bottom-row>.result-data-cell strong,
+ #filtered-items-grid .result-bottom-row>.result-data-cell strong,
+ #item-search-results .result-bottom-row>.result-data-cell strong{font-size:10px!important}
+}
