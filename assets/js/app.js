@@ -531,24 +531,8 @@ async function initDashboard(){
    grid.querySelectorAll(".result-card").forEach(card=>{const open=()=>location.href="item.html?id="+encodeURIComponent(card.dataset.id);card.addEventListener("click",open);card.addEventListener("keydown",e=>{if(e.key==="Enter")open();});});
   }catch(e){status.textContent=e.message;}
  }
- input?.addEventListener("input",()=>{clearTimeout(timer);timer=setTimeout(search,250);});
- const numericInputButton=$("numeric-input-btn");
- if(input)input.inputMode="search";
- if(numericInputButton){
-  numericInputButton.setAttribute("aria-pressed","false");
-  numericInputButton.addEventListener("click",()=>{
-   if(!input)return;
-   const useNumeric=input.inputMode!=="numeric";
-   input.blur();
-   input.inputMode=useNumeric?"numeric":"search";
-   numericInputButton.setAttribute("aria-pressed",String(useNumeric));
-   numericInputButton.classList.toggle("is-active",useNumeric);
-   numericInputButton.title=useNumeric?"لوحة المفاتيح العادية":"لوحة الأرقام";
-   numericInputButton.setAttribute("aria-label",useNumeric?"إظهار لوحة المفاتيح العادية":"إظهار لوحة الأرقام");
-   setTimeout(()=>{input.focus();},80);
-  });
- }
- initScanner(input);
+ setupSharedSearchControls(input,$("numeric-input-btn"),search);
+ initScanner(input,"camera-btn");
  const settingsButton=$("settings-link");if(settingsButton)settingsButton.classList.toggle("hidden",sessionStorage.getItem("stock_is_admin")!=="1");
  loadAnalysis();
  try{const result=await api("summary"),s=result.summary.overall;
@@ -579,7 +563,34 @@ function showToast(message){
   toast.classList.add("visible");
   showToast.timer=setTimeout(()=>toast.classList.remove("visible"),5000);
 }
-function initScanner(input){
+function setupSharedSearchControls(input,numericButton,onSearch,delay=250){
+  let timer=null;
+  input?.addEventListener("input",()=>{
+    clearTimeout(timer);
+    timer=setTimeout(()=>onSearch(),delay);
+  });
+  if(!input||!numericButton)return;
+  const renderMode=(numeric)=>{
+    numericButton.innerHTML=numeric
+      ? '<span>a</span><span>b</span><span>c</span><span>d</span>'
+      : '<span>1</span><span>2</span><span>3</span><span class="is-highlighted">4</span>';
+    numericButton.inputMode=numeric?"numeric":"search";
+    numericButton.setAttribute("aria-pressed",String(numeric));
+    numericButton.classList.toggle("is-active",numeric);
+    numericButton.title=numeric?"العودة إلى لوحة الحروف":"إظهار لوحة الأرقام";
+    numericButton.setAttribute("aria-label",numeric?"إظهار لوحة الحروف":"إظهار لوحة الأرقام");
+  };
+  input.inputMode="search";
+  renderMode(false);
+  numericButton.addEventListener("click",()=>{
+    const useNumeric=input.inputMode!=="numeric";
+    renderMode(useNumeric);
+    input.blur();
+    input.inputMode=useNumeric?"numeric":"search";
+    setTimeout(()=>input.focus(),80);
+  });
+}
+function initScanner(input,cameraButtonId="camera-btn"){
   let nativeScannerActive=false;
   let nativeScanListener=null;
   let nativeErrorListener=null;
@@ -609,7 +620,7 @@ function initScanner(input){
     if(video)video.srcObject=null;
     modal?.classList.add("hidden");
   };
-  $("camera-btn")?.addEventListener("click",async()=>{
+  $(cameraButtonId)?.addEventListener("click",async()=>{
     if(isAndroidNative){
       if(nativeScannerActive)return;
       nativeScannerActive=true;
@@ -800,14 +811,8 @@ async function initItem(){
       if(requestId===searchRequest&&searchStatus)searchStatus.textContent=error.message||"تعذر البحث.";
     }
   }
-  searchInput?.addEventListener("input",()=>{
-    clearTimeout(searchTimer);
-    searchTimer=setTimeout(searchFromItemPage,250);
-  });
-  $("item-numeric-input-btn")?.addEventListener("click",()=>{searchInput?.focus();searchInput?.click();});
-  const camera=$("item-camera-btn");
-  if(camera)camera.id="camera-btn";
-  initScanner(searchInput);
+  setupSharedSearchControls(searchInput,$("item-numeric-input-btn"),searchFromItemPage);
+  initScanner(searchInput,"item-camera-btn");
   const id=params.get("id");
    let currentItemForPdf=null;
    $("item-pdf-btn")?.addEventListener("click",()=>{if(currentItemForPdf)exportItemPdf(currentItemForPdf);});
