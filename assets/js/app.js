@@ -760,7 +760,7 @@ async function exportInventoriedItemsPdf(items,summary){
    return '<tr><td>'+escapeHtml(item.barcode||"—")+'</td><td>'+escapeHtml(item.item_no||"—")+'</td><td>'+escapeHtml(item.item_name||"—")+'</td><td>'+escapeHtml(item.unit||"—")+'</td><td>'+number(item.quantity)+'</td><td>'+number(item.inventory_count)+'</td><td class="'+cls+'">'+(variance>0?"+":"")+number(variance)+'</td></tr>';
   }).join("");
   const table='<table class="pdf-table pdf-inventoried-table"><thead><tr><th>الباركود</th><th>رقم الصنف</th><th>اسم الصنف</th><th>الوحدة</th><th>الكمية</th><th>الجرد</th><th>المتبقي</th></tr></thead><tbody>'+rows+'</tbody></table>';
-  await exportPdfDocument({name:"Stock-Inventoried-Items",title:"الأصناف التي تم جردها",subtitle:"تقرير الأصناف ونتائج الجرد",content:cards+table,landscape:true});
+  await exportPdfDocument({name:"Stock-Inventoried-Items",title:"الأصناف التي تم جردها",subtitle:"تقرير الأصناف ونتائج الجرد",content:cards+table,landscape:false});
  }catch(error){showToast(pdfExportErrorMessage(error),"error");}
  finally{if(button){button.disabled=false;button.classList.remove("is-loading");}}
 }
@@ -782,7 +782,7 @@ async function exportInventoryDetailsPdf(item,entries){
    '<div class="pdf-summary-card"><span>الباركود</span><strong>'+escapeHtml(item.barcode||"—")+'</strong></div>'+
    '<div class="pdf-summary-card"><span>الكمية</span><strong>'+number(item.quantity)+'</strong></div></div>';
   const table='<table class="pdf-table pdf-inventory-history-table"><thead><tr><th>الكمية</th><th>الجرد</th><th>المتبقي</th><th>الوقت</th><th>التاريخ</th></tr></thead><tbody>'+rows+'</tbody></table>';
-  await exportPdfDocument({name:"Stock-Inventory-Details-"+String(item.item_no||item.id),title:"تفاصيل الجرد",subtitle:"سجل جرد الصنف",content:identity+table,landscape:true});
+  await exportPdfDocument({name:"Stock-Inventory-Details-"+String(item.item_no||item.id),title:"تفاصيل الجرد",subtitle:"سجل جرد الصنف",content:identity+table,landscape:false});
  }catch(error){showToast(pdfExportErrorMessage(error),"error");}
  finally{if(button){button.disabled=false;button.classList.remove("is-loading");}}
 }
