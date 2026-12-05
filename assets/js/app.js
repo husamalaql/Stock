@@ -1023,7 +1023,7 @@ async function initImport(){
     const proceed=await showStockChoice("سيتم حذف بيانات الأصناف الحالية واستبدالها بالبيانات الجديدة. هل تريد المتابعة؟","المتابعة","إلغاء");if(!proceed)return;
     const exportOld=await showStockChoice("هل تريد تصدير البيانات السابقة إلى Excel قبل الاستبدال؟","التصدير","إلغاء");
     if(exportOld){importMessage("جارٍ تجهيز نسخة Excel من البيانات الحالية...");const saved=await exportInventoryBackup();if(!saved){importMessage("تم إلغاء حفظ النسخة الاحتياطية. لم يتم حذف أي بيانات.");return;}importMessage("تم حفظ النسخة الاحتياطية بنجاح.");}
-    const importNow=await showStockChoice("سيتم الآن اختيار ملف Excel لاستيراد بيانات جديدة. هل تريد المتابعة؟","الاستيراد","إلغاء");if(!importNow)return;
+    const importNow=await showStockChoice("تنبيه: سيتم حذف جميع بيانات الأصناف الحالية واستبدالها بالبيانات الموجودة في ملف Excel الجديد. لا يمكن التراجع عن هذه العملية. هل تريد المتابعة للاستيراد؟","الاستيراد","إلغاء");if(!importNow)return;
     const picked=await StockFilePicker.pickExcelFile();if(!picked||picked.cancelled)return;
     if(!/\.(xlsx|xls|csv)$/i.test(picked.name||""))throw new Error("اختر ملف Excel أو CSV.");
     const binary=atob(picked.base64||""),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
@@ -1037,7 +1037,7 @@ async function initImport(){
    try{
     const proceed=await showStockChoice("سيتم حذف بيانات الأصناف الحالية واستبدالها بالبيانات الجديدة. هل تريد المتابعة؟","المتابعة","إلغاء");if(!proceed)return;
     const exportOld=await showStockChoice("هل تريد تصدير البيانات السابقة إلى Excel قبل الاستبدال؟","التصدير","إلغاء");if(exportOld&&!await exportInventoryBackup())return;
-    const importNow=await showStockChoice("سيتم الآن اختيار ملف Excel لاستيراد بيانات جديدة. هل تريد المتابعة؟","الاستيراد","إلغاء");if(!importNow)return;
+    const importNow=await showStockChoice("تنبيه: سيتم حذف جميع بيانات الأصناف الحالية واستبدالها بالبيانات الموجودة في ملف Excel الجديد. لا يمكن التراجع عن هذه العملية. هل تريد المتابعة للاستيراد؟","الاستيراد","إلغاء");if(!importNow)return;
     window.__stockImportFlowReady=true;fileInput.click();
    }catch(error){importMessage(error.message||"تعذر إكمال العملية.","error");}
   }
