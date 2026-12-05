@@ -39,6 +39,12 @@ function setStatus(message, state = "") {
   status.dataset.state = state;
 }
 
+function setUpdateButton(message, state = "idle") {
+  if (!button) return;
+  button.textContent = message;
+  button.dataset.state = state;
+}
+
 async function fetchManifest() {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 12000);
@@ -88,11 +94,12 @@ initializeApkUpdates();
 button?.addEventListener("click", async () => {
   if (button.disabled) return;
   button.disabled = true;
-  button.textContent = "جارٍ التحقق...";
+  setUpdateButton("جارٍ التحقق من التحديث...", "checking");
   setStatus("جارٍ التحقق من تحديث التطبيق والواجهة...");
 
   try {
     if (!isNativeAndroid) {
+      setUpdateButton("إعادة التحقق من التحديث", "error");
       setStatus("فحص التحديثات متاح داخل تطبيق Android فقط.", "error");
       return;
     }
@@ -100,6 +107,7 @@ button?.addEventListener("click", async () => {
     // Native APK updates take priority over web-only OTA updates.
     const apkUpdate = await checkApkUpdate();
     if (apkUpdate.status === "available") {
+      setUpdateButton("هناك تحديث جديد", "available");
       const details = [
         "يتوفر إصدار جديد من تطبيق Stock.",
         "الإصدار الحالي: " + apkUpdate.currentVersion,
@@ -110,10 +118,12 @@ button?.addEventListener("click", async () => {
       ].filter(Boolean).join("\n");
 
       if (!window.confirm(details)) {
+        setUpdateButton("هناك تحديث جديد", "available");
         setStatus("تم إلغاء تثبيت التحديث. لم يتم تغيير التطبيق.");
         return;
       }
 
+      setUpdateButton("جارٍ تنزيل التحديث...", "checking");
       setStatus("جارٍ تنزيل ملف التثبيت...");
       showDownloadProgress(0);
       const result = await downloadAndInstallApkUpdate(percent => {
@@ -122,11 +132,13 @@ button?.addEventListener("click", async () => {
       });
 
       if (result.status === "permission-required") {
+        setUpdateButton("هناك تحديث جديد", "available");
         setStatus("اكتمل تنزيل الملف. اسمح الآن بتثبيت التطبيقات من هذا المصدر، ثم ارجع واضغط التحقق مرة أخرى؛ لن يعاد تنزيل الملف.", "error");
         return;
       }
       if (result.status === "installer-opened") {
         showDownloadProgress(100);
+        setUpdateButton("هناك تحديث جديد", "available");
         setStatus("اكتمل التنزيل. أكمل التثبيت من شاشة Android التي ظهرت.", "success");
         return;
       }
@@ -148,11 +160,14 @@ button?.addEventListener("click", async () => {
 
     if (currentBundle.bundleId === manifest.bundleId) {
       if (versionLabel) versionLabel.textContent = "الإصدار الحالي: " + manifest.version;
+      setUpdateButton("تم التحديث إلى آخر إصدار", "current");
       setStatus("لا يوجد تحديث جديد. التطبيق والواجهة محدثان.", "success");
       return;
     }
 
+    setUpdateButton("هناك تحديث جديد", "available");
     if (nextBundle.bundleId !== manifest.bundleId) {
+      setUpdateButton("جارٍ تنزيل تحديث الواجهة...", "checking");
       setStatus("يتوفر تحديث للواجهة — جارٍ تنزيله والتحقق من سلامته...");
 
       // A previous interrupted download can leave the bundle ID registered.
@@ -184,14 +199,14 @@ button?.addEventListener("click", async () => {
       await LiveUpdate.setNextBundle({ bundleId: manifest.bundleId });
     }
 
+    setUpdateButton("جارٍ تطبيق التحديث...", "checking");
     setStatus("تم تنزيل تحديث الواجهة. جارٍ تطبيقه...", "success");
-    button.textContent = "جارٍ تطبيق التحديث...";
     await LiveUpdate.reload();
   } catch (error) {
     console.error("Stock update check failed:", error);
+    setUpdateButton("إعادة التحقق من التحديث", "error");
     setStatus(error?.message || "تعذر التحقق من التحديث. حاول مرة أخرى عند توفر الإنترنت.", "error");
   } finally {
     button.disabled = false;
-    button.textContent = "التحقق من وجود تحديث";
   }
 });
