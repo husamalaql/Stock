@@ -743,14 +743,59 @@ async function ensurePageSession(){
   sessionStorage.setItem("stock_is_admin",state.is_admin?"1":"0");startSessionGuard();return true;
  }catch(e){console.warn("SQLite session check failed:",e);requireSession();return false;}
 }
+async function exportInventoriedItemsPdf(items,summary){
+ const button=$("inventoried-pdf-btn");if(button){button.disabled=true;button.classList.add("is-loading");}
+ try{
+  if(!items.length)throw new Error("لا توجد أصناف تم جردها لتصديرها.");
+  const remaining=Number(summary.remaining||0);
+  const remainingClass=remaining<0?"pdf-variance-deficit":remaining>0?"pdf-variance-surplus":"pdf-variance-balanced";
+  const cards='<div class="pdf-summary-grid pdf-inventory-summary">'+
+   '<div class="pdf-summary-card"><span>إجمالي الكمية</span><strong>'+number(summary.quantity)+'</strong></div>'+
+   '<div class="pdf-summary-card"><span>إجمالي المجرود</span><strong>'+number(summary.inventory_count)+'</strong></div>'+
+   '<div class="pdf-summary-card '+remainingClass+'"><span>إجمالي المتبقي</span><strong>'+(remaining>0?"+":"")+number(remaining)+'</strong></div></div>';
+  const rows=items.map(item=>{
+   const variance=Number(item.inventory_count||0)-Number(item.quantity||0)-Number(item.negative_qty||0);
+   const cls=variance<0?"pdf-variance-deficit":variance>0?"pdf-variance-surplus":"pdf-variance-balanced";
+   return '<tr><td>'+escapeHtml(item.barcode||"—")+'</td><td>'+escapeHtml(item.item_no||"—")+'</td><td>'+escapeHtml(item.item_name||"—")+'</td><td>'+escapeHtml(item.unit||"—")+'</td><td>'+number(item.quantity)+'</td><td>'+number(item.inventory_count)+'</td><td class="'+cls+'">'+(variance>0?"+":"")+number(variance)+'</td></tr>';
+  }).join("");
+  const table='<table class="pdf-table pdf-inventoried-table"><thead><tr><th>الباركود</th><th>رقم الصنف</th><th>اسم الصنف</th><th>الوحدة</th><th>الكمية</th><th>الجرد</th><th>المتبقي</th></tr></thead><tbody>'+rows+'</tbody></table>';
+  await exportPdfDocument({name:"Stock-Inventoried-Items",title:"الأصناف التي تم جردها",subtitle:"تقرير الأصناف ونتائج الجرد",content:cards+table,landscape:true});
+ }catch(error){showToast(pdfExportErrorMessage(error),"error");}
+ finally{if(button){button.disabled=false;button.classList.remove("is-loading");}}
+}
+async function exportInventoryDetailsPdf(item,entries){
+ const button=$("inventory-history-pdf-btn");if(button){button.disabled=true;button.classList.add("is-loading");}
+ try{
+  if(!Array.isArray(entries)||!entries.length)throw new Error("لا توجد حركات جرد لتصديرها.");
+  const bookQty=Number(item.quantity||0)+Number(item.negative_qty||0);
+  let cumulative=0;
+  const rows=entries.map(entry=>{
+   cumulative+=Number(entry.inventory||0);
+   const remaining=cumulative-bookQty;
+   const cls=remaining<0?"pdf-variance-deficit":remaining>0?"pdf-variance-surplus":"pdf-variance-balanced";
+   return {entry,remaining,cls};
+  }).reverse().map(({entry,remaining,cls})=>'<tr><td>'+number(item.quantity)+'</td><td>'+number(entry.inventory)+'</td><td class="'+cls+'">'+(remaining>0?"+":"")+number(remaining)+'</td><td>'+escapeHtml(entry.time||"—")+'</td><td>'+escapeHtml(entry.date||"—")+'</td></tr>').join("");
+  const identity='<div class="pdf-summary-grid pdf-item-identity">'+
+   '<div class="pdf-summary-card"><span>اسم الصنف</span><strong>'+escapeHtml(item.item_name||"—")+'</strong></div>'+
+   '<div class="pdf-summary-card"><span>رقم الصنف</span><strong>'+escapeHtml(item.item_no||"—")+'</strong></div>'+
+   '<div class="pdf-summary-card"><span>الباركود</span><strong>'+escapeHtml(item.barcode||"—")+'</strong></div>'+
+   '<div class="pdf-summary-card"><span>الكمية</span><strong>'+number(item.quantity)+'</strong></div></div>';
+  const table='<table class="pdf-table pdf-inventory-history-table"><thead><tr><th>الكمية</th><th>الجرد</th><th>المتبقي</th><th>الوقت</th><th>التاريخ</th></tr></thead><tbody>'+rows+'</tbody></table>';
+  await exportPdfDocument({name:"Stock-Inventory-Details-"+String(item.item_no||item.id),title:"تفاصيل الجرد",subtitle:"سجل جرد الصنف",content:identity+table,landscape:true});
+ }catch(error){showToast(pdfExportErrorMessage(error),"error");}
+ finally{if(button){button.disabled=false;button.classList.remove("is-loading");}}
+}
 async function initInventoriedItems(){
  setupLogout();
  if(!await ensurePageSession())return;
  await loadFeatureSettings();
  const host=$("inventoried-items-content");
+ let pdfItems=[],pdfSummary={quantity:0,inventory_count:0,remaining:0};
+ $("inventoried-pdf-btn")?.addEventListener("click",()=>exportInventoriedItemsPdf(pdfItems,pdfSummary));
  try{
   const result=await api("inventoried_items");
   const items=result.items||[],summary=result.summary||{quantity:0,inventory_count:0,remaining:0};
+  pdfItems=items;pdfSummary=summary;
   const remaining=Number(summary.remaining||0);
   const remainingClass=remaining<0?"inventory-total-deficit":remaining>0?"inventory-total-surplus":"inventory-total-balanced";
   $("inventoried-summary").innerHTML=
@@ -788,6 +833,7 @@ async function initInventoryDetails(){
  if(!id){host.innerHTML='<div class="empty-state">لم يتم تحديد الصنف المطلوب.</div>';return;}
  try{
   const {item,entries}=await api("inventory_history",{id});
+  $("inventory-history-pdf-btn")?.addEventListener("click",()=>exportInventoryDetailsPdf(item,entries||[]));
   const back=$("inventory-history-back");if(back)back.href="item.html?id="+encodeURIComponent(id);
   const bookQty=Number(item.quantity||0)+Number(item.negative_qty||0);
   let cumulative=0;
