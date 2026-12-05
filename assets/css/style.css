@@ -1492,3 +1492,13 @@ button:focus:not(:focus-visible),a:focus:not(:focus-visible),[role="button"]:foc
 }
 
 .item-product-heading{padding:3px 2px 12px}.item-product-heading h1{font-size:21px;line-height:1.5;margin:0;color:#17263d}
+
+
+/* Compact inventory summary tiles and framed feature switches */
+.inventory-summary{gap:5px!important;margin-bottom:11px!important}
+.inventory-summary>div{padding:5px 6px!important;border-radius:8px!important;min-height:0!important}
+.inventory-summary span{font-size:10px!important;margin-bottom:2px!important;line-height:1.35}
+.inventory-summary strong{font-size:13px!important;line-height:1.35}
+.feature-settings-card{gap:9px!important;padding:13px!important}
+.feature-setting-row{border:1px solid #d7e0eb;border-radius:11px;background:#fff;padding:10px 12px;min-height:46px;box-shadow:0 2px 7px rgba(24,39,65,.035)}
+.feature-setting-row input{margin:0}
