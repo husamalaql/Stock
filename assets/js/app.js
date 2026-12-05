@@ -355,7 +355,7 @@ async function exportDashboardPdf(){
   }).join("");
   const analysisHtml='<hr class="pdf-divider"><h2 class="pdf-section-title">ثانياً: تقرير الفرز والتصفية</h2>'+groupCards;
   await exportPdfDocument({name:"Stock-Inventory-Report",title:"تقرير المخزون",subtitle:"ملخص الجرد العام وتحليل الفرز والتصفية",content:summaryHtml+analysisHtml});
- }catch(error){showToast(pdfExportErrorMessage(error));}
+ }catch(error){showToast(pdfExportErrorMessage(error),"error");}
  finally{if(button){button.disabled=false;button.classList.remove("is-loading");}}
 }
 async function exportItemsPdf(items,filters=[]){
@@ -392,7 +392,7 @@ async function exportItemsPdf(items,filters=[]){
     return '<section class="pdf-group-page"><h2 class="pdf-items-group-heading">'+escapeHtml(heading)+'</h2>'+table+'</section>';
    }).join("");
    await exportPdfDocument({name:"Stock-Items-Report",title:"تقرير بيانات الأصناف",subtitle:false,content,landscape:true});
-  }catch(error){showToast(error.message||"تعذر إنشاء تقرير PDF.");}
+  }catch(error){showToast(error.message||"تعذر إنشاء تقرير PDF.","error");}
   finally{if(button){button.disabled=false;button.classList.remove("is-loading");}}
  }
 async function exportItemPdf(item,features={inventory_enabled:false,pricing_enabled:false}){
@@ -401,7 +401,7 @@ async function exportItemPdf(item,features={inventory_enabled:false,pricing_enab
   const rows=PDF_FIELD_LABELS.filter(([key])=>features.inventory_enabled||!["inventory_count","inventory_deficit"].includes(key)).map(([key,label])=>{let value=item[key]??"—";if(key==="inventory_deficit")value=Number(item.quantity||0)+Number(item.negative_qty||0)-Number(item.inventory_count||0);if(key==="row_no"||["quantity","negative_qty","qty_in","qty_out","inventory_count","inventory_deficit"].includes(key))value=number(value);else if(["cost","total_cost","sale_price","total_sale_price","discount_price","total_discount_price"].includes(key))value=pdfMoney(value);return [label,value];});
   const content='<h2 class="pdf-section-title">بيانات الصنف</h2>'+pdfTable(["البيان","القيمة"],rows);
   await exportPdfDocument({name:"Stock-Item-"+String(item.item_no||item.id),title:"بطاقة بيانات صنف",subtitle:item.item_name||"بيانات الصنف",content});
- }catch(error){showToast(error.message||"تعذر إنشاء تقرير PDF.");}
+ }catch(error){showToast(error.message||"تعذر إنشاء تقرير PDF.","error");}
  finally{if(button){button.disabled=false;button.classList.remove("is-loading");}}
 }
 
@@ -562,20 +562,38 @@ async function initDashboard(){
   ].join("");
  }catch(e){$("stats-grid").innerHTML='<div class="loading-card">'+escapeHtml(e.message)+'</div>';}
 }
-function showToast(message){
+function showToast(message,type="success"){
   let toast=$("stock-toast");
   if(!toast){
-    toast=document.createElement("div");
-    toast.id="stock-toast";
-    toast.className="stock-toast";
-    toast.setAttribute("role","status");
-    toast.setAttribute("aria-live","polite");
-    document.body.appendChild(toast);
+    toast=document.createElement("div");toast.id="stock-toast";toast.className="stock-toast";
+    toast.setAttribute("role","status");toast.setAttribute("aria-live","polite");
+    const icon=document.createElement("span");icon.className="stock-toast-icon";icon.setAttribute("aria-hidden","true");
+    const text=document.createElement("span");text.className="stock-toast-text";toast.append(icon,text);document.body.appendChild(toast);
+    const pause=reason=>{
+      const state=toast._toastState;if(!state||state.reasons.has(reason))return;
+      if(!state.reasons.size&&state.timer!==null){clearTimeout(state.timer);state.timer=null;state.remaining=Math.max(0,state.remaining-(Date.now()-state.startedAt));}
+      state.reasons.add(reason);
+    };
+    const resume=reason=>{
+      const state=toast._toastState;if(!state)return;state.reasons.delete(reason);
+      if(!state.reasons.size&&state.timer===null&&toast.classList.contains("visible")){
+        if(state.remaining<=0){toast.classList.remove("visible");return;}
+        state.startedAt=Date.now();state.timer=setTimeout(()=>{toast.classList.remove("visible");state.timer=null;},state.remaining);
+      }
+    };
+    toast.addEventListener("pointerenter",()=>pause("hover"));toast.addEventListener("pointerleave",()=>resume("hover"));
+    toast.addEventListener("pointerdown",()=>pause("press"));
+    ["pointerup","pointercancel"].forEach(name=>toast.addEventListener(name,()=>resume("press")));
+    toast.addEventListener("focusin",()=>pause("focus"));toast.addEventListener("focusout",()=>resume("focus"));
   }
-  clearTimeout(showToast.timer);
-  toast.textContent=message;
-  toast.classList.add("visible");
-  showToast.timer=setTimeout(()=>toast.classList.remove("visible"),5000);
+  const state=toast._toastState||{timer:null,remaining:3000,startedAt:0,reasons:new Set()};
+  if(state.timer!==null)clearTimeout(state.timer);
+  state.timer=null;state.remaining=3000;state.startedAt=0;state.reasons.clear();toast._toastState=state;
+  const types={success:{icon:"✓"},warning:{icon:"!"},error:{icon:"×"},info:{icon:"i"}};
+  const selected=types[type]?type:"success";
+  toast.dataset.type=selected;toast.querySelector(".stock-toast-icon").textContent=types[selected].icon;
+  toast.querySelector(".stock-toast-text").textContent=String(message??"");toast.classList.add("visible");
+  if(!state.reasons.size){state.startedAt=Date.now();state.timer=setTimeout(()=>{toast.classList.remove("visible");state.timer=null;},state.remaining);}
 }
 function setupSharedSearchControls(input,numericButton,onSearch,delay=250){
   let timer=null;
@@ -618,7 +636,7 @@ function initScanner(input,cameraButtonId="camera-btn"){
     }).then(listener=>{nativeScanListener=listener;}).catch(()=>{});
     StockBarcodeScanner.addListener("scannerError",event=>{
       nativeScannerActive=false;
-      showToast(event?.message||"تعذر تشغيل ماسح الباركود.");
+      showToast(event?.message||"تعذر تشغيل ماسح الباركود.","error");
     }).then(listener=>{nativeErrorListener=listener;}).catch(()=>{});
   }
 
@@ -643,7 +661,7 @@ function initScanner(input,cameraButtonId="camera-btn"){
       }catch(error){
         nativeScannerActive=false;
         console.error("Native barcode scanner failed:",error);
-        showToast(error?.message||"تعذر تشغيل ماسح الباركود.");
+        showToast(error?.message||"تعذر تشغيل ماسح الباركود.","error");
       }
       return;
     }
@@ -850,10 +868,10 @@ async function initItem(){
    const priceForm=$("prices-form");
    priceForm?.addEventListener("submit",async event=>{
     event.preventDefault();const salePrice=Number($("sale-price").value),discountPrice=Number($("discount-price").value);
-    if(!Number.isFinite(salePrice)||salePrice<0||!Number.isFinite(discountPrice)||discountPrice<0){showToast("تحقق من السعرين.");return;}
+    if(!Number.isFinite(salePrice)||salePrice<0||!Number.isFinite(discountPrice)||discountPrice<0){showToast("تحقق من السعرين.","warning");return;}
     const button=$("save-prices");button.disabled=true;button.textContent="جارٍ الحفظ...";
-    try{const result=await api("update_prices",{id:item.id,sale_price:salePrice,discount_price:discountPrice});Object.assign(item,result.item);showToast("تم حفظ الأسعار.");render();}
-    catch(error){showToast(error.message||"تعذر حفظ الأسعار.");button.disabled=false;button.textContent="حفظ الأسعار";}
+    try{const result=await api("update_prices",{id:item.id,sale_price:salePrice,discount_price:discountPrice});Object.assign(item,result.item);showToast("تم حفظ الأسعار.","success");render();}
+    catch(error){showToast(error.message||"تعذر حفظ الأسعار.","error");button.disabled=false;button.textContent="حفظ الأسعار";}
    });
    const inventoryForm=$("inventory-form");
    if(inventoryForm){
@@ -869,10 +887,10 @@ async function initItem(){
     bindHold($("inventory-plus"),1);bindHold($("inventory-minus"),-1);
     inventoryForm.addEventListener("submit",async event=>{
      event.preventDefault();const amount=Number(field.value);
-     if(!Number.isFinite(amount)||amount===0){showToast("أدخل كمية جرد صحيحة.");return;}
+     if(!Number.isFinite(amount)||amount===0){showToast("أدخل كمية جرد صحيحة.","warning");return;}
      const button=$("save-inventory");button.disabled=true;button.textContent="جارٍ الحفظ...";
-     try{const result=await api("save_inventory",{id:item.id,inventory:amount});Object.assign(item,result.item);showToast("تم حفظ حركة الجرد.");render();}
-     catch(error){showToast(error.message||"تعذر حفظ الجرد.");button.disabled=false;button.textContent="حفظ الجرد";}
+     try{const result=await api("save_inventory",{id:item.id,inventory:amount});Object.assign(item,result.item);showToast("تم حفظ حركة الجرد.","success");render();}
+     catch(error){showToast(error.message||"تعذر حفظ الجرد.","error");button.disabled=false;button.textContent="حفظ الجرد";}
     });
    }
   };
@@ -981,14 +999,19 @@ function loadImportSheet(sheetName){
  importMessage(mapped?"تم التعرف تلقائيًا على "+mapped+" عمودًا من عناوين الملف. راجع الربط قبل الاستيراد.":"لم يتم التعرف على عناوين الأعمدة تلقائيًا؛ يمكنك ربطها يدويًا من القوائم.");
 }
 
-function showStockChoice(message,yesLabel,noLabel){
+function showStockChoice(message,yesLabel,noLabel,type="warning"){
  return new Promise(resolve=>{
-  const dialog=document.createElement("dialog");dialog.dir="rtl";dialog.style.cssText="width:min(calc(100% - 40px),420px);border:0;border-radius:18px;padding:22px;background:#fff;color:#172033;box-shadow:0 18px 60px #0005";
-  const p=document.createElement("p");p.textContent=message;p.style.cssText="font-size:17px;line-height:1.8;margin:0 0 22px";
-  const actions=document.createElement("div");actions.style.cssText="display:flex;gap:10px";
-  const button=(label,primary,value)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.style.cssText="flex:1;border:0;border-radius:10px;padding:12px;font:inherit;font-weight:700;background:"+(primary?"#176b43":"#e9edf2")+";color:"+(primary?"#fff":"#263244");b.addEventListener("click",()=>{dialog.close();dialog.remove();resolve(value);});return b;};
-  actions.append(button(yesLabel,true,true),button(noLabel,false,false));dialog.append(p,actions);document.body.append(dialog);
-  dialog.addEventListener("cancel",e=>{e.preventDefault();dialog.close();dialog.remove();resolve(false);},{once:true});dialog.showModal();
+  const dialog=document.createElement("dialog");dialog.className="stock-message-dialog";dialog.dataset.type=type;dialog.dir="rtl";
+  const panel=document.createElement("section");panel.className="stock-message-panel";
+  const icon=document.createElement("div");icon.className="stock-message-icon";icon.setAttribute("aria-hidden","true");icon.textContent=type==="error"?"×":type==="success"?"✓":type==="info"?"i":"!";
+  const heading=document.createElement("h2");heading.className="stock-message-title";heading.textContent=type==="error"?"تعذر إكمال العملية":type==="success"?"تمت العملية":type==="info"?"معلومات":"تأكيد مطلوب";
+  const p=document.createElement("p");p.className="stock-message-text";p.textContent=message;
+  const actions=document.createElement("div");actions.className="stock-message-actions";let settled=false;
+  const finish=value=>{if(settled)return;settled=true;if(dialog.open)dialog.close();dialog.remove();resolve(value);};
+  const button=(label,primary,value)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.className=primary?"stock-message-primary":"stock-message-secondary";b.addEventListener("click",()=>finish(value));return b;};
+  actions.append(button(yesLabel,true,true),button(noLabel,false,false));panel.append(icon,heading,p,actions);dialog.append(panel);document.body.append(dialog);
+  dialog.addEventListener("cancel",event=>{event.preventDefault();finish(false);});
+  dialog.addEventListener("click",event=>{if(event.target===dialog)finish(false);});dialog.showModal();
  });
 }
 async function exportInventoryBackup(){
