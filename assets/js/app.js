@@ -1007,11 +1007,13 @@ function showStockChoice(message,yesLabel,noLabel,type="warning"){
   const panel=document.createElement("section");panel.className="stock-message-panel";
   const icon=document.createElement("div");icon.className="stock-message-icon";icon.setAttribute("aria-hidden","true");icon.textContent=type==="error"?"×":type==="success"?"✓":type==="info"?"i":"!";
   const heading=document.createElement("h2");heading.className="stock-message-title";heading.textContent=type==="error"?"تعذر إكمال العملية":type==="success"?"تمت العملية":type==="info"?"معلومات":"تأكيد مطلوب";
+  const contentFrame=document.createElement("div");contentFrame.className="stock-message-content";
   const p=document.createElement("p");p.className="stock-message-text";p.textContent=message;
+  contentFrame.append(icon,heading,p);
   const actions=document.createElement("div");actions.className="stock-message-actions";let settled=false;
   const finish=value=>{if(settled)return;settled=true;if(dialog.open)dialog.close();dialog.remove();resolve(value);};
   const button=(label,primary,value)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.className=primary?"stock-message-primary":"stock-message-secondary";b.addEventListener("click",()=>finish(value));return b;};
-  actions.append(button(yesLabel,true,true),button(noLabel,false,false));panel.append(icon,heading,p,actions);dialog.append(panel);document.body.append(dialog);
+  actions.append(button(yesLabel,true,true),button(noLabel,false,false));panel.append(contentFrame,actions);dialog.append(panel);document.body.append(dialog);
   dialog.addEventListener("cancel",event=>{event.preventDefault();finish(false);});
   dialog.addEventListener("click",event=>{if(event.target===dialog)finish(false);});dialog.showModal();
  });
