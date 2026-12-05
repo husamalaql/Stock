@@ -805,6 +805,7 @@ async function initItem(){
   const render=()=>{
    const detail=String(item.inventory_detail||"").split(",").filter(Boolean).join("، ")||"—";
    itemContent.innerHTML=`
+    <section class="item-product-heading"><h1>${escapeHtml(item.item_name||"—")}</h1></section>
     <section class="item-inventory-panel ${features.inventory_enabled?"":"hidden"}">
      <h2>إدخال الجرد</h2>
      <div class="inventory-summary">
@@ -823,7 +824,6 @@ async function initItem(){
     </section>
     <section class="item-price-panel ${features.pricing_enabled?"":"hidden"}">
      <h2>أسعار التخفيض والبيع الجديدة</h2>
-     <h1 class="item-product-name">${escapeHtml(item.item_name||"—")}</h1>
      <form id="prices-form" class="item-prices-form">
       <div class="item-prices">
        <label class="item-price-field" for="sale-price"><span>سعر البيع الجديد</span><input id="sale-price" type="text" inputmode="decimal" value="${Number(item.sale_price_new||0)}" placeholder="سعر البيع الجديد" required autocomplete="off"></label>
