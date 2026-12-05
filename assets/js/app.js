@@ -794,6 +794,7 @@ async function initItem(){
  if(!id){itemContent.innerHTML='<div class="empty-state">لم يتم تحديد الصنف المطلوب.</div>';return;}
  try{
   const [{item},features]=await Promise.all([api("item",{id}),api("get_feature_settings")]);
+  activeFeatureSettings=features;
   currentItemForPdf=item;currentItemFeatures=features;$("item-pdf-btn")?.classList.remove("hidden");
   const fields=[
    ["رقم الصنف",item.item_no,true],["الباركود",item.barcode,true],["المجموعة",item.group_name],["الفئة",item.item_category],
