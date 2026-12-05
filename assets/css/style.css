@@ -1505,7 +1505,8 @@ button:focus:not(:focus-visible),a:focus:not(:focus-visible),[role="button"]:foc
 
 
 /* Refined item cards and inventory quantity input */
-.result-bottom-row{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important}
+.result-bottom-row{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important}
+.result-bottom-row.has-inventory{grid-template-columns:repeat(4,minmax(0,1fr))!important}
 .result-bottom-row .result-data-cell{min-width:0!important;flex-direction:column!important;justify-content:center!important;gap:3px!important;padding:7px 3px!important}
 .result-bottom-row .result-data-cell span{font-size:11px!important;white-space:nowrap}
 .result-bottom-row .result-data-cell strong{font-size:14px!important;white-space:nowrap}
