@@ -1009,9 +1009,7 @@ async function initSettings(){
   if(confirmInput){confirmInput.required=!passwordlessToggle.checked;confirmInput.maxLength=4;}
   if(button)button.hidden=passwordlessToggle.checked;
   if(passwordlessMessage){
-   passwordlessMessage.textContent=passwordlessToggle.checked
-    ?"سيتم الدخول مباشرةً دون طلب كلمة المرور."
-    :"";
+   passwordlessMessage.textContent="";
    passwordlessMessage.className="import-message";
   }
  };
