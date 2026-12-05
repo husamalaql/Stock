@@ -2214,3 +2214,15 @@ body[data-page="inventory-details"] .inventory-history-table tbody td.inventory-
  body[data-page="inventory-details"] .inventory-history-table thead th{font-size:12px!important}
  body[data-page="inventory-details"] .inventory-history-table tbody td{font-size:13px!important}
 }
+
+/* PDF exports for inventory reports */
+.pdf-variance-deficit,.pdf-summary-card.pdf-variance-deficit strong{color:#8f1020!important;background:#fff0f1!important;font-weight:900!important}
+.pdf-variance-balanced,.pdf-summary-card.pdf-variance-balanced strong{color:#24558e!important;background:#edf3fc!important;font-weight:900!important}
+.pdf-variance-surplus,.pdf-summary-card.pdf-variance-surplus strong{color:#075b35!important;background:#eaf7ef!important;font-weight:900!important}
+.pdf-inventory-summary{grid-template-columns:repeat(3,minmax(0,1fr))!important;margin-bottom:8px!important}
+.pdf-item-identity{grid-template-columns:repeat(4,minmax(0,1fr))!important;margin-bottom:8px!important}
+.pdf-inventoried-table{table-layout:fixed!important;font-size:12px!important}
+.pdf-inventoried-table th:nth-child(3),.pdf-inventoried-table td:nth-child(3){width:34%}
+.pdf-inventory-history-table{table-layout:fixed!important;font-size:14px!important}
+.pdf-inventory-history-table th,.pdf-inventory-history-table td{text-align:center!important}
+@media(max-width:560px){body[data-page="inventory-details"] .topbar-actions,body[data-page="inventoried-items"] .topbar-actions{margin-inline-start:auto}}
