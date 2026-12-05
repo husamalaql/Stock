@@ -864,11 +864,15 @@ async function initItem(){
     <section class="item-product-heading"><h1>${escapeHtml(item.item_name||"—")}</h1></section>
     <section class="item-inventory-panel ${features.inventory_enabled?"":"hidden"}">
      <div class="inventory-summary">
-      <div><span>المدخل</span><strong>${number(item.inventory_count)}</strong></div>
-      <div><span>العجز</span><strong>${number(Number(item.quantity||0)+Number(item.negative_qty||0)-Number(item.inventory_count||0))}</strong></div>
-      <div><span>الكمية</span><strong>${number(item.quantity)}</strong></div>
+      <div class="inventory-history-trigger" role="link" tabindex="0" aria-label="عرض تفاصيل الجرد">
+       <span>المدخل</span><strong>${number(item.inventory_count)}</strong>
+      </div>
+      <div class="${Number(item.quantity||0)+Number(item.negative_qty||0)-Number(item.inventory_count||0)<0?"inventory-surplus":Number(item.quantity||0)+Number(item.negative_qty||0)-Number(item.inventory_count||0)>0?"inventory-deficit":"inventory-balanced"}">
+       <span>${Number(item.quantity||0)+Number(item.negative_qty||0)-Number(item.inventory_count||0)<0?"الزيادة":"العجز"}</span>
+       <strong>${number(Math.abs(Number(item.quantity||0)+Number(item.negative_qty||0)-Number(item.inventory_count||0)))}</strong>
+      </div>
+      <div class="inventory-quantity-metric"><span>الكمية</span><strong>${number(item.quantity)}</strong></div>
      </div>
-     <a class="inventory-details-link" href="inventory-details.html?id=${encodeURIComponent(item.id)}">تفصيل الجرد</a>
      <form id="inventory-form" class="inventory-form">
       <div class="inventory-stepper">
        <button type="button" class="inventory-step inventory-plus" id="inventory-plus" aria-label="زيادة الجرد">+</button>
@@ -896,6 +900,10 @@ async function initItem(){
       ${features.inventory_enabled?detailCell("الجرد",number(item.inventory_count)):""}
      </div>
     </section>`;
+   const historyTrigger=itemContent.querySelector(".inventory-history-trigger");
+   const openHistory=()=>{location.href="inventory-details.html?id="+encodeURIComponent(item.id);};
+   historyTrigger?.addEventListener("click",openHistory);
+   historyTrigger?.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();openHistory();}});
    ["sale-price","discount-price","inventory-value"].forEach(fieldId=>{const field=$(fieldId);field?.addEventListener("focus",()=>field.select());field?.addEventListener("click",()=>field.select());});
    const priceForm=$("prices-form");
    priceForm?.addEventListener("submit",async event=>{
