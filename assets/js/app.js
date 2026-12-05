@@ -404,8 +404,8 @@ async function exportItemPdf(item){
 }
 
 function reportRows(items){
-  if(!items.length)return '<tr><td colspan="9">لا توجد بيانات.</td></tr>';
-  const labels=["الاسم","الأصناف","الكمية","الداخل","الخارج","السالب","التكلفة","البيع","التخفيض"];
+  if(!items.length)return '<tr><td colspan="12">لا توجد بيانات.</td></tr>';
+  const labels=["الاسم","الأصناف","الكمية","الجرد","الداخل","الخارج","السالب","التكلفة","البيع","التخفيض","البيع الجديد","التخفيض الجديد"];
   return items.map(x=>`<tr><td data-label="${labels[0]}">${escapeHtml(x.name)}</td><td data-label="${labels[1]}">${number(x.items)}</td><td data-label="${labels[2]}">${number(x.quantity)}</td><td data-label="${labels[3]}">${number(x.qty_in)}</td><td data-label="${labels[4]}">${number(x.qty_out)}</td><td data-label="${labels[5]}">${number(x.negative_qty)}</td><td data-label="${labels[6]}">${pdfMoney(x.total_cost)}</td><td data-label="${labels[7]}">${pdfMoney(x.total_sale_price)}</td><td data-label="${labels[8]}">${pdfMoney(x.total_discount_price)}</td></tr>`).join("");
 }
 function escapeHtml(value){
@@ -811,9 +811,9 @@ async function initItem(){
      </div>
      <form id="inventory-form" class="inventory-form">
       <div class="inventory-stepper">
-       <button type="button" class="inventory-step inventory-minus" id="inventory-minus" aria-label="إنقاص الجرد">−</button>
-       <input id="inventory-value" type="number" step="any" inputmode="decimal" value="1" aria-label="كمية الجرد">
        <button type="button" class="inventory-step inventory-plus" id="inventory-plus" aria-label="زيادة الجرد">+</button>
+       <input id="inventory-value" type="number" step="any" inputmode="decimal" value="0" aria-label="كمية الجرد">
+       <button type="button" class="inventory-step inventory-minus" id="inventory-minus" aria-label="إنقاص الجرد">−</button>
       </div>
       <button type="submit" class="item-prices-save" id="save-inventory">حفظ الجرد</button>
      </form>
