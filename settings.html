@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101827"><meta name="app-version" content="1.0.4"><title>Stock | الإعدادات</title>
-<link rel="stylesheet" href="assets/css/style.css?v=20261205-11">
+<link rel="stylesheet" href="assets/css/style.css?v=20261205-12">
 </head>
 <body data-page="settings">
 <header class="topbar compact-topbar">
@@ -23,23 +23,23 @@
  </section>
  <p id="export-message" class="import-message" role="status" aria-live="polite"></p>
  <section class="password-settings-card passwordless-settings-card">
-  <h2>تغيير كلمة المرور</h2>
+  
   <label class="passwordless-setting-row" for="passwordless-login-toggle">
-   <span>الدخول بدون كلمة مرور</span>
-   <input id="passwordless-login-toggle" type="checkbox" role="switch" aria-label="الدخول بدون كلمة مرور">
+   <input id="passwordless-login-toggle" type="checkbox" aria-label="الدخول بكلمة المرور">
+   <span>الدخول بكلمة المرور</span>
   </label>
   <p id="passwordless-login-message" class="import-message" role="status" aria-live="polite"></p>
   <form id="change-password-form" class="password-change-form">
    <div id="new-password-group" class="password-field-group">
-    <label for="new-password">كلمة المرور الجديدة</label>
+    
     <div class="pin-entry password-pin-entry" id="new-password-entry">
-     <input id="new-password" type="password" placeholder="أدخل كلمة المرور الجديدة" inputmode="numeric" autocomplete="new-password" minlength="1" maxlength="4" pattern="[0-9]{1,4}" aria-label="كلمة المرور الجديدة" required>
+     <input id="new-password" type="password" placeholder="ادخل كلمة المرور" inputmode="numeric" autocomplete="new-password" minlength="1" maxlength="4" pattern="[0-9]{1,4}" aria-label="كلمة المرور الجديدة" required>
     </div>
    </div>
    <div id="confirm-password-group" class="password-field-group">
-    <label for="confirm-new-password">تأكيد كلمة المرور الجديدة</label>
+    
     <div class="pin-entry password-pin-entry" id="confirm-password-entry">
-     <input id="confirm-new-password" type="password" placeholder="أعد إدخال كلمة المرور للتأكيد" inputmode="numeric" autocomplete="new-password" minlength="1" maxlength="4" pattern="[0-9]{1,4}" aria-label="تأكيد كلمة المرور الجديدة" required>
+     <input id="confirm-new-password" type="password" placeholder="اعد كتابة كلمة المرور" inputmode="numeric" autocomplete="new-password" minlength="1" maxlength="4" pattern="[0-9]{1,4}" aria-label="تأكيد كلمة المرور الجديدة" required>
     </div>
    </div>
    <button id="change-password-btn" class="confirm-import-btn" type="submit">حفظ كلمة المرور الجديدة</button>
@@ -47,7 +47,7 @@
   <p id="password-change-message" class="import-message" role="status" aria-live="polite"></p>
  </section>
  <section class="password-settings-card update-settings-card">
-  <h2>تحديث التطبيق</h2>
+  
   <button id="stock-update-button" class="stock-update-button" type="button">التحقق من وجود تحديث</button>
   <p id="stock-update-status" class="stock-update-status" role="status" aria-live="polite"></p>
   <div id="stock-download-progress" class="stock-download-progress" hidden role="progressbar" aria-label="تقدم تنزيل ملف التثبيت" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
@@ -57,6 +57,6 @@
   <p id="stock-app-version" class="stock-app-version">الإصدار الحالي: 1.0.4</p>
  </section>
 </main>
-<script type="module" src="assets/js/app.js?v=20261205-11"></script>
-<script type="module" src="assets/js/live-update.js?v=20261205-11"></script>
+<script type="module" src="assets/js/app.js?v=20261205-12"></script>
+<script type="module" src="assets/js/live-update.js?v=20261205-12"></script>
 </body></html>
