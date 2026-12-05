@@ -8,6 +8,7 @@ on:
       - "dashboard.html"
       - "item.html"
       - "inventory-details.html"
+      - "inventoried-items.html"
       - "items.html"
       - "settings.html"
       - "import.html"
