@@ -1145,7 +1145,7 @@ async function initSettings(){
    const result=await api("export_inventory");
    if(!Array.isArray(result?.items))throw new Error("تعذر قراءة بيانات الأصناف من SQLite.");
    if(result.items.length===0)throw new Error("لا توجد أصناف لتصديرها. لم يتم إنشاء ملف فارغ.");
-   const labels={row_no:"رقم الصف",group_name:"المجموعة",barcode:"الباركود",item_no:"رقم الصنف",item_name:"اسم الصنف",unit:"الوحدة",quantity:"الكمية",cost:"تكلفة الوحدة",total_cost:"إجمالي التكلفة",sale_price:"سعر البيع",total_sale_price:"إجمالي سعر البيع",brand:"الماركة",negative_qty:"الكمية السالبة",qty_in:"الكميات الداخلة",qty_out:"الكميات الخارجة",discount_price:"سعر التخفيض",total_discount_price:"إجمالي سعر التخفيض",sale_price_new:"سعر البيع الجديد",discount_price_new:"سعر التخفيض الجديد",inventory_detail:"تفصيل الجرد",inventory_count:"الجرد",item_category:"الفئة",item_status:"الحالة"};
+   const labels={row_no:"رقم الصف",group_name:"المجموعة",barcode:"الباركود",item_no:"رقم الصنف",item_name:"اسم الصنف",unit:"الوحدة",quantity:"الكمية",cost:"تكلفة الوحدة",total_cost:"إجمالي التكلفة",sale_price:"سعر البيع",total_sale_price:"إجمالي سعر البيع",brand:"الماركة",negative_qty:"الكمية السالبة",qty_in:"الكميات الداخلة",qty_out:"الكميات الخارجة",discount_price:"سعر التخفيض",total_discount_price:"إجمالي سعر التخفيض",inventory_count:"الجرد",item_category:"الفئة",item_status:"الحالة"};
    const fields=Object.keys(labels);
    const rows=result.items.map(item=>Object.fromEntries(fields.map(key=>[labels[key],item[key]??""])));
    const sheet=XLSX.utils.json_to_sheet(rows);
