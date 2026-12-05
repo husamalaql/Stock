@@ -1521,3 +1521,20 @@ button:focus:not(:focus-visible),a:focus:not(:focus-visible),[role="button"]:foc
  .result-bottom-row,.result-bottom-row.has-inventory{grid-template-columns:repeat(2,minmax(0,1fr))!important}
  .inventory-summary{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 }
+
+/* Compact single-line inventory data in search result cards */
+.result-bottom-row{display:grid!important;gap:2px!important;align-items:stretch!important}
+.result-bottom-row.cols-3{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+.result-bottom-row.cols-4{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+.result-bottom-row.cols-5{grid-template-columns:repeat(5,minmax(0,1fr))!important}
+.result-bottom-row.cols-6{grid-template-columns:repeat(6,minmax(0,1fr))!important}
+.result-bottom-row .result-data-cell{min-width:0!important;padding:6px 1px!important;gap:2px!important;overflow:hidden!important}
+.result-bottom-row .result-data-cell span{font-size:9px!important;line-height:1.25!important;white-space:normal!important;overflow-wrap:anywhere!important;text-align:center!important}
+.result-bottom-row .result-data-cell strong{font-size:12px!important;line-height:1.25!important;white-space:nowrap!important;text-align:center!important}
+@media(max-width:560px){
+ .result-bottom-row.cols-5{grid-template-columns:repeat(5,minmax(0,1fr))!important}
+ .result-bottom-row.cols-6{grid-template-columns:repeat(6,minmax(0,1fr))!important}
+ .result-bottom-row .result-data-cell{padding:5px 0!important}
+ .result-bottom-row .result-data-cell span{font-size:8px!important}
+ .result-bottom-row .result-data-cell strong{font-size:11px!important}
+}
