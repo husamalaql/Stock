@@ -1003,11 +1003,12 @@ async function initSettings(){
  setupPasswordPin(confirmInput,"confirm-password-entry");
  let storedPasswordless=false;
  const renderPasswordFields=()=>{
-  if(newGroup)newGroup.hidden=passwordlessToggle.checked;
-  if(confirmGroup)confirmGroup.hidden=passwordlessToggle.checked;
-  if(newInput){newInput.required=!passwordlessToggle.checked;newInput.maxLength=4;}
-  if(confirmInput){confirmInput.required=!passwordlessToggle.checked;confirmInput.maxLength=4;}
-  if(button)button.hidden=passwordlessToggle.checked;
+  const passwordEnabled=!!passwordlessToggle.checked;
+  if(newGroup)newGroup.hidden=!passwordEnabled;
+  if(confirmGroup)confirmGroup.hidden=!passwordEnabled;
+  if(newInput){newInput.required=passwordEnabled;newInput.maxLength=4;}
+  if(confirmInput){confirmInput.required=passwordEnabled;confirmInput.maxLength=4;}
+  if(button)button.hidden=!passwordEnabled;
   if(passwordlessMessage){
    passwordlessMessage.textContent="";
    passwordlessMessage.className="import-message";
@@ -1016,23 +1017,23 @@ async function initSettings(){
  try{
   const loginSettings=await api("get_login_settings");
   storedPasswordless=!!loginSettings.passwordless;
-  passwordlessToggle.checked=storedPasswordless;
+  passwordlessToggle.checked=!storedPasswordless;
   renderPasswordFields();
  }catch(error){
   if(passwordlessMessage){passwordlessMessage.textContent=error.message||"تعذر قراءة إعداد الدخول.";passwordlessMessage.className="import-message error";}
  }
  passwordlessToggle?.addEventListener("change",async()=>{
-  const desired=passwordlessToggle.checked;
-  if(!desired){renderPasswordFields();return;}
+  const passwordEnabled=passwordlessToggle.checked;
+  if(passwordEnabled){renderPasswordFields();return;}
   passwordlessToggle.disabled=true;
   if(passwordlessMessage){passwordlessMessage.textContent="جارٍ حفظ الإعداد...";passwordlessMessage.className="import-message";}
   try{
    const saved=await api("set_login_settings",{passwordless:true});
    storedPasswordless=!!saved.passwordless;
-   passwordlessToggle.checked=storedPasswordless;
+   passwordlessToggle.checked=!storedPasswordless;
    renderPasswordFields();
   }catch(error){
-   passwordlessToggle.checked=false;
+   passwordlessToggle.checked=!storedPasswordless;
    renderPasswordFields();
    if(passwordlessMessage){passwordlessMessage.textContent=error.message||"تعذر حفظ الإعداد.";passwordlessMessage.className="import-message error";}
   }finally{passwordlessToggle.disabled=false;}
@@ -1046,12 +1047,12 @@ async function initSettings(){
   try{
    await api("change_password",{newPassword:next});
    storedPasswordless=false;
-   passwordlessToggle.checked=false;
+   passwordlessToggle.checked=true;
    form.reset();
    renderPasswordFields();
    message.textContent="تم حفظ كلمة المرور. سيُطلب إدخالها عند تسجيل الدخول.";message.className="import-message success";
   }catch(error){message.textContent=error.message||"تعذر تغيير كلمة المرور.";message.className="import-message error";}
-  finally{button.disabled=false;button.textContent="حفظ كلمة المرور الجديدة";}
+  finally{button.disabled=false;button.textContent="حفظ كلمة المرور";}
  });
  $("export-excel-btn")?.addEventListener("click",async()=>{
   const btn=$("export-excel-btn"),status=$("export-message");
