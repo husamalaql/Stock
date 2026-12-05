@@ -212,7 +212,7 @@ export async function localStockApi(action,payload={}){
    await run("UPDATE stock_items SET inventory_detail=?,inventory_count=? WHERE id=?",[detail,total,id],false);
    await db.commitTransaction();
   }catch(error){try{await db.rollbackTransaction();}catch(_){}throw error;}
-  return {item:(await rows("SELECT * FROM stock_items WHERE id=? LIMIT 1",[id]))[0],message:"تم حفظ حركة الجرد."};
+  return {item:(await rows('SELECT s.*,h.previous_sale_price,h.previous_discount_price FROM stock_items s LEFT JOIN "تخفيض" h ON h.id=s.id WHERE s.id=? LIMIT 1',[id]))[0],message:"تم حفظ حركة الجرد."};
  }
  if(action==="update_prices"){
   const id=Number(payload.id),sp=Number(payload.sale_price),dp=Number(payload.discount_price);
@@ -224,7 +224,7 @@ export async function localStockApi(action,payload={}){
    await run("UPDATE stock_items SET sale_price=?,discount_price=?,total_sale_price=?*quantity,total_discount_price=?*quantity WHERE id=?",[sp,dp,sp,dp,id],false);
    await db.commitTransaction();
   }catch(error){try{await db.rollbackTransaction();}catch(_){}throw error;}
-  return {item:(await rows("SELECT * FROM stock_items WHERE id=? LIMIT 1",[id]))[0],message:"تم حفظ الأسعار الجديدة."};
+  return {item:(await rows('SELECT s.*,h.previous_sale_price,h.previous_discount_price FROM stock_items s LEFT JOIN "تخفيض" h ON h.id=s.id WHERE s.id=? LIMIT 1',[id]))[0],message:"تم حفظ الأسعار."};
  }
  const inventory=await allItems();
  if(action==="summary")return {summary:{overall:sumItems(inventory)},count:inventory.length};
