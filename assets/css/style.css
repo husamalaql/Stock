@@ -2226,3 +2226,15 @@ body[data-page="inventory-details"] .inventory-history-table tbody td.inventory-
 .pdf-inventory-history-table{table-layout:fixed!important;font-size:14px!important}
 .pdf-inventory-history-table th,.pdf-inventory-history-table td{text-align:center!important}
 @media(max-width:560px){body[data-page="inventory-details"] .topbar-actions,body[data-page="inventoried-items"] .topbar-actions{margin-inline-start:auto}}
+
+/* Portrait A4 layout for inventory PDF tables */
+#stock-pdf-report.pdf-portrait .pdf-inventoried-table{table-layout:fixed!important;font-size:9px!important}
+#stock-pdf-report.pdf-portrait .pdf-inventoried-table th,#stock-pdf-report.pdf-portrait .pdf-inventoried-table td{padding:3px 2px!important;text-align:center!important;overflow-wrap:anywhere!important;word-break:normal!important}
+#stock-pdf-report.pdf-portrait .pdf-inventoried-table th:nth-child(1),#stock-pdf-report.pdf-portrait .pdf-inventoried-table td:nth-child(1){width:15%}
+#stock-pdf-report.pdf-portrait .pdf-inventoried-table th:nth-child(2),#stock-pdf-report.pdf-portrait .pdf-inventoried-table td:nth-child(2){width:12%}
+#stock-pdf-report.pdf-portrait .pdf-inventoried-table th:nth-child(3),#stock-pdf-report.pdf-portrait .pdf-inventoried-table td:nth-child(3){width:25%}
+#stock-pdf-report.pdf-portrait .pdf-inventoried-table th:nth-child(4),#stock-pdf-report.pdf-portrait .pdf-inventoried-table td:nth-child(4){width:9%}
+#stock-pdf-report.pdf-portrait .pdf-inventoried-table th:nth-child(n+5),#stock-pdf-report.pdf-portrait .pdf-inventoried-table td:nth-child(n+5){width:9.66%}
+#stock-pdf-report.pdf-portrait .pdf-inventory-history-table{table-layout:fixed!important;font-size:11px!important}
+#stock-pdf-report.pdf-portrait .pdf-inventory-history-table th,#stock-pdf-report.pdf-portrait .pdf-inventory-history-table td{padding:4px 3px!important;text-align:center!important;overflow-wrap:anywhere!important}
+.compact-topbar .topbar-actions{display:flex;align-items:center;gap:9px;margin-inline-start:0}
