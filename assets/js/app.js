@@ -1009,9 +1009,9 @@ async function initItem(){
    const inventoryForm=$("inventory-form");
    if(inventoryForm){
     const field=$("inventory-value");let holdTimer=null,holdDelay=null;
-    field.addEventListener("input",()=>{field.value=field.value.replace(/[٠-٩۰-۹]/g,d=>String(d.charCodeAt(0)-(d.charCodeAt(0)>=0x06f0?0x06f0:0x0660))).replace(/[^0-9.\-]/g,"");});
+    field.addEventListener("input",()=>{field.value=field.value.replace(/[٠-٩۰-۹]/g,d=>String(d.charCodeAt(0)-(d.charCodeAt(0)>=0x06f0?0x06f0:0x0660))).replace(/[^0-9.]/g,"");});
     const stop=()=>{clearInterval(holdTimer);clearTimeout(holdDelay);holdTimer=null;holdDelay=null;};
-    const change=delta=>{const value=Number(field.value||0);field.value=String((Number.isFinite(value)?value:0)+delta);};
+    const change=delta=>{const value=Number(field.value||0);field.value=String(Math.max(0,(Number.isFinite(value)?value:0)+delta));};
     const bindHold=(button,delta)=>{
      button.addEventListener("pointerdown",event=>{event.preventDefault();change(delta);holdDelay=setTimeout(()=>{holdTimer=setInterval(()=>change(delta),115);},360);});
      ["pointerup","pointerleave","pointercancel","lostpointercapture"].forEach(name=>button.addEventListener(name,stop));
@@ -1020,7 +1020,7 @@ async function initItem(){
     bindHold($("inventory-plus"),1);bindHold($("inventory-minus"),-1);
     inventoryForm.addEventListener("submit",async event=>{
      event.preventDefault();const amount=Number(field.value);
-     if(!Number.isFinite(amount)||amount===0){showToast("أدخل كمية جرد صحيحة.","warning");return;}
+     if(!Number.isFinite(amount)||amount<=0){showToast("أدخل كمية جرد أكبر من صفر.","warning");return;}
      const button=$("save-inventory");button.disabled=true;button.textContent="جارٍ الحفظ...";
      try{const result=await api("save_inventory",{id:item.id,inventory:amount});Object.assign(item,result.item);showToast("تم حفظ حركة الجرد.","success");render();}
      catch(error){showToast(error.message||"تعذر حفظ الجرد.","error");button.disabled=false;button.textContent="حفظ الجرد";}
