@@ -404,9 +404,12 @@ async function exportItemPdf(item){
 }
 
 function reportRows(items){
-  if(!items.length)return '<tr><td colspan="12">لا توجد بيانات.</td></tr>';
-  const labels=["الاسم","الأصناف","الكمية","الجرد","الداخل","الخارج","السالب","التكلفة","البيع","التخفيض","البيع الجديد","التخفيض الجديد"];
-  return items.map(x=>`<tr><td data-label="${labels[0]}">${escapeHtml(x.name)}</td><td data-label="${labels[1]}">${number(x.items)}</td><td data-label="${labels[2]}">${number(x.quantity)}</td><td data-label="${labels[3]}">${number(x.qty_in)}</td><td data-label="${labels[4]}">${number(x.qty_out)}</td><td data-label="${labels[5]}">${number(x.negative_qty)}</td><td data-label="${labels[6]}">${pdfMoney(x.total_cost)}</td><td data-label="${labels[7]}">${pdfMoney(x.total_sale_price)}</td><td data-label="${labels[8]}">${pdfMoney(x.total_discount_price)}</td></tr>`).join("");
+ const labels=["الاسم","الأصناف","الكمية","الجرد","الداخل","الخارج","السالب","التكلفة","البيع","التخفيض","البيع الجديد","التخفيض الجديد"];
+ if(!items.length)return '<tr><td colspan="'+labels.length+'">لا توجد بيانات.</td></tr>';
+ return items.map(x=>{
+  const values=[escapeHtml(x.name),number(x.items),number(x.quantity),number(x.inventory_count),number(x.qty_in),number(x.qty_out),number(x.negative_qty),pdfMoney(x.total_cost),pdfMoney(x.total_sale_price),pdfMoney(x.total_discount_price),pdfMoney(x.total_sale_price_new),pdfMoney(x.total_discount_price_new)];
+  return '<tr>'+values.map((value,index)=>'<td data-label="'+labels[index]+'">'+value+'</td>').join("")+'</tr>';
+ }).join("");
 }
 function escapeHtml(value){
   return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
