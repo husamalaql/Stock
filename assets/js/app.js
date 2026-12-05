@@ -749,9 +749,9 @@ async function initInventoryDetails(){
    cumulative+=Number(entry.inventory||0);
    const remaining=bookQty-cumulative;
    return '<tr><td>'+number(item.quantity)+'</td><td>'+number(entry.inventory)+'</td><td>'+number(remaining)+'</td><td>'+escapeHtml(entry.time||"—")+'</td><td>'+escapeHtml(entry.date||"—")+'</td></tr>';
-  }).join("");
+  }).reverse().join("");
   host.innerHTML=`
-   <section class="inventory-history-card" aria-label="بطاقة الصنف">
+   <section class="inventory-history-card results-grid" aria-label="بطاقة الصنف">
     ${renderCard(item)}
    </section>
    <section class="inventory-history-table-area" aria-label="سجل حركات الجرد">
