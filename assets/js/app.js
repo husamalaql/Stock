@@ -799,16 +799,18 @@ async function initItem(){
    ["رقم الصنف",item.item_no,true],["الباركود",item.barcode,true],["المجموعة",item.group_name],["الفئة",item.item_category],
    ["حالة الصنف",item.item_status],["الماركة",item.brand],["الوحدة",item.unit],["الكمية",number(item.quantity)],
    ["الكمية السالبة",number(item.negative_qty)],["الكميات الداخلة",number(item.qty_in)],["الكميات الخارجة",number(item.qty_out)],
-   ["تكلفة الوحدة",money(item.cost)],["إجمالي التكلفة",money(item.total_cost)],["إجمالي سعر البيع",money(item.total_sale_price)],
+   ["تكلفة الوحدة",money(item.cost)],["إجمالي التكلفة",money(item.total_cost)],["سعر البيع",money(item.sale_price)],["سعر التخفيض",money(item.discount_price)],["إجمالي سعر البيع",money(item.total_sale_price)],
    ["إجمالي سعر التخفيض",money(item.total_discount_price)],["ترتيب الصف",item.row_no,true]
   ];
   const render=()=>{
+   const detail=String(item.inventory_detail||"").split(",").filter(Boolean).join("، ")||"—";
    itemContent.innerHTML=`
     <section class="item-product-heading"><h1>${escapeHtml(item.item_name||"—")}</h1></section>
     <section class="item-inventory-panel ${features.inventory_enabled?"":"hidden"}">
      <div class="inventory-summary">
       <div><span>الكمية الدفترية</span><strong>${number(item.quantity)}</strong></div>
       <div><span>الجرد المدخل سابقاً</span><strong>${number(item.inventory_count)}</strong></div>
+      <div><span>تفصيل الجرد</span><strong>${escapeHtml(detail)}</strong></div>
      </div>
      <form id="inventory-form" class="inventory-form">
       <div class="inventory-stepper">
@@ -833,6 +835,7 @@ async function initItem(){
      <div class="detail-grid item-detail-table">${fields.map(f=>detailCell(f[0],f[1],f[2])).join("")}
       ${features.pricing_enabled&&Number(item.sale_price)!==Number(item.previous_sale_price)?detailCell("سعر البيع السابق",money(item.previous_sale_price)):""}
       ${features.pricing_enabled&&Number(item.discount_price)!==Number(item.previous_discount_price)?detailCell("سعر التخفيض السابق",money(item.previous_discount_price)):""}
+      ${features.inventory_enabled?detailCell("تفصيل الجرد",detail):""}
       ${features.inventory_enabled?detailCell("الجرد",number(item.inventory_count)):""}
      </div>
     </section>`;
