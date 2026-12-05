@@ -133,7 +133,7 @@ const PDF_FIELD_LABELS=[
  ["negative_qty","الكمية السالبة"],["qty_in","الكميات الداخلة"],["qty_out","الكميات الخارجة"],
  ["cost","التكلفة"],["total_cost","اج التكلفة"],["sale_price","البيع"],
  ["total_sale_price","اج البيع"],["discount_price","التخفيض"],
- ["total_discount_price","اج التخفيض"],["row_no","#"]
+ ["total_discount_price","اج التخفيض"],["sale_price_new","سعر البيع الجديد"],["discount_price_new","سعر التخفيض الجديد"],["inventory_detail","تفصيل الجرد"],["inventory_count","الجرد"],["row_no","#"]
 ];
 function pdfTable(headers,rows,wide=false,options={}){
  let colgroup="",hiddenIndexes=new Set(options.hiddenIndexes||[]);
@@ -395,7 +395,7 @@ async function exportItemsPdf(items,filters=[]){
 async function exportItemPdf(item){
  const button=$("item-pdf-btn");if(button){button.disabled=true;button.classList.add("is-loading");}
  try{
-  const rows=PDF_FIELD_LABELS.map(([key,label])=>{let value=item[key]??"—";if(key==="row_no"||["quantity","negative_qty","qty_in","qty_out"].includes(key))value=number(value);else if(["cost","total_cost","sale_price","total_sale_price","discount_price","total_discount_price"].includes(key))value=pdfMoney(value);return [label,value];});
+  const rows=PDF_FIELD_LABELS.map(([key,label])=>{let value=item[key]??"—";if(key==="row_no"||["quantity","negative_qty","qty_in","qty_out","inventory_count"].includes(key))value=number(value);else if(["cost","total_cost","sale_price","total_sale_price","discount_price","total_discount_price","sale_price_new","discount_price_new"].includes(key))value=pdfMoney(value);return [label,value];});
   const content='<h2 class="pdf-section-title">بيانات الصنف</h2>'+pdfTable(["البيان","القيمة"],rows);
   await exportPdfDocument({name:"Stock-Item-"+String(item.item_no||item.id),title:"بطاقة بيانات صنف",subtitle:item.item_name||"بيانات الصنف",content});
  }catch(error){showToast(error.message||"تعذر إنشاء تقرير PDF.");}
@@ -421,6 +421,9 @@ function renderCard(item){
       '<div class="result-data-cell"><span>الكمية:</span><strong>'+number(item.quantity)+'</strong></div>'+
       '<div class="result-data-cell"><span>السعر:</span><strong>'+money(item.sale_price)+'</strong></div>'+
       '<div class="result-data-cell result-discount"><span>التخفيض:</span><strong>'+money(item.discount_price)+'</strong></div>'+
+      '<div class="result-data-cell"><span>سعر البيع الجديد:</span><strong>'+money(item.sale_price_new)+'</strong></div>'+
+      '<div class="result-data-cell result-discount"><span>سعر التخفيض الجديد:</span><strong>'+money(item.discount_price_new)+'</strong></div>'+
+      '<div class="result-data-cell"><span>الجرد:</span><strong>'+number(item.inventory_count)+'</strong></div>'+
     '</div></article>';
 }
 const ANALYSIS_DIMENSIONS={item_category:"الفئة",group_name:"المجموعة",brand:"الماركة",item_status:"الحالة"};
@@ -444,7 +447,7 @@ function clearAnalysisPreferences(){
 const initialAnalysisPreferences=readAnalysisPreferences();
 let selectedDimensions=initialAnalysisPreferences.dimensions,selectedFilters=initialAnalysisPreferences.filters;
 function metricTiles(m){
- const values=[["عدد الأصناف",number(m.items)],["إجمالي الكمية",number(m.quantity)],["الكميات الداخلة",number(m.qty_in)],["الكميات الخارجة",number(m.qty_out)],["الكمية السالبة",number(m.negative_qty)],["إجمالي التكلفة",money(m.total_cost)],["قيمة البيع",money(m.total_sale_price)],["قيمة التخفيض",money(m.total_discount_price)]];
+ const values=[["عدد الأصناف",number(m.items)],["إجمالي الكمية",number(m.quantity)],["إجمالي الجرد",number(m.inventory_count)],["الكميات الداخلة",number(m.qty_in)],["الكميات الخارجة",number(m.qty_out)],["الكمية السالبة",number(m.negative_qty)],["إجمالي الجرد",number(m.inventory_count)],["إجمالي التكلفة",money(m.total_cost)],["قيمة البيع",money(m.total_sale_price)],["قيمة التخفيض",money(m.total_discount_price)]];
  return '<div class="analysis-metrics">'+values.map(v=>'<div><span>'+v[0]+'</span><strong>'+v[1]+'</strong></div>').join("")+'</div>';
 }
 function renderAnalysisNode(node){
@@ -539,6 +542,7 @@ async function initDashboard(){
   $("stats-grid").innerHTML=[
    statCard("عدد الأصناف",number(s.items),"عدد السجلات في الجرد","inventory"),
    statCard("إجمالي الكمية",number(s.quantity),"إجمالي الوحدات المتوفرة","boxes"),
+   statCard("إجمالي الجرد",number(s.inventory_count),"مجموع كميات الجرد المسجلة","inventory"),
    statCard("إجمالي التكلفة",pdfMoney(s.total_cost),"قيمة المخزون بالتكلفة","cost"),
    statCard("إجمالي قيمة البيع",pdfMoney(s.total_sale_price),"قيمة المخزون بسعر البيع","sales"),
    statCard("إجمالي قيمة التخفيض",pdfMoney(s.total_discount_price),"قيمة المخزون بسعر التخفيض","discount"),
