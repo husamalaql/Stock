@@ -206,6 +206,16 @@ export async function localStockApi(action,payload={}){
   const entries=await rows("SELECT entry_id,inventory,time,date FROM \"جرد\" WHERE id=? ORDER BY entry_id",[id]);
   return {item,entries};
  }
+ if(action==="inventoried_items"){
+  const items=await rows('SELECT s.* FROM stock_items s WHERE EXISTS (SELECT 1 FROM "جرد" g WHERE g.id=s.id) ORDER BY s.row_no,s.id');
+  const summary=items.reduce((total,item)=>{
+   total.quantity+=Number(item.quantity||0);
+   total.inventory_count+=Number(item.inventory_count||0);
+   total.remaining+=Number(item.inventory_count||0)-Number(item.quantity||0)-Number(item.negative_qty||0);
+   return total;
+  },{items:items.length,quantity:0,inventory_count:0,remaining:0});
+  return {items,summary};
+ }
  if(action==="save_inventory"){
   const id=Number(payload.id),amount=Number(payload.inventory);
   if(!Number.isInteger(id)||!Number.isFinite(amount)||amount===0)throw new Error("أدخل كمية جرد صحيحة لا تساوي صفرًا.");
