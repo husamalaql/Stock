@@ -2,6 +2,7 @@ package com.husam.stock;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.print.PrintAttributes;
 import android.print.PrintManager;
 import android.print.PrintJob;
@@ -79,7 +80,8 @@ public class StockFilePickerPlugin extends Plugin {
             "text/csv",
             "application/csv"
         });
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        addLastLocation(intent);
         startActivityForResult(call, intent, "filePickerResult");
     }
 
@@ -134,7 +136,8 @@ public class StockFilePickerPlugin extends Plugin {
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         intent.putExtra(Intent.EXTRA_TITLE, name);
-        intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        addLastLocation(intent);
         startActivityForResult(call, intent, "saveExcelResult");
     }
 
@@ -146,6 +149,23 @@ public class StockFilePickerPlugin extends Plugin {
         JSObject result = new JSObject();
         result.put("deleted", deleted);
         call.resolve(result);
+    }
+
+    private void addLastLocation(Intent intent) {
+        String saved = getContext().getSharedPreferences("stock_file_picker", Context.MODE_PRIVATE).getString("last_uri", null);
+        if (saved != null && !saved.isEmpty()) {
+            try { intent.putExtra("android.provider.extra.INITIAL_URI", Uri.parse(saved)); } catch (Exception ignored) {}
+        }
+    }
+
+    private void rememberLocation(Uri uri, Intent data) {
+        if (uri == null) return;
+        try {
+            int flags = data == null ? 0 : data.getFlags();
+            int persistable = flags & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            if (persistable != 0) getContext().getContentResolver().takePersistableUriPermission(uri, persistable);
+        } catch (Exception ignored) {}
+        getContext().getSharedPreferences("stock_file_picker", Context.MODE_PRIVATE).edit().putString("last_uri", uri.toString()).apply();
     }
 
     private File getPreparedExcelFile(String token) {
@@ -172,6 +192,7 @@ public class StockFilePickerPlugin extends Plugin {
             return;
         }
         Uri uri = result.getData().getData();
+        rememberLocation(uri, result.getData());
         try {
             if (prepared == null || !prepared.isFile() || prepared.length() == 0) {
                 throw new IllegalStateException("ملف Excel المؤقت غير موجود أو فارغ.");
@@ -213,6 +234,7 @@ public class StockFilePickerPlugin extends Plugin {
             return;
         }
         Uri uri = result.getData().getData();
+        rememberLocation(uri, result.getData());
         try (InputStream input = getContext().getContentResolver().openInputStream(uri);
              ByteArrayOutputStream output = new ByteArrayOutputStream()) {
             if (input == null) throw new IllegalStateException("تعذرت قراءة الملف المختار.");
