@@ -2225,7 +2225,7 @@ body[data-page="inventory-details"] .inventory-history-table tbody td.inventory-
 .pdf-inventoried-table th:nth-child(3),.pdf-inventoried-table td:nth-child(3){width:34%}
 .pdf-inventory-history-table{table-layout:fixed!important;font-size:14px!important}
 .pdf-inventory-history-table th,.pdf-inventory-history-table td{text-align:center!important}
-@media(max-width:560px){body[data-page="inventory-details"] .topbar-actions,body[data-page="inventoried-items"] .topbar-actions{margin-inline-start:auto}}
+
 
 /* Portrait A4 layout for inventory PDF tables */
 #stock-pdf-report.pdf-portrait .pdf-inventoried-table{table-layout:fixed!important;font-size:9px!important}
@@ -2237,4 +2237,4 @@ body[data-page="inventory-details"] .inventory-history-table tbody td.inventory-
 #stock-pdf-report.pdf-portrait .pdf-inventoried-table th:nth-child(n+5),#stock-pdf-report.pdf-portrait .pdf-inventoried-table td:nth-child(n+5){width:9.66%}
 #stock-pdf-report.pdf-portrait .pdf-inventory-history-table{table-layout:fixed!important;font-size:11px!important}
 #stock-pdf-report.pdf-portrait .pdf-inventory-history-table th,#stock-pdf-report.pdf-portrait .pdf-inventory-history-table td{padding:4px 3px!important;text-align:center!important;overflow-wrap:anywhere!important}
-.compact-topbar .topbar-actions{display:flex;align-items:center;gap:9px;margin-inline-start:0}
+.compact-topbar .topbar-actions{display:flex;align-items:center;gap:9px;margin-inline-start:0;direction:ltr;flex-direction:row}
