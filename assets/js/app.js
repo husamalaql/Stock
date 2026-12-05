@@ -747,8 +747,9 @@ async function initInventoryDetails(){
   let cumulative=0;
   const rowsHtml=(entries||[]).map(entry=>{
    cumulative+=Number(entry.inventory||0);
-   const remaining=bookQty-cumulative;
-   return '<tr><td>'+number(item.quantity)+'</td><td>'+number(entry.inventory)+'</td><td>'+number(remaining)+'</td><td>'+escapeHtml(entry.time||"—")+'</td><td>'+escapeHtml(entry.date||"—")+'</td></tr>';
+   const remaining=cumulative-bookQty;
+   const remainingClass=remaining<0?"inventory-remaining-deficit":remaining>0?"inventory-remaining-surplus":"inventory-remaining-balanced";
+   return '<tr><td>'+number(item.quantity)+'</td><td>'+number(entry.inventory)+'</td><td class="'+remainingClass+'">'+number(remaining)+'</td><td>'+escapeHtml(entry.time||"—")+'</td><td>'+escapeHtml(entry.date||"—")+'</td></tr>';
   }).reverse().join("");
   host.innerHTML=`
    <section class="inventory-history-card results-grid" aria-label="بطاقة الصنف">
