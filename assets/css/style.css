@@ -1490,3 +1490,5 @@ button:focus:not(:focus-visible),a:focus:not(:focus-visible),[role="button"]:foc
  .item-inventory-panel,.item-price-panel,.item-details-panel{padding:15px}
  .result-bottom-row .result-data-cell{min-width:calc(50% - 6px)}
 }
+
+.item-product-heading{padding:3px 2px 12px}.item-product-heading h1{font-size:21px;line-height:1.5;margin:0;color:#17263d}
