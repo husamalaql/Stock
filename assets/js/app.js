@@ -741,6 +741,7 @@ async function initInventoryDetails(){
  if(!id){host.innerHTML='<div class="empty-state">لم يتم تحديد الصنف المطلوب.</div>';return;}
  try{
   const {item,entries}=await api("inventory_history",{id});
+  const back=$("inventory-history-back");if(back)back.href="item.html?id="+encodeURIComponent(id);
   $("inventory-history-title").textContent=item.item_name||"تفاصيل الجرد";
   const bookQty=Number(item.quantity||0)+Number(item.negative_qty||0);
   let cumulative=0;
