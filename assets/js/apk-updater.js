@@ -18,6 +18,9 @@ function compareVersions(left, right) {
     const difference = (a[i] || 0) - (b[i] || 0);
     if (difference) return difference > 0 ? 1 : -1;
   }
+  // Treat an explicit APK revision suffix (.0) as newer than the legacy
+  // three-part version so existing 1.0.16 installs can migrate to 1.0.16.0.
+  if (a.length !== b.length) return a.length > b.length ? 1 : -1;
   return 0;
 }
 
