@@ -1567,8 +1567,8 @@ button:focus:not(:focus-visible),a:focus:not(:focus-visible),[role="button"]:foc
  flex:1;min-height:51px;margin:0;padding:12px;border:0;border-radius:0;
  font:inherit;font-size:14px;font-weight:800;cursor:pointer;transition:filter .15s,transform .15s
 }
-.stock-message-primary{background:#176b43;color:#fff;margin-left:2px!important}
-.stock-message-secondary{background:#edf1f6;color:#536176;margin-right:2px!important}
+.stock-message-primary{background:#176b43;color:#fff;margin-left:2px!important;border-radius:0 0 14px 0!important}
+.stock-message-secondary{background:#edf1f6;color:#536176;margin-right:2px!important;border-radius:0 0 0 14px!important}
 .stock-message-actions button:active{filter:brightness(.94);transform:scale(.98)}
 .stock-message-dialog[data-type="error"] .stock-message-icon{background:#ffeaed;color:#c2384d}
 .stock-message-dialog[data-type="success"] .stock-message-icon{background:#e7f8ef;color:#16834f}
