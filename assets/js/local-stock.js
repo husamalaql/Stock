@@ -16,7 +16,7 @@ export async function initLocalStock(){
   db=consistency.result&&connected?await sqlite.retrieveConnection(DB_NAME,false):await sqlite.createConnection(DB_NAME,false,"no-encryption",DB_VERSION,false);
   await db.open();
   const schemaStatements=[
-   "CREATE TABLE IF NOT EXISTS stock_items (id INTEGER PRIMARY KEY NOT NULL,row_no INTEGER,group_name TEXT,barcode TEXT,item_no TEXT,item_name TEXT,unit TEXT,quantity REAL,cost REAL,total_cost REAL,sale_price REAL,total_sale_price REAL,brand TEXT,negative_qty REAL,qty_in REAL,qty_out REAL,discount_price REAL,total_discount_price REAL,sale_price_new REAL DEFAULT 0,discount_price_new REAL DEFAULT 0,inventory_detail TEXT DEFAULT '',inventory_count REAL DEFAULT 0,item_category TEXT,item_status TEXT)",
+   "CREATE TABLE IF NOT EXISTS stock_items (id INTEGER PRIMARY KEY NOT NULL,row_no INTEGER,group_name TEXT,barcode TEXT,item_no TEXT,item_name TEXT,unit TEXT,quantity REAL,cost REAL,total_cost REAL,sale_price REAL,total_sale_price REAL,brand TEXT,negative_qty REAL,qty_in REAL,qty_out REAL,discount_price REAL,total_discount_price REAL,inventory_detail TEXT DEFAULT '',inventory_count REAL DEFAULT 0,item_category TEXT,item_status TEXT)",
    "CREATE TABLE IF NOT EXISTS \"تخفيض\" (id INTEGER PRIMARY KEY NOT NULL,previous_sale_price REAL,previous_discount_price REAL,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
    "CREATE TABLE IF NOT EXISTS \"جرد\" (entry_id INTEGER PRIMARY KEY AUTOINCREMENT,id INTEGER NOT NULL,inventory REAL NOT NULL,time TEXT NOT NULL,date TEXT NOT NULL)",
    "CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY,value TEXT NOT NULL)",
@@ -49,7 +49,7 @@ async function rows(sql,values=[]){const r=await db.query(sql,values);return r.v
 async function run(sql,values=[],transaction=false){return db.run(sql,values,transaction);}
 function cleanItem(item,index=0){
  const x={};for(const k of COLUMNS){let v=item[k]??null;if(NUMERIC.has(k)&&v!==null&&v!=="")v=Number(v);x[k]=v;}
- if(!(Number(x.id)>0))x.id=index+1;x.row_no=Number(x.row_no)||index+1;x.inventory_detail=String(x.inventory_detail??"");x.inventory_count=Number(x.inventory_count||0);x.sale_price_new=Number(x.sale_price_new||0);x.discount_price_new=Number(x.discount_price_new||0);
+ if(!(Number(x.id)>0))x.id=index+1;x.row_no=Number(x.row_no)||index+1;x.inventory_detail=String(x.inventory_detail??"");x.inventory_count=Number(x.inventory_count||0);
  x.quantity=Number(x.quantity||0);x.cost=Number(x.cost||0);x.sale_price=Number(x.sale_price||0);x.discount_price=Number(x.discount_price||0);
  x.total_cost=item.total_cost==null||item.total_cost===""?x.cost*x.quantity:Number(item.total_cost||0);
  x.total_sale_price=item.total_sale_price==null||item.total_sale_price===""?x.sale_price*x.quantity:Number(item.total_sale_price||0);
@@ -134,9 +134,9 @@ async function login(password,biometricAuthenticated=false){
  return {token:makeSessionId(),is_admin:true};
 }
 function sumItems(items){
- const r={items:items.length,quantity:0,qty_in:0,qty_out:0,negative_qty:0,total_cost:0,total_sale_price:0,total_discount_price:0,total_sale_price_new:0,total_discount_price_new:0,inventory_count:0};
- for(const x of items){for(const k of ["quantity","qty_in","qty_out","negative_qty","total_cost","total_sale_price","total_discount_price","inventory_count"])r[k]+=Number(x[k]||0);r.total_sale_price_new+=Number(x.sale_price_new||0)*Number(x.quantity||0);r.total_discount_price_new+=Number(x.discount_price_new||0)*Number(x.quantity||0);}
- for(const k of ["total_cost","total_sale_price","total_discount_price","total_sale_price_new","total_discount_price_new"])r[k]=Math.round(r[k]*100)/100;return r;
+ const r={items:items.length,quantity:0,qty_in:0,qty_out:0,negative_qty:0,total_cost:0,total_sale_price:0,total_discount_price:0,inventory_count:0};
+ for(const x of items){for(const k of ["quantity","qty_in","qty_out","negative_qty","total_cost","total_sale_price","total_discount_price","inventory_count"])r[k]+=Number(x[k]||0);}
+ for(const k of ["total_cost","total_sale_price","total_discount_price"])r[k]=Math.round(r[k]*100)/100;return r;
 }
 function dimValue(x,d){const v=String(x[d]??"").trim();return v||(d==="item_category"?"غير مصنف":"غير محدد");}
 function applyFilters(items,filters=[]){return items.filter(x=>filters.every(f=>dimValue(x,f.dimension)===f.value));}
