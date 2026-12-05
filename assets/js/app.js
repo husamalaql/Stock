@@ -983,6 +983,34 @@ function loadImportSheet(sheetName){
  const mapped=Object.keys(importMapping).length;
  importMessage(mapped?"تم التعرف تلقائيًا على "+mapped+" عمودًا من عناوين الملف. راجع الربط قبل الاستيراد.":"لم يتم التعرف على عناوين الأعمدة تلقائيًا؛ يمكنك ربطها يدويًا من القوائم.");
 }
+
+function showStockChoice(message,yesLabel,noLabel){
+ return new Promise(resolve=>{
+  const dialog=document.createElement("dialog");dialog.dir="rtl";dialog.style.cssText="width:min(calc(100% - 40px),420px);border:0;border-radius:18px;padding:22px;background:#fff;color:#172033;box-shadow:0 18px 60px #0005";
+  const p=document.createElement("p");p.textContent=message;p.style.cssText="font-size:17px;line-height:1.8;margin:0 0 22px";
+  const actions=document.createElement("div");actions.style.cssText="display:flex;gap:10px";
+  const button=(label,primary,value)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.style.cssText="flex:1;border:0;border-radius:10px;padding:12px;font:inherit;font-weight:700;background:"+(primary?"#176b43":"#e9edf2")+";color:"+(primary?"#fff":"#263244");b.addEventListener("click",()=>{dialog.close();dialog.remove();resolve(value);});return b;};
+  actions.append(button(yesLabel,true,true),button(noLabel,false,false));dialog.append(p,actions);document.body.append(dialog);
+  dialog.addEventListener("cancel",e=>{e.preventDefault();dialog.close();dialog.remove();resolve(false);},{once:true});dialog.showModal();
+ });
+}
+async function exportInventoryBackup(){
+ const XLSX=await import("xlsx"),result=await api("export_inventory");
+ if(!Array.isArray(result?.items))throw new Error("تعذر قراءة بيانات الأصناف من SQLite.");
+ if(!result.items.length)throw new Error("لا توجد أصناف لتصديرها. لم يتم إنشاء ملف فارغ.");
+ const labels={row_no:"رقم الصف",group_name:"المجموعة",barcode:"الباركود",item_no:"رقم الصنف",item_name:"اسم الصنف",unit:"الوحدة",quantity:"الكمية",cost:"تكلفة الوحدة",total_cost:"إجمالي التكلفة",sale_price:"سعر البيع",total_sale_price:"إجمالي سعر البيع",brand:"الماركة",negative_qty:"الكمية السالبة",qty_in:"الكميات الداخلة",qty_out:"الكميات الخارجة",discount_price:"سعر التخفيض",total_discount_price:"إجمالي سعر التخفيض",item_category:"الفئة",item_status:"الحالة"};
+ const fields=Object.keys(labels),rows=result.items.map(item=>Object.fromEntries(fields.map(key=>[labels[key],item[key]??""])));
+ const sheet=XLSX.utils.json_to_sheet(rows);sheet["!cols"]=fields.map(key=>({wch:Math.max(14,Math.min(32,labels[key].length+5))}));sheet["!rows"]=[{hpt:26}];sheet["!autofilter"]={ref:sheet["!ref"]};
+ const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,sheet,"الأصناف");const name="Stock-Inventory-"+new Date().toISOString().slice(0,10)+".xlsx";
+ if(Capacitor.isNativePlatform()&&Capacitor.getPlatform()==="android"){
+  const base64=XLSX.write(book,{bookType:"xlsx",type:"base64",compression:true}),prepared=await StockFilePicker.prepareExcelFile({name,base64});
+  if(!prepared?.fileToken||!Number(prepared.size))throw new Error("تعذر تجهيز ملف Excel.");
+  let saved;try{saved=await StockFilePicker.saveExcelFile({name,fileToken:prepared.fileToken});}catch(error){await StockFilePicker.discardPreparedExcel({fileToken:prepared.fileToken}).catch(()=>{});throw error;}
+  if(saved?.cancelled)return false;if(!saved?.saved||!Number(saved.size))throw new Error("لم يؤكد Android حفظ ملف Excel بصورة كاملة.");
+ }else XLSX.writeFile(book,name,{compression:true});
+ return true;
+}
+
 async function initImport(){
  if(!await ensurePageSession())return;setupLogout();
  const fileInput=$("excel-file");
@@ -992,19 +1020,30 @@ async function initImport(){
   importOpenButton?.addEventListener("click",async event=>{
    event.preventDefault();
    try{
-    const picked=await StockFilePicker.pickExcelFile();
-    if(!picked||picked.cancelled)return;
+    const proceed=await showStockChoice("سيتم حذف بيانات الأصناف الحالية واستبدالها بالبيانات الجديدة. هل تريد المتابعة؟","المتابعة","إلغاء");if(!proceed)return;
+    const exportOld=await showStockChoice("هل تريد تصدير البيانات السابقة إلى Excel قبل الاستبدال؟","التصدير","إلغاء");
+    if(exportOld){importMessage("جارٍ تجهيز نسخة Excel من البيانات الحالية...");const saved=await exportInventoryBackup();if(!saved){importMessage("تم إلغاء حفظ النسخة الاحتياطية. لم يتم حذف أي بيانات.");return;}importMessage("تم حفظ النسخة الاحتياطية بنجاح.");}
+    const importNow=await showStockChoice("سيتم الآن اختيار ملف Excel لاستيراد بيانات جديدة. هل تريد المتابعة؟","الاستيراد","إلغاء");if(!importNow)return;
+    const picked=await StockFilePicker.pickExcelFile();if(!picked||picked.cancelled)return;
     if(!/\.(xlsx|xls|csv)$/i.test(picked.name||""))throw new Error("اختر ملف Excel أو CSV.");
-    const binary=atob(picked.base64||"");
-    const bytes=new Uint8Array(binary.length);
-    for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+    const binary=atob(picked.base64||""),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
     await processExcelBuffer(bytes.buffer,picked.name);
-   }catch(e){
-    if(!String(e?.message||"").toLowerCase().includes("cancel"))importMessage(e.message||"تعذّر فتح ملف Excel.","error");
-   }
+   }catch(e){if(!String(e?.message||"").toLowerCase().includes("cancel"))importMessage(e.message||"تعذّر إكمال عملية الاستيراد.","error");}
   });
  }
+ fileInput?.addEventListener("click",async event=>{
+  if(!useNativePicker&&!window.__stockImportFlowReady){
+   event.preventDefault();
+   try{
+    const proceed=await showStockChoice("سيتم حذف بيانات الأصناف الحالية واستبدالها بالبيانات الجديدة. هل تريد المتابعة؟","المتابعة","إلغاء");if(!proceed)return;
+    const exportOld=await showStockChoice("هل تريد تصدير البيانات السابقة إلى Excel قبل الاستبدال؟","التصدير","إلغاء");if(exportOld&&!await exportInventoryBackup())return;
+    const importNow=await showStockChoice("سيتم الآن اختيار ملف Excel لاستيراد بيانات جديدة. هل تريد المتابعة؟","الاستيراد","إلغاء");if(!importNow)return;
+    window.__stockImportFlowReady=true;fileInput.click();
+   }catch(error){importMessage(error.message||"تعذر إكمال العملية.","error");}
+  }
+ });
  fileInput?.addEventListener("change",async()=>{
+  window.__stockImportFlowReady=false;
   const file=fileInput.files?.[0];if(!file)return;
   try{
    const buffer=typeof file.arrayBuffer==="function"?await file.arrayBuffer():await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error||new Error("تعذرت قراءة الملف من الجهاز."));reader.readAsArrayBuffer(file);});
@@ -1016,7 +1055,6 @@ async function initImport(){
   if(!importData.length)return;const missing=REQUIRED_IMPORT.filter(k=>!Object.values(importMapping).includes(k));if(missing.length){importMessage("أكمل ربط الحقول المطلوبة أولاً.","error");return;}
   const rows=importData.map((source,index)=>{const target={};Object.entries(importMapping).forEach(([sourceIndex,key])=>{let value=String(source[Number(sourceIndex)]??"").trim();if(NUMERIC_IMPORT.has(key))value=value.replace(/[٬,\s]/g,"").replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[٫]/g,".");if(value!=="")target[key]=value;});target.row_no=target.row_no||String(index+1);return target;});
   const invalid=rows.filter(row=>REQUIRED_IMPORT.some(k=>!String(row[k]??"").trim()));if(invalid.length){importMessage("يوجد "+invalid.length+" صفاً ينقصه أحد الحقول المطلوبة. صحح الملف ثم أعد اختياره.","error");return;}
-  if(!confirm("سيتم استبدال بيانات الأصناف الحالية في SQLite على هذا الجهاز فقط. لا يمكن التراجع بعد التأكيد. عدد الصفوف: "+rows.length+". هل تريد المتابعة؟"))return;
   const button=$("confirm-import");button.disabled=true;button.textContent="جارٍ الاستيراد...";importMessage("جارٍ استيراد البيانات إلى SQLite...");
   try{
    await api("import_inventory",{rows});
