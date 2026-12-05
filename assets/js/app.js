@@ -396,10 +396,10 @@ async function exportItemsPdf(items,filters=[]){
   }catch(error){showToast(error.message||"تعذر إنشاء تقرير PDF.");}
   finally{if(button){button.disabled=false;button.classList.remove("is-loading");}}
  }
-async function exportItemPdf(item){
+async function exportItemPdf(item,features={inventory_enabled:false,pricing_enabled:false}){
  const button=$("item-pdf-btn");if(button){button.disabled=true;button.classList.add("is-loading");}
  try{
-  const rows=PDF_FIELD_LABELS.map(([key,label])=>{let value=item[key]??"—";if(key==="row_no"||["quantity","negative_qty","qty_in","qty_out","inventory_count"].includes(key))value=number(value);else if(["cost","total_cost","sale_price","total_sale_price","discount_price","total_discount_price","sale_price_new","discount_price_new"].includes(key))value=pdfMoney(value);return [label,value];});
+  const rows=PDF_FIELD_LABELS.filter(([key])=>(features.inventory_enabled||!["inventory_detail","inventory_count"].includes(key))&&(features.pricing_enabled||!["sale_price_new","discount_price_new"].includes(key))).map(([key,label])=>{let value=item[key]??"—";if(key==="row_no"||["quantity","negative_qty","qty_in","qty_out","inventory_count"].includes(key))value=number(value);else if(["cost","total_cost","sale_price","total_sale_price","discount_price","total_discount_price","sale_price_new","discount_price_new"].includes(key))value=pdfMoney(value);return [label,value];});
   const content='<h2 class="pdf-section-title">بيانات الصنف</h2>'+pdfTable(["البيان","القيمة"],rows);
   await exportPdfDocument({name:"Stock-Item-"+String(item.item_no||item.id),title:"بطاقة بيانات صنف",subtitle:item.item_name||"بيانات الصنف",content});
  }catch(error){showToast(error.message||"تعذر إنشاء تقرير PDF.");}
@@ -453,7 +453,7 @@ function clearAnalysisPreferences(){
 const initialAnalysisPreferences=readAnalysisPreferences();
 let selectedDimensions=initialAnalysisPreferences.dimensions,selectedFilters=initialAnalysisPreferences.filters;
 function metricTiles(m){
- const values=[["عدد الأصناف",number(m.items)],["إجمالي الكمية",number(m.quantity)],["إجمالي الجرد",number(m.inventory_count)],["الكميات الداخلة",number(m.qty_in)],["الكميات الخارجة",number(m.qty_out)],["الكمية السالبة",number(m.negative_qty)],["إجمالي التكلفة",money(m.total_cost)],["قيمة البيع",money(m.total_sale_price)],["قيمة التخفيض",money(m.total_discount_price)],["قيمة البيع الجديدة",money(m.total_sale_price_new)],["قيمة التخفيض الجديدة",money(m.total_discount_price_new)]];
+ const values=[["عدد الأصناف",number(m.items)],["إجمالي الكمية",number(m.quantity)],...(activeFeatureSettings.inventory_enabled?[["إجمالي الجرد",number(m.inventory_count)]]:[]),["الكميات الداخلة",number(m.qty_in)],["الكميات الخارجة",number(m.qty_out)],["الكمية السالبة",number(m.negative_qty)],["إجمالي التكلفة",money(m.total_cost)],["قيمة البيع",money(m.total_sale_price)],["قيمة التخفيض",money(m.total_discount_price)],...(activeFeatureSettings.pricing_enabled?[["قيمة البيع الجديدة",money(m.total_sale_price_new)],["قيمة التخفيض الجديدة",money(m.total_discount_price_new)]]:[])];
  return '<div class="analysis-metrics">'+values.map(v=>'<div><span>'+v[0]+'</span><strong>'+v[1]+'</strong></div>').join("")+'</div>';
 }
 function renderAnalysisNode(node){
@@ -549,11 +549,10 @@ async function initDashboard(){
   $("stats-grid").innerHTML=[
    statCard("عدد الأصناف",number(s.items),"عدد السجلات في الجرد","inventory"),
    statCard("إجمالي الكمية",number(s.quantity),"إجمالي الوحدات المتوفرة","boxes"),
-   statCard("إجمالي الجرد",number(s.inventory_count),"مجموع كميات الجرد المسجلة","inventory"),
+   ...(activeFeatureSettings.inventory_enabled?[statCard("إجمالي الجرد",number(s.inventory_count),"مجموع كميات الجرد المسجلة","inventory")]:[]),
    statCard("إجمالي التكلفة",pdfMoney(s.total_cost),"قيمة المخزون بالتكلفة","cost"),
    statCard("إجمالي قيمة البيع",pdfMoney(s.total_sale_price),"قيمة المخزون بسعر البيع","sales"),
-   statCard("قيمة البيع الجديدة",pdfMoney(s.total_sale_price_new),"إجمالي البيع بالسعر الجديد","sales"),
-   statCard("قيمة التخفيض الجديدة",pdfMoney(s.total_discount_price_new),"إجمالي التخفيض بالسعر الجديد","discount"),
+   ...(activeFeatureSettings.pricing_enabled?[statCard("قيمة البيع الجديدة",pdfMoney(s.total_sale_price_new),"إجمالي البيع بالسعر الجديد","sales"),statCard("قيمة التخفيض الجديدة",pdfMoney(s.total_discount_price_new),"إجمالي التخفيض بالسعر الجديد","discount")]:[]),
    statCard("إجمالي قيمة التخفيض",pdfMoney(s.total_discount_price),"قيمة المخزون بسعر التخفيض","discount"),
    statCard("إجمالي الكميات الداخلة",number(s.qty_in),"مجموع حركة الإدخال","in"),
    statCard("إجمالي الكميات الخارجة",number(s.qty_out),"مجموع حركة الإخراج","out"),
@@ -793,12 +792,12 @@ async function initItem(){
   }catch(error){if(requestId===searchRequest)searchStatus.textContent=error.message||"تعذر البحث.";}
  }
  setupSharedSearchControls(searchInput,$("item-numeric-input-btn"),searchFromItemPage);initScanner(searchInput,"item-camera-btn");
- const id=params.get("id");let currentItemForPdf=null;
- $("item-pdf-btn")?.addEventListener("click",()=>{if(currentItemForPdf)exportItemPdf(currentItemForPdf);});
+ const id=params.get("id");let currentItemForPdf=null,currentItemFeatures={inventory_enabled:false,pricing_enabled:false};
+ $("item-pdf-btn")?.addEventListener("click",()=>{if(currentItemForPdf)exportItemPdf(currentItemForPdf,currentItemFeatures);});
  if(!id){itemContent.innerHTML='<div class="empty-state">لم يتم تحديد الصنف المطلوب.</div>';return;}
  try{
   const [{item},features]=await Promise.all([api("item",{id}),api("get_feature_settings")]);
-  currentItemForPdf=item;$("item-pdf-btn")?.classList.remove("hidden");
+  currentItemForPdf=item;currentItemFeatures=features;$("item-pdf-btn")?.classList.remove("hidden");
   const fields=[
    ["رقم الصنف",item.item_no,true],["الباركود",item.barcode,true],["المجموعة",item.group_name],["الفئة",item.item_category],
    ["حالة الصنف",item.item_status],["الماركة",item.brand],["الوحدة",item.unit],["الكمية",number(item.quantity)],
