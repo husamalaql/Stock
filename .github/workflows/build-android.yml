@@ -93,9 +93,11 @@ jobs:
           package = json.loads(Path("package.json").read_text())
           version = package["version"]
           parts = [int(x) for x in version.split(".")]
-          while len(parts) < 3:
+          while len(parts) < 4:
               parts.append(0)
-          version_code = parts[0] * 1000000 + parts[1] * 10000 + parts[2]
+          # Reserve the fourth segment for OTA revisions. APK versionCode
+          # includes the APK segment and leaves room for the OTA counter.
+          version_code = (parts[0] * 1000000 + parts[1] * 10000 + parts[2]) * 100 + parts[3]
           if version_code <= 0 or version_code > 2100000000:
               raise SystemExit("Invalid Android versionCode derived from package.json")
 
