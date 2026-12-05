@@ -979,7 +979,7 @@ async function exportInventoryBackup(){
  const XLSX=await import("xlsx"),result=await api("export_inventory");
  if(!Array.isArray(result?.items))throw new Error("تعذر قراءة بيانات الأصناف من SQLite.");
  if(!result.items.length)throw new Error("لا توجد أصناف لتصديرها. لم يتم إنشاء ملف فارغ.");
- const labels={row_no:"رقم الصف",group_name:"المجموعة",barcode:"الباركود",item_no:"رقم الصنف",item_name:"اسم الصنف",unit:"الوحدة",quantity:"الكمية",cost:"تكلفة الوحدة",total_cost:"إجمالي التكلفة",sale_price:"سعر البيع",total_sale_price:"إجمالي سعر البيع",brand:"الماركة",negative_qty:"الكمية السالبة",qty_in:"الكميات الداخلة",qty_out:"الكميات الخارجة",discount_price:"سعر التخفيض",total_discount_price:"إجمالي سعر التخفيض",item_category:"الفئة",item_status:"الحالة"};
+ const labels={row_no:"رقم الصف",group_name:"المجموعة",barcode:"الباركود",item_no:"رقم الصنف",item_name:"اسم الصنف",unit:"الوحدة",quantity:"الكمية",cost:"تكلفة الوحدة",total_cost:"إجمالي التكلفة",sale_price:"سعر البيع",total_sale_price:"إجمالي سعر البيع",brand:"الماركة",negative_qty:"الكمية السالبة",qty_in:"الكميات الداخلة",qty_out:"الكميات الخارجة",discount_price:"سعر التخفيض",total_discount_price:"إجمالي سعر التخفيض",sale_price_new:"سعر البيع الجديد",discount_price_new:"سعر التخفيض الجديد",inventory_detail:"تفصيل الجرد",inventory_count:"الجرد",item_category:"الفئة",item_status:"الحالة"};
  const fields=Object.keys(labels),rows=result.items.map(item=>Object.fromEntries(fields.map(key=>[labels[key],item[key]??""])));
  const sheet=XLSX.utils.json_to_sheet(rows);sheet["!cols"]=fields.map(key=>({wch:Math.max(14,Math.min(32,labels[key].length+5))}));sheet["!rows"]=[{hpt:26}];sheet["!autofilter"]={ref:sheet["!ref"]};
  const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,sheet,"الأصناف");const name="Stock-Inventory-"+new Date().toISOString().slice(0,10)+".xlsx";
@@ -1118,6 +1118,19 @@ async function initSettings(){
   }catch(error){message.textContent=error.message||"تعذر تغيير كلمة المرور.";message.className="import-message error";}
   finally{button.disabled=false;button.textContent="حفظ كلمة المرور";}
  });
+ const inventoryToggle=$("inventory-feature-toggle"),pricingToggle=$("pricing-feature-toggle"),featureMessage=$("feature-settings-message");
+ try{
+  const saved=await api("get_feature_settings");
+  inventoryToggle.checked=!!saved.inventory_enabled;pricingToggle.checked=!!saved.pricing_enabled;
+ }catch(error){featureMessage.textContent=error.message||"تعذر قراءة إعدادات العرض.";featureMessage.className="import-message error";}
+ const saveFeatureSettings=async()=>{
+  inventoryToggle.disabled=true;pricingToggle.disabled=true;featureMessage.textContent="جارٍ حفظ الإعدادات...";featureMessage.className="import-message";
+  try{await api("set_feature_settings",{inventory_enabled:inventoryToggle.checked,pricing_enabled:pricingToggle.checked});featureMessage.textContent="تم حفظ إعدادات العرض.";featureMessage.className="import-message success";}
+  catch(error){featureMessage.textContent=error.message||"تعذر حفظ الإعدادات.";featureMessage.className="import-message error";}
+  finally{inventoryToggle.disabled=false;pricingToggle.disabled=false;}
+ };
+ inventoryToggle?.addEventListener("change",saveFeatureSettings);
+ pricingToggle?.addEventListener("change",saveFeatureSettings);
  $("export-excel-btn")?.addEventListener("click",async()=>{
   const btn=$("export-excel-btn"),status=$("export-message");
   btn.disabled=true;btn.textContent="جارٍ تجهيز الملف...";
@@ -1126,7 +1139,7 @@ async function initSettings(){
    const result=await api("export_inventory");
    if(!Array.isArray(result?.items))throw new Error("تعذر قراءة بيانات الأصناف من SQLite.");
    if(result.items.length===0)throw new Error("لا توجد أصناف لتصديرها. لم يتم إنشاء ملف فارغ.");
-   const labels={row_no:"رقم الصف",group_name:"المجموعة",barcode:"الباركود",item_no:"رقم الصنف",item_name:"اسم الصنف",unit:"الوحدة",quantity:"الكمية",cost:"تكلفة الوحدة",total_cost:"إجمالي التكلفة",sale_price:"سعر البيع",total_sale_price:"إجمالي سعر البيع",brand:"الماركة",negative_qty:"الكمية السالبة",qty_in:"الكميات الداخلة",qty_out:"الكميات الخارجة",discount_price:"سعر التخفيض",total_discount_price:"إجمالي سعر التخفيض",item_category:"الفئة",item_status:"الحالة"};
+   const labels={row_no:"رقم الصف",group_name:"المجموعة",barcode:"الباركود",item_no:"رقم الصنف",item_name:"اسم الصنف",unit:"الوحدة",quantity:"الكمية",cost:"تكلفة الوحدة",total_cost:"إجمالي التكلفة",sale_price:"سعر البيع",total_sale_price:"إجمالي سعر البيع",brand:"الماركة",negative_qty:"الكمية السالبة",qty_in:"الكميات الداخلة",qty_out:"الكميات الخارجة",discount_price:"سعر التخفيض",total_discount_price:"إجمالي سعر التخفيض",sale_price_new:"سعر البيع الجديد",discount_price_new:"سعر التخفيض الجديد",inventory_detail:"تفصيل الجرد",inventory_count:"الجرد",item_category:"الفئة",item_status:"الحالة"};
    const fields=Object.keys(labels);
    const rows=result.items.map(item=>Object.fromEntries(fields.map(key=>[labels[key],item[key]??""])));
    const sheet=XLSX.utils.json_to_sheet(rows);
