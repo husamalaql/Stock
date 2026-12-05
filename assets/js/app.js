@@ -793,10 +793,10 @@ async function initItem(){
         <form id="prices-form" class="item-prices-form">
           <div class="item-prices">
             <label class="item-price-field" for="sale-price"><span>سعر البيع</span>
-              <input id="sale-price" type="text" inputmode="decimal" value="${Number(item.sale_price||0)}" required autocomplete="off">
+              <input id="sale-price" type="text" inputmode="decimal" value="${Number(item.sale_price||0)}" placeholder="أدخل سعر البيع" required autocomplete="off">
             </label>
             <label class="item-price-field" for="discount-price"><span>سعر التخفيض</span>
-              <input id="discount-price" type="text" inputmode="decimal" value="${Number(item.discount_price||0)}" required autocomplete="off">
+              <input id="discount-price" type="text" inputmode="decimal" value="${Number(item.discount_price||0)}" placeholder="أدخل سعر التخفيض" required autocomplete="off">
             </label>
           </div>
           <button class="item-prices-save" type="submit" id="save-prices">حفظ</button>
