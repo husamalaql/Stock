@@ -1,7 +1,7 @@
 import seedData from "../../data/local-seed.json";
 const DB_NAME="stock_local",DB_VERSION=1;
-const COLUMNS=["id","row_no","group_name","barcode","item_no","item_name","unit","quantity","cost","total_cost","sale_price","total_sale_price","brand","negative_qty","qty_in","qty_out","discount_price","total_discount_price","sale_price_new","discount_price_new","inventory_detail","inventory_count","item_category","item_status"];
-const NUMERIC=new Set(["id","row_no","quantity","cost","total_cost","sale_price","total_sale_price","negative_qty","qty_in","qty_out","discount_price","total_discount_price","sale_price_new","discount_price_new","inventory_count"]);
+const COLUMNS=["id","row_no","group_name","barcode","item_no","item_name","unit","quantity","cost","total_cost","sale_price","total_sale_price","brand","negative_qty","qty_in","qty_out","discount_price","total_discount_price","inventory_detail","inventory_count","item_category","item_status"];
+const NUMERIC=new Set(["id","row_no","quantity","cost","total_cost","sale_price","total_sale_price","negative_qty","qty_in","qty_out","discount_price","total_discount_price","inventory_count"]);
 const DIMENSIONS=["item_category","group_name","brand","item_status"];
 let sqlite,db,initPromise,bcryptPromise;
 export const isNativeApp=!!(window.Capacitor?.isNativePlatform?.()||window.Capacitor?.getPlatform?.()==="android");
@@ -17,7 +17,7 @@ export async function initLocalStock(){
   await db.open();
   const schemaStatements=[
    "CREATE TABLE IF NOT EXISTS stock_items (id INTEGER PRIMARY KEY NOT NULL,row_no INTEGER,group_name TEXT,barcode TEXT,item_no TEXT,item_name TEXT,unit TEXT,quantity REAL,cost REAL,total_cost REAL,sale_price REAL,total_sale_price REAL,brand TEXT,negative_qty REAL,qty_in REAL,qty_out REAL,discount_price REAL,total_discount_price REAL,sale_price_new REAL DEFAULT 0,discount_price_new REAL DEFAULT 0,inventory_detail TEXT DEFAULT '',inventory_count REAL DEFAULT 0,item_category TEXT,item_status TEXT)",
-   "CREATE TABLE IF NOT EXISTS \"تخفيض\" (id INTEGER PRIMARY KEY NOT NULL,discount_new REAL NOT NULL DEFAULT 0,sale_price_new REAL NOT NULL DEFAULT 0,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+   "CREATE TABLE IF NOT EXISTS \"تخفيض\" (id INTEGER PRIMARY KEY NOT NULL,previous_sale_price REAL,previous_discount_price REAL,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
    "CREATE TABLE IF NOT EXISTS \"جرد\" (entry_id INTEGER PRIMARY KEY AUTOINCREMENT,id INTEGER NOT NULL,inventory REAL NOT NULL,time TEXT NOT NULL,date TEXT NOT NULL)",
    "CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY,value TEXT NOT NULL)",
    "CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY NOT NULL CHECK(id=1),password_hash TEXT,is_enabled INTEGER NOT NULL DEFAULT 1 CHECK(is_enabled IN (0,1)))",
@@ -27,14 +27,22 @@ export async function initLocalStock(){
   ];
   for(const statement of schemaStatements)await db.execute(statement);
   await ensureInventoryColumns();
+  await ensurePriceHistory();
   await migrateCompactSchema();
   return true;
  })().catch(e=>{db=null;throw e;}).finally(()=>{initPromise=null;});
  return initPromise;
 }
+async function ensurePriceHistory(){
+ const existing=new Set((await rows('PRAGMA table_info("تخفيض")')).map(x=>x.name));
+ if(!existing.has("previous_sale_price"))await db.execute('ALTER TABLE "تخفيض" ADD COLUMN previous_sale_price REAL');
+ if(!existing.has("previous_discount_price"))await db.execute('ALTER TABLE "تخفيض" ADD COLUMN previous_discount_price REAL');
+ await db.run('UPDATE "تخفيض" SET previous_sale_price=(SELECT sale_price FROM stock_items WHERE stock_items.id="تخفيض".id),previous_discount_price=(SELECT discount_price FROM stock_items WHERE stock_items.id="تخفيض".id) WHERE previous_sale_price IS NULL OR previous_discount_price IS NULL',[],false);
+ await db.run('INSERT OR IGNORE INTO "تخفيض"(id,previous_sale_price,previous_discount_price) SELECT id,sale_price,discount_price FROM stock_items',[],false);
+}
 async function ensureInventoryColumns(){
  const existing=new Set((await rows("PRAGMA table_info(stock_items)")).map(x=>x.name));
- const additions={sale_price_new:"REAL DEFAULT 0",discount_price_new:"REAL DEFAULT 0",inventory_detail:"TEXT DEFAULT ''",inventory_count:"REAL DEFAULT 0"};
+ const additions={inventory_detail:"TEXT DEFAULT ''",inventory_count:"REAL DEFAULT 0"};
  for(const [name,type] of Object.entries(additions))if(!existing.has(name))await db.execute("ALTER TABLE stock_items ADD COLUMN "+name+" "+type);
 }
 async function rows(sql,values=[]){const r=await db.query(sql,values);return r.values||[];}
@@ -56,7 +64,11 @@ async function writeInventory(items){
   await db.run("DELETE FROM \"جرد\"",[],false);
   await db.run("DELETE FROM \"تخفيض\"",[],false);
   await db.run("DELETE FROM stock_items",[],false);
-  for(let i=0;i<items.length;i+=150)await db.executeSet(items.slice(i,i+150).map((x,j)=>({statement:UPSERT,values:valuesOf(cleanItem(x,i+j))})),false);
+  for(let i=0;i<items.length;i+=150){
+   const batch=items.slice(i,i+150).map((x,j)=>cleanItem(x,i+j));
+   await db.executeSet(batch.map(x=>({statement:UPSERT,values:valuesOf(x)})),false);
+   await db.executeSet(batch.map(x=>({statement:'INSERT INTO "تخفيض"(id,previous_sale_price,previous_discount_price) VALUES(?,?,?)',values:[x.id,x.sale_price,x.discount_price]})),false);
+  }
   await db.commitTransaction();
  }catch(e){try{await db.rollbackTransaction();}catch(_){}throw e;}
  return items.length;
@@ -185,7 +197,7 @@ export async function localStockApi(action,payload={}){
   const q=String(payload.query||"").trim();if(!q)return {items:[]};const like="%"+q.replace(/[%_]/g,"\\$&")+"%";
   return {items:await rows("SELECT * FROM stock_items WHERE barcode LIKE ? ESCAPE '\\' OR item_no LIKE ? ESCAPE '\\' OR item_name LIKE ? ESCAPE '\\' OR brand LIKE ? ESCAPE '\\' OR item_category LIKE ? ESCAPE '\\' OR group_name LIKE ? ESCAPE '\\' ORDER BY row_no LIMIT 80",[like,like,like,like,like,like])};
  }
- if(action==="item"){const item=(await rows("SELECT * FROM stock_items WHERE id=? LIMIT 1",[Number(payload.id)]))[0];if(!item)throw new Error("الصنف غير موجود في قاعدة SQLite.");return {item};}
+ if(action==="item"){const item=(await rows('SELECT s.*,h.previous_sale_price,h.previous_discount_price FROM stock_items s LEFT JOIN "تخفيض" h ON h.id=s.id WHERE s.id=? LIMIT 1',[Number(payload.id)]))[0];if(!item)throw new Error("الصنف غير موجود في قاعدة SQLite.");return {item};}
  if(action==="save_inventory"){
   const id=Number(payload.id),amount=Number(payload.inventory);
   if(!Number.isInteger(id)||!Number.isFinite(amount)||amount===0)throw new Error("أدخل كمية جرد صحيحة لا تساوي صفرًا.");
@@ -208,8 +220,8 @@ export async function localStockApi(action,payload={}){
   const before=(await rows("SELECT id FROM stock_items WHERE id=? LIMIT 1",[id]))[0];if(!before)throw new Error("الصنف غير موجود.");
   await db.beginTransaction();
   try{
-   await run("UPDATE stock_items SET sale_price_new=?,discount_price_new=? WHERE id=?",[sp,dp,id],false);
-   await run("INSERT INTO \"تخفيض\"(id,discount_new,sale_price_new,updated_at) VALUES(?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(id) DO UPDATE SET discount_new=excluded.discount_new,sale_price_new=excluded.sale_price_new,updated_at=CURRENT_TIMESTAMP",[id,dp,sp],false);
+   await run('INSERT OR IGNORE INTO "تخفيض"(id,previous_sale_price,previous_discount_price) SELECT id,sale_price,discount_price FROM stock_items WHERE id=?',[id],false);
+   await run("UPDATE stock_items SET sale_price=?,discount_price=?,total_sale_price=?*quantity,total_discount_price=?*quantity WHERE id=?",[sp,dp,sp,dp,id],false);
    await db.commitTransaction();
   }catch(error){try{await db.rollbackTransaction();}catch(_){}throw error;}
   return {item:(await rows("SELECT * FROM stock_items WHERE id=? LIMIT 1",[id]))[0],message:"تم حفظ الأسعار الجديدة."};
