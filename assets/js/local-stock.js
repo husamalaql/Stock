@@ -1,7 +1,7 @@
 import seedData from "../../data/local-seed.json";
 const DB_NAME="stock_local",DB_VERSION=1;
-const COLUMNS=["id","row_no","group_name","barcode","item_no","item_name","unit","quantity","cost","total_cost","sale_price","total_sale_price","brand","negative_qty","qty_in","qty_out","discount_price","total_discount_price","item_category","item_status"];
-const NUMERIC=new Set(["id","row_no","quantity","cost","total_cost","sale_price","total_sale_price","negative_qty","qty_in","qty_out","discount_price","total_discount_price"]);
+const COLUMNS=["id","row_no","group_name","barcode","item_no","item_name","unit","quantity","cost","total_cost","sale_price","total_sale_price","brand","negative_qty","qty_in","qty_out","discount_price","total_discount_price","sale_price_new","discount_price_new","inventory_detail","inventory_count","item_category","item_status"];
+const NUMERIC=new Set(["id","row_no","quantity","cost","total_cost","sale_price","total_sale_price","negative_qty","qty_in","qty_out","discount_price","total_discount_price","sale_price_new","discount_price_new","inventory_count"]);
 const DIMENSIONS=["item_category","group_name","brand","item_status"];
 let sqlite,db,initPromise,bcryptPromise;
 export const isNativeApp=!!(window.Capacitor?.isNativePlatform?.()||window.Capacitor?.getPlatform?.()==="android");
@@ -16,23 +16,32 @@ export async function initLocalStock(){
   db=consistency.result&&connected?await sqlite.retrieveConnection(DB_NAME,false):await sqlite.createConnection(DB_NAME,false,"no-encryption",DB_VERSION,false);
   await db.open();
   const schemaStatements=[
-   "CREATE TABLE IF NOT EXISTS stock_items (id INTEGER PRIMARY KEY NOT NULL,row_no INTEGER,group_name TEXT,barcode TEXT,item_no TEXT,item_name TEXT,unit TEXT,quantity REAL,cost REAL,total_cost REAL,sale_price REAL,total_sale_price REAL,brand TEXT,negative_qty REAL,qty_in REAL,qty_out REAL,discount_price REAL,total_discount_price REAL,item_category TEXT,item_status TEXT)",
+   "CREATE TABLE IF NOT EXISTS stock_items (id INTEGER PRIMARY KEY NOT NULL,row_no INTEGER,group_name TEXT,barcode TEXT,item_no TEXT,item_name TEXT,unit TEXT,quantity REAL,cost REAL,total_cost REAL,sale_price REAL,total_sale_price REAL,brand TEXT,negative_qty REAL,qty_in REAL,qty_out REAL,discount_price REAL,total_discount_price REAL,sale_price_new REAL DEFAULT 0,discount_price_new REAL DEFAULT 0,inventory_detail TEXT DEFAULT '',inventory_count REAL DEFAULT 0,item_category TEXT,item_status TEXT)",
+   "CREATE TABLE IF NOT EXISTS \"تخفيض\" (id INTEGER PRIMARY KEY NOT NULL,discount_new REAL NOT NULL DEFAULT 0,sale_price_new REAL NOT NULL DEFAULT 0,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+   "CREATE TABLE IF NOT EXISTS \"جرد\" (entry_id INTEGER PRIMARY KEY AUTOINCREMENT,id INTEGER NOT NULL,inventory REAL NOT NULL,time TEXT NOT NULL,date TEXT NOT NULL)",
+   "CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY,value TEXT NOT NULL)",
    "CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY NOT NULL CHECK(id=1),password_hash TEXT,is_enabled INTEGER NOT NULL DEFAULT 1 CHECK(is_enabled IN (0,1)))",
    "CREATE INDEX IF NOT EXISTS idx_stock_barcode ON stock_items(barcode)",
    "CREATE INDEX IF NOT EXISTS idx_stock_item_no ON stock_items(item_no)",
    "CREATE INDEX IF NOT EXISTS idx_stock_item_name ON stock_items(item_name)"
   ];
   for(const statement of schemaStatements)await db.execute(statement);
+  await ensureInventoryColumns();
   await migrateCompactSchema();
   return true;
  })().catch(e=>{db=null;throw e;}).finally(()=>{initPromise=null;});
  return initPromise;
 }
+async function ensureInventoryColumns(){
+ const existing=new Set((await rows("PRAGMA table_info(stock_items)")).map(x=>x.name));
+ const additions={sale_price_new:"REAL DEFAULT 0",discount_price_new:"REAL DEFAULT 0",inventory_detail:"TEXT DEFAULT ''",inventory_count:"REAL DEFAULT 0"};
+ for(const [name,type] of Object.entries(additions))if(!existing.has(name))await db.execute("ALTER TABLE stock_items ADD COLUMN "+name+" "+type);
+}
 async function rows(sql,values=[]){const r=await db.query(sql,values);return r.values||[];}
 async function run(sql,values=[]){return db.run(sql,values);}
 function cleanItem(item,index=0){
  const x={};for(const k of COLUMNS){let v=item[k]??null;if(NUMERIC.has(k)&&v!==null&&v!=="")v=Number(v);x[k]=v;}
- if(!(Number(x.id)>0))x.id=index+1;x.row_no=Number(x.row_no)||index+1;
+ if(!(Number(x.id)>0))x.id=index+1;x.row_no=Number(x.row_no)||index+1;x.inventory_detail=String(x.inventory_detail??"");x.inventory_count=Number(x.inventory_count||0);x.sale_price_new=Number(x.sale_price_new||0);x.discount_price_new=Number(x.discount_price_new||0);
  x.quantity=Number(x.quantity||0);x.cost=Number(x.cost||0);x.sale_price=Number(x.sale_price||0);x.discount_price=Number(x.discount_price||0);
  x.total_cost=item.total_cost==null||item.total_cost===""?x.cost*x.quantity:Number(item.total_cost||0);
  x.total_sale_price=item.total_sale_price==null||item.total_sale_price===""?x.sale_price*x.quantity:Number(item.total_sale_price||0);
