@@ -581,14 +581,15 @@ function showToast(message,type="success"){
         state.startedAt=Date.now();state.timer=setTimeout(()=>{toast.classList.remove("visible");state.timer=null;},state.remaining);
       }
     };
-    toast.addEventListener("pointerenter",()=>pause("hover"));toast.addEventListener("pointerleave",()=>resume("hover"));
+    toast.addEventListener("pointerenter",event=>{if(event.pointerType!=="touch")pause("hover");});
+    toast.addEventListener("pointerleave",event=>{if(event.pointerType!=="touch")resume("hover");});
     toast.addEventListener("pointerdown",()=>pause("press"));
     ["pointerup","pointercancel"].forEach(name=>toast.addEventListener(name,()=>resume("press")));
     toast.addEventListener("focusin",()=>pause("focus"));toast.addEventListener("focusout",()=>resume("focus"));
   }
   const state=toast._toastState||{timer:null,remaining:3000,startedAt:0,reasons:new Set()};
   if(state.timer!==null)clearTimeout(state.timer);
-  state.timer=null;state.remaining=3000;state.startedAt=0;state.reasons.clear();toast._toastState=state;
+  state.timer=null;state.remaining=3000;state.startedAt=0;toast._toastState=state;
   const types={success:{icon:"✓"},warning:{icon:"!"},error:{icon:"×"},info:{icon:"i"}};
   const selected=types[type]?type:"success";
   toast.dataset.type=selected;toast.querySelector(".stock-toast-icon").textContent=types[selected].icon;
@@ -710,7 +711,8 @@ function initScanner(input,cameraButtonId="camera-btn"){
       stopWebScanner();
       showToast(error?.name==="NotAllowedError"||error?.name==="PermissionDeniedError"
         ?"إذن الكاميرا غير متاح. تحقّق من صلاحية الكاميرا للتطبيق."
-        :"تعذّر تشغيل الكاميرا. حاول مرة أخرى.");
+        :"تعذّر تشغيل الكاميرا. حاول مرة أخرى.",
+        error?.name==="NotAllowedError"||error?.name==="PermissionDeniedError"?"warning":"error");
     }
   });
   $("close-scanner")?.addEventListener("click",stopWebScanner);
