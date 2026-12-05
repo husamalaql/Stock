@@ -832,10 +832,10 @@ async function initItem(){
     <section class="item-details-panel">
      <h2>بيانات الصنف</h2>
      <div class="detail-grid item-detail-table">${fields.map(f=>detailCell(f[0],f[1],f[2])).join("")}
-      ${detailCell("سعر البيع الجديد",money(item.sale_price_new))}
-      ${detailCell("سعر التخفيض الجديد",money(item.discount_price_new))}
-      ${detailCell("تفصيل الجرد",detail)}
-      ${detailCell("إجمالي الجرد",number(item.inventory_count))}
+      ${features.pricing_enabled?detailCell("سعر البيع الجديد",money(item.sale_price_new)):""}
+      ${features.pricing_enabled?detailCell("سعر التخفيض الجديد",money(item.discount_price_new)):""}
+      ${features.inventory_enabled?detailCell("تفصيل الجرد",detail):""}
+      ${features.inventory_enabled?detailCell("إجمالي الجرد",number(item.inventory_count)):""}
      </div>
     </section>`;
    ["sale-price","discount-price"].forEach(fieldId=>{const field=$(fieldId);field?.addEventListener("focus",()=>field.select());field?.addEventListener("click",()=>field.select());});
