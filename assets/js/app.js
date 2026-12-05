@@ -1003,7 +1003,6 @@ async function initSettings(){
  setupPasswordPin(confirmInput,"confirm-password-entry");
  let storedPasswordless=false;
  const renderPasswordFields=()=>{
-  const settingPasswordFromPasswordless=storedPasswordless&&!passwordlessToggle.checked;
   if(newGroup)newGroup.hidden=passwordlessToggle.checked;
   if(confirmGroup)confirmGroup.hidden=passwordlessToggle.checked;
   if(newInput){newInput.required=!passwordlessToggle.checked;newInput.maxLength=4;}
@@ -1012,9 +1011,7 @@ async function initSettings(){
   if(passwordlessMessage){
    passwordlessMessage.textContent=passwordlessToggle.checked
     ?"سيتم الدخول مباشرةً دون طلب كلمة المرور."
-    :settingPasswordFromPasswordless
-     ?"أدخل كلمة مرور جديدة لتفعيل تسجيل الدخول بها."
-     :"";
+    :"";
    passwordlessMessage.className="import-message";
   }
  };
