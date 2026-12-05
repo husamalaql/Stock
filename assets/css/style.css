@@ -1825,3 +1825,34 @@ button:focus:not(:focus-visible),a:focus:not(:focus-visible),[role="button"]:foc
  .item-inventory-panel .inventory-summary span{font-size:11px!important}
  .item-inventory-panel .inventory-summary strong{font-size:15px!important}
 }
+
+
+/* Inventory history page: fixed item card with independently scrollable table. */
+body[data-page="inventory-details"]{height:100dvh;min-height:0;overflow:hidden;display:flex;flex-direction:column}
+body[data-page="inventory-details"] .inventory-history-page{
+ flex:1 1 auto;min-height:0;height:0;display:flex;flex-direction:column;gap:10px;overflow:hidden;
+ padding-top:10px;padding-bottom:10px;
+}
+body[data-page="inventory-details"] #inventory-history-content{
+ flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:10px;overflow:hidden;
+}
+.inventory-history-card{flex:0 0 auto;min-width:0}
+.inventory-history-card .result-card{margin:0;width:100%}
+.inventory-history-table-area{
+ flex:1 1 auto;min-height:0;min-width:0;width:100%;
+ overflow:hidden;background:transparent;border:0;border-radius:0;padding:0;
+}
+.inventory-history-scroll{
+ width:100%;height:100%;min-height:0;overflow:auto;
+ overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+}
+.inventory-history-table{width:max-content;min-width:100%;border-collapse:collapse;white-space:nowrap;font-size:12px}
+.inventory-history-table th,.inventory-history-table td{padding:11px 10px;text-align:center;border-bottom:1px solid #e9edf3}
+.inventory-history-table thead th{position:sticky;top:0;z-index:2;background:#f3f6fa;color:#42536c;font-weight:800}
+.inventory-history-table td{font-variant-numeric:tabular-nums;color:#17263d;background:#fff}
+.inventory-history-empty{text-align:center!important;padding:22px!important;color:#7a8798!important}
+@media(max-width:420px){
+ body[data-page="inventory-details"] .inventory-history-page{padding:8px 9px}
+ .inventory-history-table{font-size:11px}
+ .inventory-history-table th,.inventory-history-table td{padding:9px 8px}
+}
