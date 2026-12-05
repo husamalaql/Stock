@@ -2035,3 +2035,55 @@ body[data-page="inventory-details"] .inventory-history-card .result-bottom-row>.
   font-size:clamp(12px,3.5vw,17px)!important;
   white-space:nowrap!important;
 }
+
+
+/* Improve readability of inventory history table data. */
+body[data-page="inventory-details"] .inventory-history-table{
+  font-size:15px!important;
+  color:#17263d!important;
+}
+body[data-page="inventory-details"] .inventory-history-table thead th{
+  font-size:15px!important;
+  font-weight:900!important;
+  color:#24364d!important;
+  background:#eaf0f8!important;
+  padding-top:13px!important;
+  padding-bottom:13px!important;
+}
+body[data-page="inventory-details"] .inventory-history-table tbody td{
+  font-size:15px!important;
+  font-weight:600!important;
+  color:#17263d!important;
+  padding-top:13px!important;
+  padding-bottom:13px!important;
+  border-bottom:1px solid #d8e0e9!important;
+}
+body[data-page="inventory-details"] .inventory-history-table tbody td.inventory-remaining-deficit{
+  color:#8f1020!important;
+  font-size:16px!important;
+  font-weight:900!important;
+}
+body[data-page="inventory-details"] .inventory-history-table tbody td.inventory-remaining-surplus{
+  color:#075b35!important;
+  font-size:16px!important;
+  font-weight:900!important;
+}
+@media(max-width:420px){
+  body[data-page="inventory-details"] .inventory-history-table{
+    font-size:13px!important;
+  }
+  body[data-page="inventory-details"] .inventory-history-table thead th{
+    font-size:13px!important;
+    padding:11px 2px!important;
+  }
+  body[data-page="inventory-details"] .inventory-history-table tbody td{
+    font-size:14px!important;
+    font-weight:700!important;
+    padding:12px 2px!important;
+  }
+  body[data-page="inventory-details"] .inventory-history-table tbody td.inventory-remaining-deficit,
+  body[data-page="inventory-details"] .inventory-history-table tbody td.inventory-remaining-surplus{
+    font-size:15px!important;
+    font-weight:900!important;
+  }
+}
