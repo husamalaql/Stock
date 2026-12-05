@@ -733,6 +733,38 @@ async function ensurePageSession(){
   sessionStorage.setItem("stock_is_admin",state.is_admin?"1":"0");startSessionGuard();return true;
  }catch(e){console.warn("SQLite session check failed:",e);requireSession();return false;}
 }
+async function initInventoryDetails(){
+ setupLogout();
+ if(!await ensurePageSession())return;
+ const params=new URLSearchParams(location.search),id=params.get("id");
+ const host=$("inventory-history-content");
+ if(!id){host.innerHTML='<div class="empty-state">لم يتم تحديد الصنف المطلوب.</div>';return;}
+ try{
+  const {item,entries}=await api("inventory_history",{id});
+  $("inventory-history-title").textContent=item.item_name||"تفاصيل الجرد";
+  const bookQty=Number(item.quantity||0)+Number(item.negative_qty||0);
+  let cumulative=0;
+  const rowsHtml=(entries||[]).map(entry=>{
+   cumulative+=Number(entry.inventory||0);
+   const remaining=bookQty-cumulative;
+   return '<tr><td>'+number(item.quantity)+'</td><td>'+number(entry.inventory)+'</td><td>'+number(remaining)+'</td><td>'+escapeHtml(entry.time||"—")+'</td><td>'+escapeHtml(entry.date||"—")+'</td></tr>';
+  }).join("");
+  host.innerHTML=`
+   <section class="inventory-history-identity">
+    <h1>${escapeHtml(item.item_name||"—")}</h1>
+    <div><span>الباركود</span><strong>${escapeHtml(item.barcode||"—")}</strong></div>
+   </section>
+   <section class="inventory-history-panel">
+    <div class="table-scroll">
+     <table class="inventory-history-table">
+      <thead><tr><th>الكمية</th><th>الجرد</th><th>المتبقي</th><th>الوقت</th><th>التاريخ</th></tr></thead>
+      <tbody>${rowsHtml||'<tr><td colspan="5" class="inventory-history-empty">لا توجد حركات جرد مسجلة.</td></tr>'}</tbody>
+     </table>
+    </div>
+   </section>`;
+ }catch(error){host.innerHTML='<div class="loading-card">'+escapeHtml(error.message||"تعذر تحميل تفاصيل الجرد.")+'</div>';}
+}
+
 async function initItems(){
   // Keep the list's scroll position under our control when opening item details.
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
@@ -827,16 +859,15 @@ async function initItem(){
    ["إجمالي سعر التخفيض",money(item.total_discount_price)],["ترتيب الصف",item.row_no,true]
   ];
   const render=()=>{
-   const detail=String(item.inventory_detail||"").split(",").filter(Boolean).join("، ")||"—";
    itemContent.innerHTML=`
     <section class="item-product-heading"><h1>${escapeHtml(item.item_name||"—")}</h1></section>
     <section class="item-inventory-panel ${features.inventory_enabled?"":"hidden"}">
      <div class="inventory-summary">
-      <div><span>الكمية الدفترية</span><strong>${number(item.quantity)}</strong></div>
-      <div><span>الجرد المدخل سابقاً</span><strong>${number(item.inventory_count)}</strong></div>
-      <div><span>عجز الجرد</span><strong>${number(Number(item.quantity||0)+Number(item.negative_qty||0)-Number(item.inventory_count||0))}</strong></div>
-      <div><span>تفصيل الجرد</span><strong>${escapeHtml(detail)}</strong></div>
+      <div><span>المدخل</span><strong>${number(item.inventory_count)}</strong></div>
+      <div><span>العجز</span><strong>${number(Number(item.quantity||0)+Number(item.negative_qty||0)-Number(item.inventory_count||0))}</strong></div>
+      <div><span>الكمية</span><strong>${number(item.quantity)}</strong></div>
      </div>
+     <a class="inventory-details-link" href="inventory-details.html?id=${encodeURIComponent(item.id)}">تفصيل الجرد</a>
      <form id="inventory-form" class="inventory-form">
       <div class="inventory-stepper">
        <button type="button" class="inventory-step inventory-plus" id="inventory-plus" aria-label="زيادة الجرد">+</button>
@@ -860,7 +891,7 @@ async function initItem(){
      <div class="detail-grid item-detail-table">${fields.map(f=>detailCell(f[0],f[1],f[2])).join("")}
       ${features.pricing_enabled&&Number(item.sale_price)!==Number(item.previous_sale_price)?detailCell("سعر البيع السابق",money(item.previous_sale_price)):""}
       ${features.pricing_enabled&&Number(item.discount_price)!==Number(item.previous_discount_price)?detailCell("سعر التخفيض السابق",money(item.previous_discount_price)):""}
-      ${features.inventory_enabled?detailCell("عجز الجرد",number(Number(item.quantity||0)+Number(item.negative_qty||0)-Number(item.inventory_count||0)))+detailCell("تفصيل الجرد",detail):""}
+      ${features.inventory_enabled?detailCell("عجز الجرد",number(Number(item.quantity||0)+Number(item.negative_qty||0)-Number(item.inventory_count||0))):""}
       ${features.inventory_enabled?detailCell("الجرد",number(item.inventory_count)):""}
      </div>
     </section>`;
@@ -1238,6 +1269,10 @@ if(isNativeApp){
         location.replace(target);
         return;
       }
+      if(page==="inventory-details"){
+        location.replace("item.html?id="+encodeURIComponent(new URLSearchParams(location.search).get("id")||""));
+        return;
+      }
       if(page==="items"||page==="settings"||page==="import"){
         location.replace(page==="import"?"settings.html":"dashboard.html");
         return;
@@ -1257,3 +1292,4 @@ if(page==="settings")initSettings();
 if(page==="import")initImport();
 if(page==="item")initItem();
 if(page==="items")initItems();
+if(page==="inventory-details")initInventoryDetails();
