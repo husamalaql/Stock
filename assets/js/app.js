@@ -343,11 +343,11 @@ async function exportDashboardPdf(){
   const dimensions=selectedDimensions.concat(selectedFilters.map(f=>f.dimension).filter(k=>!selectedDimensions.includes(k)));
   const [summary,analysis]=await Promise.all([api("summary"),api("analysis",{dimensions,filters:selectedFilters})]);
   const s=summary.summary.overall;
-  const entries=[["عدد الأصناف",number(s.items)],["إجمالي الكمية",number(s.quantity)],["إجمالي التكلفة",pdfMoney(s.total_cost)],["قيمة البيع",pdfMoney(s.total_sale_price)],["قيمة التخفيض",pdfMoney(s.total_discount_price)],["الكميات الداخلة",number(s.qty_in)],["الكميات الخارجة",number(s.qty_out)],["الكمية السالبة",number(s.negative_qty)]];
+  const entries=[["عدد الأصناف",number(s.items)],["إجمالي الكمية",number(s.quantity)],["إجمالي الجرد",number(s.inventory_count)],["إجمالي التكلفة",pdfMoney(s.total_cost)],["قيمة البيع",pdfMoney(s.total_sale_price)],["قيمة التخفيض",pdfMoney(s.total_discount_price)],["قيمة البيع الجديدة",pdfMoney(s.total_sale_price_new)],["قيمة التخفيض الجديدة",pdfMoney(s.total_discount_price_new)],["الكميات الداخلة",number(s.qty_in)],["الكميات الخارجة",number(s.qty_out)],["الكمية السالبة",number(s.negative_qty)]];
   const summaryHtml='<h2 class="pdf-section-title">أولاً: تقرير الجرد العام</h2>'+pdfSummaryCards(entries);
   const groupCards=analysis.nodes.map(n=>{
-   const metrics=[["عدد الأصناف",number(n.items)],["إجمالي الكمية",number(n.quantity)],["الكميات الداخلة",number(n.qty_in)],["الكميات الخارجة",number(n.qty_out)],["الكمية السالبة",number(n.negative_qty)],["إجمالي التكلفة",pdfMoney(n.total_cost)],["قيمة البيع",pdfMoney(n.total_sale_price)],["قيمة التخفيض",pdfMoney(n.total_discount_price)]];
-   const table=pdfTable(metrics.map(([label])=>label),[metrics.map(([,value])=>value)],true,{weights:[1,1,1,1,1,1,1,1]}).replace("pdf-wide-table","pdf-wide-table pdf-analysis-table");
+   const metrics=[["عدد الأصناف",number(n.items)],["إجمالي الكمية",number(n.quantity)],["إجمالي الجرد",number(n.inventory_count)],["الكميات الداخلة",number(n.qty_in)],["الكميات الخارجة",number(n.qty_out)],["الكمية السالبة",number(n.negative_qty)],["إجمالي التكلفة",pdfMoney(n.total_cost)],["قيمة البيع",pdfMoney(n.total_sale_price)],["قيمة التخفيض",pdfMoney(n.total_discount_price)],["قيمة البيع الجديدة",pdfMoney(n.total_sale_price_new)],["قيمة التخفيض الجديدة",pdfMoney(n.total_discount_price_new)]];
+   const table=pdfTable(metrics.map(([label])=>label),[metrics.map(([,value])=>value)],true,{weights:metrics.map(()=>1)}).replace("pdf-wide-table","pdf-wide-table pdf-analysis-table");
    return '<section class="pdf-analysis-group"><h3>'+escapeHtml(n.name||"بدون تصنيف")+'</h3>'+table+'</section>';
   }).join("");
   const analysisHtml='<hr class="pdf-divider"><h2 class="pdf-section-title">ثانياً: تقرير الفرز والتصفية</h2>'+groupCards;
@@ -546,6 +546,8 @@ async function initDashboard(){
    statCard("إجمالي الجرد",number(s.inventory_count),"مجموع كميات الجرد المسجلة","inventory"),
    statCard("إجمالي التكلفة",pdfMoney(s.total_cost),"قيمة المخزون بالتكلفة","cost"),
    statCard("إجمالي قيمة البيع",pdfMoney(s.total_sale_price),"قيمة المخزون بسعر البيع","sales"),
+   statCard("قيمة البيع الجديدة",pdfMoney(s.total_sale_price_new),"إجمالي البيع بالسعر الجديد","sales"),
+   statCard("قيمة التخفيض الجديدة",pdfMoney(s.total_discount_price_new),"إجمالي التخفيض بالسعر الجديد","discount"),
    statCard("إجمالي قيمة التخفيض",pdfMoney(s.total_discount_price),"قيمة المخزون بسعر التخفيض","discount"),
    statCard("إجمالي الكميات الداخلة",number(s.qty_in),"مجموع حركة الإدخال","in"),
    statCard("إجمالي الكميات الخارجة",number(s.qty_out),"مجموع حركة الإخراج","out"),
