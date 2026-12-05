@@ -198,6 +198,14 @@ export async function localStockApi(action,payload={}){
   return {items:await rows("SELECT * FROM stock_items WHERE barcode LIKE ? ESCAPE '\\' OR item_no LIKE ? ESCAPE '\\' OR item_name LIKE ? ESCAPE '\\' OR brand LIKE ? ESCAPE '\\' OR item_category LIKE ? ESCAPE '\\' OR group_name LIKE ? ESCAPE '\\' ORDER BY row_no LIMIT 80",[like,like,like,like,like,like])};
  }
  if(action==="item"){const item=(await rows('SELECT s.*,h.previous_sale_price,h.previous_discount_price FROM stock_items s LEFT JOIN "تخفيض" h ON h.id=s.id WHERE s.id=? LIMIT 1',[Number(payload.id)]))[0];if(!item)throw new Error("الصنف غير موجود في قاعدة SQLite.");return {item};}
+ if(action==="inventory_history"){
+  const id=Number(payload.id);
+  if(!Number.isInteger(id))throw new Error("معرف الصنف غير صالح.");
+  const item=(await rows("SELECT * FROM stock_items WHERE id=? LIMIT 1",[id]))[0];
+  if(!item)throw new Error("الصنف غير موجود.");
+  const entries=await rows("SELECT entry_id,inventory,time,date FROM \"جرد\" WHERE id=? ORDER BY entry_id",[id]);
+  return {item,entries};
+ }
  if(action==="save_inventory"){
   const id=Number(payload.id),amount=Number(payload.inventory);
   if(!Number.isInteger(id)||!Number.isFinite(amount)||amount===0)throw new Error("أدخل كمية جرد صحيحة لا تساوي صفرًا.");
