@@ -448,7 +448,7 @@ function clearAnalysisPreferences(){
 const initialAnalysisPreferences=readAnalysisPreferences();
 let selectedDimensions=initialAnalysisPreferences.dimensions,selectedFilters=initialAnalysisPreferences.filters;
 function metricTiles(m){
- const values=[["عدد الأصناف",number(m.items)],["إجمالي الكمية",number(m.quantity)],["إجمالي الجرد",number(m.inventory_count)],["الكميات الداخلة",number(m.qty_in)],["الكميات الخارجة",number(m.qty_out)],["الكمية السالبة",number(m.negative_qty)],["إجمالي الجرد",number(m.inventory_count)],["إجمالي التكلفة",money(m.total_cost)],["قيمة البيع",money(m.total_sale_price)],["قيمة التخفيض",money(m.total_discount_price)]];
+ const values=[["عدد الأصناف",number(m.items)],["إجمالي الكمية",number(m.quantity)],["إجمالي الجرد",number(m.inventory_count)],["الكميات الداخلة",number(m.qty_in)],["الكميات الخارجة",number(m.qty_out)],["الكمية السالبة",number(m.negative_qty)],["إجمالي التكلفة",money(m.total_cost)],["قيمة البيع",money(m.total_sale_price)],["قيمة التخفيض",money(m.total_discount_price)],["قيمة البيع الجديدة",money(m.total_sale_price_new)],["قيمة التخفيض الجديدة",money(m.total_discount_price_new)]];
  return '<div class="analysis-metrics">'+values.map(v=>'<div><span>'+v[0]+'</span><strong>'+v[1]+'</strong></div>').join("")+'</div>';
 }
 function renderAnalysisNode(node){
