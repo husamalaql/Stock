@@ -53,6 +53,8 @@ function valuesOf(item){return COLUMNS.map(k=>item[k]??null);}
 async function writeInventory(items){
  await db.beginTransaction();
  try{
+  await db.run("DELETE FROM \"جرد\"",[],false);
+  await db.run("DELETE FROM \"تخفيض\"",[],false);
   await db.run("DELETE FROM stock_items",[],false);
   for(let i=0;i<items.length;i+=150)await db.executeSet(items.slice(i,i+150).map((x,j)=>({statement:UPSERT,values:valuesOf(cleanItem(x,i+j))})),false);
   await db.commitTransaction();
@@ -159,6 +161,17 @@ export async function localStockApi(action,payload={}){
  }
  if(action==="import_inventory"){const r=await replaceLocalInventory(payload.rows||[]);return {result:{imported_count:r.count}};}
  if(action==="export_inventory")return {items:await allItems()};
+ if(action==="get_feature_settings"){
+  const saved=await rows("SELECT key,value FROM app_settings WHERE key IN ('inventory_enabled','pricing_enabled')");
+  const map=Object.fromEntries(saved.map(x=>[x.key,x.value]));
+  return {inventory_enabled:map.inventory_enabled!=="0",pricing_enabled:map.pricing_enabled!=="0"};
+ }
+ if(action==="set_feature_settings"){
+  const inv=payload.inventory_enabled===true?"1":"0",price=payload.pricing_enabled===true?"1":"0";
+  await run("INSERT INTO app_settings(key,value) VALUES('inventory_enabled',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",[inv]);
+  await run("INSERT INTO app_settings(key,value) VALUES('pricing_enabled',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",[price]);
+  return {inventory_enabled:inv==="1",pricing_enabled:price==="1"};
+ }
  if(action==="change_password"){
   const next=String(payload.newPassword??"");
   if(!/^[0-9]{1,4}$/.test(next))throw new Error("يجب أن تكون كلمة المرور رقمًا من 1 إلى 4 أرقام.");
@@ -173,12 +186,33 @@ export async function localStockApi(action,payload={}){
   return {items:await rows("SELECT * FROM stock_items WHERE barcode LIKE ? ESCAPE '\\' OR item_no LIKE ? ESCAPE '\\' OR item_name LIKE ? ESCAPE '\\' OR brand LIKE ? ESCAPE '\\' OR item_category LIKE ? ESCAPE '\\' OR group_name LIKE ? ESCAPE '\\' ORDER BY row_no LIMIT 80",[like,like,like,like,like,like])};
  }
  if(action==="item"){const item=(await rows("SELECT * FROM stock_items WHERE id=? LIMIT 1",[Number(payload.id)]))[0];if(!item)throw new Error("الصنف غير موجود في قاعدة SQLite.");return {item};}
+ if(action==="save_inventory"){
+  const id=Number(payload.id),amount=Number(payload.inventory);
+  if(!Number.isInteger(id)||!Number.isFinite(amount)||amount===0)throw new Error("أدخل كمية جرد صحيحة لا تساوي صفرًا.");
+  const item=(await rows("SELECT id FROM stock_items WHERE id=? LIMIT 1",[id]))[0];if(!item)throw new Error("الصنف غير موجود.");
+  const now=new Date(),time=now.toLocaleTimeString("en-GB",{hour12:false}),date=now.toISOString().slice(0,10);
+  await db.beginTransaction();
+  try{
+   await run("INSERT INTO \"جرد\"(id,inventory,time,date) VALUES(?,?,?,?)",[id,amount,time,date],false);
+   const history=await rows("SELECT inventory FROM \"جرد\" WHERE id=? ORDER BY entry_id",[id]);
+   const detail=history.map(x=>Number(x.inventory)).join(",");
+   const total=history.reduce((sum,x)=>sum+Number(x.inventory||0),0);
+   await run("UPDATE stock_items SET inventory_detail=?,inventory_count=? WHERE id=?",[detail,total,id],false);
+   await db.commitTransaction();
+  }catch(error){try{await db.rollbackTransaction();}catch(_){}throw error;}
+  return {item:(await rows("SELECT * FROM stock_items WHERE id=? LIMIT 1",[id]))[0],message:"تم حفظ حركة الجرد."};
+ }
  if(action==="update_prices"){
   const id=Number(payload.id),sp=Number(payload.sale_price),dp=Number(payload.discount_price);
   if(!Number.isInteger(id)||!Number.isFinite(sp)||sp<0||!Number.isFinite(dp)||dp<0)throw new Error("تحقق من السعرين.");
-  const before=(await rows("SELECT quantity FROM stock_items WHERE id=? LIMIT 1",[id]))[0];if(!before)throw new Error("الصنف غير موجود.");
-  const q=Number(before.quantity||0);await run("UPDATE stock_items SET sale_price=?,discount_price=?,total_sale_price=?,total_discount_price=? WHERE id=?",[sp,dp,sp*q,dp*q,id]);
-  return {item:(await rows("SELECT * FROM stock_items WHERE id=? LIMIT 1",[id]))[0],message:"تم حفظ الأسعار في SQLite."};
+  const before=(await rows("SELECT id FROM stock_items WHERE id=? LIMIT 1",[id]))[0];if(!before)throw new Error("الصنف غير موجود.");
+  await db.beginTransaction();
+  try{
+   await run("UPDATE stock_items SET sale_price_new=?,discount_price_new=? WHERE id=?",[sp,dp,id],false);
+   await run("INSERT INTO \"تخفيض\"(id,discount_new,sale_price_new,updated_at) VALUES(?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(id) DO UPDATE SET discount_new=excluded.discount_new,sale_price_new=excluded.sale_price_new,updated_at=CURRENT_TIMESTAMP",[id,dp,sp],false);
+   await db.commitTransaction();
+  }catch(error){try{await db.rollbackTransaction();}catch(_){}throw error;}
+  return {item:(await rows("SELECT * FROM stock_items WHERE id=? LIMIT 1",[id]))[0],message:"تم حفظ الأسعار الجديدة."};
  }
  const inventory=await allItems();
  if(action==="summary")return {summary:{overall:sumItems(inventory)},count:inventory.length};
