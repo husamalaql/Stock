@@ -2009,3 +2009,29 @@ body[data-page="inventory-details"] .inventory-history-table td.inventory-remain
  body[data-page="inventory-details"] .inventory-history-card .result-top-row .result-data-cell strong,
  body[data-page="inventory-details"] .inventory-history-card .result-bottom-row>.result-data-cell strong{font-size:14px!important}
 }
+
+
+/* Inventory details: keep all four product metrics on one horizontal row. */
+body[data-page="inventory-details"] .inventory-history-card .result-bottom-row,
+body[data-page="inventory-details"] .inventory-history-card .result-bottom-row.cols-4{
+  display:grid!important;
+  grid-template-columns:repeat(4,minmax(0,1fr))!important;
+  grid-auto-flow:row!important;
+  width:100%!important;
+  direction:rtl!important;
+}
+body[data-page="inventory-details"] .inventory-history-card .result-bottom-row>.result-data-cell{
+  min-width:0!important;
+  width:auto!important;
+  grid-column:auto!important;
+  white-space:nowrap!important;
+  overflow:hidden!important;
+}
+body[data-page="inventory-details"] .inventory-history-card .result-bottom-row>.result-data-cell span{
+  font-size:clamp(9px,2.5vw,12px)!important;
+  white-space:nowrap!important;
+}
+body[data-page="inventory-details"] .inventory-history-card .result-bottom-row>.result-data-cell strong{
+  font-size:clamp(12px,3.5vw,17px)!important;
+  white-space:nowrap!important;
+}
