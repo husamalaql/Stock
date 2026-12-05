@@ -64,7 +64,7 @@ jobs:
           const fs = require('fs');
           const packageVersion = require('./package.json').version;
           const baseParts = packageVersion.split('.').slice(0, 3);
-          if (baseParts.length !== 3 || baseParts.some(part => !/^\\d+$/.test(part))) {
+          if (baseParts.length !== 3 || baseParts.some(part => !/^[0-9]+$/.test(part))) {
             throw new Error('package.json must use MAJOR.MINOR.APK with an optional .0 suffix');
           }
           const base = baseParts.join('.');
