@@ -736,13 +736,13 @@ async function ensurePageSession(){
 async function initInventoryDetails(){
  setupLogout();
  if(!await ensurePageSession())return;
+ await loadFeatureSettings();
  const params=new URLSearchParams(location.search),id=params.get("id");
  const host=$("inventory-history-content");
  if(!id){host.innerHTML='<div class="empty-state">لم يتم تحديد الصنف المطلوب.</div>';return;}
  try{
   const {item,entries}=await api("inventory_history",{id});
   const back=$("inventory-history-back");if(back)back.href="item.html?id="+encodeURIComponent(id);
-  $("inventory-history-title").textContent=item.item_name||"تفاصيل الجرد";
   const bookQty=Number(item.quantity||0)+Number(item.negative_qty||0);
   let cumulative=0;
   const rowsHtml=(entries||[]).map(entry=>{
@@ -751,12 +751,11 @@ async function initInventoryDetails(){
    return '<tr><td>'+number(item.quantity)+'</td><td>'+number(entry.inventory)+'</td><td>'+number(remaining)+'</td><td>'+escapeHtml(entry.time||"—")+'</td><td>'+escapeHtml(entry.date||"—")+'</td></tr>';
   }).join("");
   host.innerHTML=`
-   <section class="inventory-history-identity">
-    <h1>${escapeHtml(item.item_name||"—")}</h1>
-    <div><span>الباركود</span><strong>${escapeHtml(item.barcode||"—")}</strong></div>
+   <section class="inventory-history-card" aria-label="بطاقة الصنف">
+    ${renderCard(item)}
    </section>
-   <section class="inventory-history-panel">
-    <div class="table-scroll">
+   <section class="inventory-history-table-area" aria-label="سجل حركات الجرد">
+    <div class="inventory-history-scroll">
      <table class="inventory-history-table">
       <thead><tr><th>الكمية</th><th>الجرد</th><th>المتبقي</th><th>الوقت</th><th>التاريخ</th></tr></thead>
       <tbody>${rowsHtml||'<tr><td colspan="5" class="inventory-history-empty">لا توجد حركات جرد مسجلة.</td></tr>'}</tbody>
