@@ -190,7 +190,7 @@ export async function localStockApi(action,payload={}){
   const id=Number(payload.id),amount=Number(payload.inventory);
   if(!Number.isInteger(id)||!Number.isFinite(amount)||amount===0)throw new Error("أدخل كمية جرد صحيحة لا تساوي صفرًا.");
   const item=(await rows("SELECT id FROM stock_items WHERE id=? LIMIT 1",[id]))[0];if(!item)throw new Error("الصنف غير موجود.");
-  const now=new Date(),time=now.toLocaleTimeString("en-GB",{hour12:false}),date=now.toISOString().slice(0,10);
+  const now=new Date(),time=now.toLocaleTimeString("en-GB",{hour12:false}),date=[now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-");
   await db.beginTransaction();
   try{
    await run("INSERT INTO \"جرد\"(id,inventory,time,date) VALUES(?,?,?,?)",[id,amount,time,date],false);
