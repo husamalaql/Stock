@@ -772,7 +772,7 @@ async function initItem(){
  const params=new URLSearchParams(location.search),backLink=document.querySelector(".item-topbar .icon-back");
  if(params.get("from")==="items"){
   const savedReturn=sessionStorage.getItem("stock_items_return_url");
-  if(savedReturn&&/(^|\\/)items\\.html(?:\\?|$)/.test(savedReturn)){if(backLink)backLink.href=savedReturn;sessionStorage.setItem("stock_item_back_target",savedReturn);}
+  if(savedReturn&&/(^|\/)items\.html(?:\?|$)/.test(savedReturn)){if(backLink)backLink.href=savedReturn;sessionStorage.setItem("stock_item_back_target",savedReturn);}
  }
  if(!await ensurePageSession())return;
  const searchInput=$("item-search-input"),searchStatus=$("item-search-status"),searchResults=$("item-search-results"),itemContent=$("item-content");
