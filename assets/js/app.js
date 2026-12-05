@@ -832,21 +832,49 @@ async function initInventoryDetails(){
  const params=new URLSearchParams(location.search),id=params.get("id");
  const host=$("inventory-history-content");
  if(!id){host.innerHTML='<div class="empty-state">لم يتم تحديد الصنف المطلوب.</div>';return;}
- try{
-  const {item,entries}=await api("inventory_history",{id});
-  $("inventory-history-pdf-btn")?.addEventListener("click",()=>exportInventoryDetailsPdf(item,entries||[]));
-  const back=$("inventory-history-back");if(back)back.href="item.html?id="+encodeURIComponent(id);
-  const bookQty=Number(item.quantity||0)+Number(item.negative_qty||0);
+ let activeItem=null,activeEntries=[];
+ const pdfButton=$("inventory-history-pdf-btn");
+ pdfButton?.addEventListener("click",()=>exportInventoryDetailsPdf(activeItem,activeEntries));
+ const back=$("inventory-history-back");if(back)back.href="item.html?id="+encodeURIComponent(id);
+ const closeEntryMenu=()=>{
+  document.querySelector(".inventory-entry-menu")?.remove();
+ };
+ const showEntryMenu=(row,x,y,entryId)=>{
+  closeEntryMenu();
+  const menu=document.createElement("div");menu.className="inventory-entry-menu";menu.setAttribute("role","menu");
+  const remove=document.createElement("button");remove.type="button";remove.className="inventory-entry-delete";remove.textContent="حذف";remove.setAttribute("role","menuitem");
+  remove.addEventListener("click",async()=>{
+   closeEntryMenu();
+   const confirmed=await showStockChoice("تنبيه: سيتم حذف حركة الجرد المحددة نهائيًا. البيانات المحذوفة لا يمكن استعادتها. هل تريد المتابعة؟","حذف","إلغاء","warning");
+   if(!confirmed)return;
+   remove.disabled=true;
+   try{
+    await api("delete_inventory_entry",{id,entryId});
+    const refreshed=await api("inventory_history",{id});
+    activeItem=refreshed.item;activeEntries=refreshed.entries||[];
+    renderHistory();
+    showToast("تم حذف حركة الجرد وإعادة احتساب الإجمالي.","success");
+   }catch(error){showToast(error.message||"تعذر حذف حركة الجرد.","error");}
+  });
+  menu.append(remove);document.body.append(menu);
+  const left=Math.max(8,Math.min(x,window.innerWidth-menu.offsetWidth-8));
+  const top=Math.max(8,Math.min(y,window.innerHeight-menu.offsetHeight-8));
+  menu.style.left=left+"px";menu.style.top=top+"px";
+  menu.addEventListener("pointerdown",event=>event.stopPropagation());
+  menu.addEventListener("click",event=>event.stopPropagation());
+ };
+ const renderHistory=()=>{
+  const bookQty=Number(activeItem.quantity||0)+Number(activeItem.negative_qty||0);
   let cumulative=0;
-  const rowsHtml=(entries||[]).map(entry=>{
+  const rowsHtml=activeEntries.map(entry=>{
    cumulative+=Number(entry.inventory||0);
    const remaining=cumulative-bookQty;
    const remainingClass=remaining<0?"inventory-remaining-deficit":remaining>0?"inventory-remaining-surplus":"inventory-remaining-balanced";
-   return '<tr><td>'+number(item.quantity)+'</td><td>'+number(entry.inventory)+'</td><td class="'+remainingClass+'">'+number(remaining)+'</td><td>'+escapeHtml(entry.time||"—")+'</td><td>'+escapeHtml(entry.date||"—")+'</td></tr>';
+   return '<tr data-entry-id="'+Number(entry.entry_id)+'" tabindex="0"><td>'+number(activeItem.quantity)+'</td><td>'+number(entry.inventory)+'</td><td class="'+remainingClass+'">'+number(remaining)+'</td><td>'+escapeHtml(entry.time||"—")+'</td><td>'+escapeHtml(entry.date||"—")+'</td></tr>';
   }).reverse().join("");
   host.innerHTML=`
    <section class="inventory-history-card results-grid" aria-label="بطاقة الصنف">
-    ${renderCard(item)}
+    ${renderCard(activeItem)}
    </section>
    <section class="inventory-history-table-area" aria-label="سجل حركات الجرد">
     <div class="inventory-history-scroll">
@@ -856,6 +884,29 @@ async function initInventoryDetails(){
      </table>
     </div>
    </section>`;
+  host.querySelectorAll(".inventory-history-table tbody tr[data-entry-id]").forEach(row=>{
+   let timer=null,startX=0,startY=0,longPressed=false;
+   const cancel=()=>{if(timer!==null)clearTimeout(timer);timer=null;};
+   row.addEventListener("pointerdown",event=>{
+    if(event.pointerType==="mouse"&&event.button!==0)return;
+    cancel();longPressed=false;startX=event.clientX;startY=event.clientY;
+    const entryId=Number(row.dataset.entryId);
+    timer=setTimeout(()=>{longPressed=true;row.classList.add("is-long-pressed");showEntryMenu(row,startX,startY,entryId);},550);
+   });
+   row.addEventListener("pointermove",event=>{
+    if(Math.abs(event.clientX-startX)>12||Math.abs(event.clientY-startY)>12)cancel();
+   });
+   ["pointerup","pointercancel","pointerleave"].forEach(name=>row.addEventListener(name,cancel));
+   row.addEventListener("contextmenu",event=>event.preventDefault());
+   row.addEventListener("click",event=>{if(longPressed){event.preventDefault();event.stopPropagation();longPressed=false;row.classList.remove("is-long-pressed");}});
+  });
+ };
+ try{
+  const result=await api("inventory_history",{id});
+  activeItem=result.item;activeEntries=result.entries||[];
+  renderHistory();
+  document.addEventListener("pointerdown",event=>{if(!event.target.closest(".inventory-entry-menu"))closeEntryMenu();});
+  document.addEventListener("keydown",event=>{if(event.key==="Escape")closeEntryMenu();});
  }catch(error){host.innerHTML='<div class="loading-card">'+escapeHtml(error.message||"تعذر تحميل تفاصيل الجرد.")+'</div>';}
 }
 
