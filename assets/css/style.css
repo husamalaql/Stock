@@ -1856,3 +1856,39 @@ body[data-page="inventory-details"] #inventory-history-content{
  .inventory-history-table{font-size:11px}
  .inventory-history-table th,.inventory-history-table td{padding:9px 8px}
 }
+
+
+/* Inventory details reuse the exact search-card presentation. */
+.inventory-history-card.results-grid{display:block!important;width:100%;margin:0}
+.inventory-history-card.results-grid .result-card{
+ width:100%;max-width:100%;margin:0;padding:0;overflow:hidden;
+ border:2px solid #9aaabd;border-radius:11px;background:#fff;
+ box-shadow:0 2px 6px rgba(20,35,55,.07);
+}
+.inventory-history-card .result-top-row{display:grid;grid-template-columns:1fr 1fr;border-bottom:2px solid #aebaca;background:#f3f6fa}
+.inventory-history-card .result-top-row .result-data-cell{min-height:30px;padding:2px 3px;gap:3px}
+.inventory-history-card .result-top-row .result-data-cell:first-child{background:#d6f4fb}
+.inventory-history-card .result-top-row .result-data-cell+.result-data-cell{border-right:2px solid #aebaca}
+.inventory-history-card .result-top-row .result-data-cell span{font-size:10px}
+.inventory-history-card .result-top-row .result-data-cell strong{font-size:16px}
+.inventory-history-card .result-name-row{min-height:32px;padding:3px 5px;font-size:16px;line-height:1.35}
+.inventory-history-card .result-bottom-row{
+ display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,2fr)!important;
+ direction:rtl;width:100%;
+}
+.inventory-history-card .result-bottom-row>.result-data-cell{
+ min-width:0;min-height:32px;padding:2px 3px;display:flex;flex-direction:row;flex-wrap:nowrap;
+ align-items:center;justify-content:center;gap:3px;
+}
+.inventory-history-card .result-bottom-row>.result-data-cell span{flex:0 0 auto;font-size:10px;white-space:nowrap}
+.inventory-history-card .result-bottom-row>.result-data-cell strong{min-width:0;font-size:16px;white-space:nowrap}
+.inventory-history-card .result-bottom-row>.result-data-cell+.result-data-cell{border-right:2px solid #aebaca}
+.inventory-history-table{width:100%;min-width:560px;table-layout:fixed;border-collapse:collapse;white-space:nowrap;font-size:12px}
+@media(max-width:420px){
+ .inventory-history-card .result-top-row .result-data-cell strong{font-size:16px}
+ .inventory-history-card .result-name-row{font-size:16px}
+ .inventory-history-card .result-bottom-row>.result-data-cell{padding:2px 2px;gap:3px}
+ .inventory-history-card .result-bottom-row>.result-data-cell span{font-size:10px}
+ .inventory-history-card .result-bottom-row>.result-data-cell strong{font-size:16px}
+ .inventory-history-table{min-width:560px;font-size:11px}
+}
