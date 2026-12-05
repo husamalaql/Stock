@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101827"><title>Stock | لوحة التحكم</title><link rel="stylesheet" href="assets/css/style.css?v=20261203-1"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101827"><title>Stock | لوحة التحكم</title><link rel="stylesheet" href="assets/css/style.css?v=20261205-08"></head>
 <body data-page="dashboard">
 <header class="topbar compact-topbar"><strong>المخزون · 2026</strong><div class="topbar-actions"><button type="button" id="dashboard-pdf-btn" class="topbar-pdf-btn" title="تصدير PDF" aria-label="تصدير PDF"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#e2231a" d="M9 2h15l8 8v27H9z"/><path fill="#fff" d="M24 2v8h8"/><text x="23" y="29" font-size="9" font-weight="900" text-anchor="middle" fill="#fff">PDF</text></svg></button><a href="settings.html" id="settings-link" class="settings-link" aria-label="الإعدادات" title="الإعدادات"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h16M4 12h16M4 16.5h16" stroke-linecap="round"/><circle cx="8" cy="7.5" r="1.7" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="10" cy="16.5" r="1.7" fill="currentColor" stroke="none"/></svg></a></div></header>
 
 
 <main class="page-wrap">
   <section class="search-area">
-<div class="search-controls"><div class="search-input-box"><input id="search-input" type="search" inputmode="numeric" pattern="[0-9]*" placeholder="" autocomplete="off" aria-label="البحث عن صنف"></div>
+<div class="search-controls"><div class="search-input-box"><input id="search-input" type="search" inputmode="numeric" pattern="[0-9]*" placeholder="ابحث بالباركود أو رقم الصنف أو اسم الصنف" autocomplete="off" aria-label="البحث عن صنف"></div>
 <button id="numeric-input-btn" class="numeric-input-btn" type="button" title="إدخال رقم" aria-label="إظهار لوحة الأرقام"><span>1</span><span>2</span><span>3</span><span class="is-highlighted">4</span></button>
 <button id="camera-btn" class="camera-btn" type="button" title="تصوير الباركود" aria-label="تصوير الباركود"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h3l1.5-2h7L17 7h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/></svg></button></div>
 <div class="search-meta"><span id="search-status" aria-live="polite"></span><span id="result-count"></span></div><div id="results-grid" class="results-grid"></div></section>
@@ -20,12 +20,12 @@
   </div>
   <div id="sort-modal" class="analysis-modal hidden"><div class="analysis-dialog sort-dialog" id="sort-dialog"><div id="sort-options" class="sort-options"></div><button type="button" id="sort-done" class="analysis-done-btn">تم</button></div></div>
   <div id="filter-modal" class="analysis-modal hidden"><div class="analysis-dialog filter-dialog" id="filter-dialog">
-    <div class="filter-field"><label for="filter-input-item_category">الفئة</label><input id="filter-input-item_category" class="filter-search-input" type="text" autocomplete="off"><div id="filter-suggestions-item_category" class="filter-suggestions"></div></div>
-    <div class="filter-field"><label for="filter-input-group_name">المجموعة</label><input id="filter-input-group_name" class="filter-search-input" type="text" autocomplete="off"><div id="filter-suggestions-group_name" class="filter-suggestions"></div></div>
-    <div class="filter-field"><label for="filter-input-brand">الماركة</label><input id="filter-input-brand" class="filter-search-input" type="text" autocomplete="off"><div id="filter-suggestions-brand" class="filter-suggestions"></div></div>
-    <div class="filter-field"><label for="filter-input-item_status">الحالة</label><input id="filter-input-item_status" class="filter-search-input" type="text" autocomplete="off"><div id="filter-suggestions-item_status" class="filter-suggestions"></div></div>
+    <div class="filter-field"><label for="filter-input-item_category">الفئة</label><input id="filter-input-item_category" class="filter-search-input" type="text" placeholder="اكتب اسم الفئة" autocomplete="off"><div id="filter-suggestions-item_category" class="filter-suggestions"></div></div>
+    <div class="filter-field"><label for="filter-input-group_name">المجموعة</label><input id="filter-input-group_name" class="filter-search-input" type="text" placeholder="اكتب اسم المجموعة" autocomplete="off"><div id="filter-suggestions-group_name" class="filter-suggestions"></div></div>
+    <div class="filter-field"><label for="filter-input-brand">الماركة</label><input id="filter-input-brand" class="filter-search-input" type="text" placeholder="اكتب اسم الماركة" autocomplete="off"><div id="filter-suggestions-brand" class="filter-suggestions"></div></div>
+    <div class="filter-field"><label for="filter-input-item_status">الحالة</label><input id="filter-input-item_status" class="filter-search-input" type="text" placeholder="اكتب حالة الصنف" autocomplete="off"><div id="filter-suggestions-item_status" class="filter-suggestions"></div></div>
     <button type="button" id="filter-done" class="analysis-done-btn">تم</button></div></div>
   
 </main>
 <div class="scanner-modal hidden" id="scanner-modal"><div class="scanner-card"><div class="scanner-head"><p class="eyebrow">قارئ الباركود</p><button id="close-scanner" class="icon-btn" aria-label="إغلاق">×</button></div><video id="scanner-video" playsinline muted></video></div></div>
-<script type="module" src="assets/js/app.js?v=20261205-01"></script></body></html>
+<script type="module" src="assets/js/app.js?v=20261205-08"></script></body></html>
