@@ -346,10 +346,10 @@ async function exportDashboardPdf(){
   const dimensions=selectedDimensions.concat(selectedFilters.map(f=>f.dimension).filter(k=>!selectedDimensions.includes(k)));
   const [summary,analysis]=await Promise.all([api("summary"),api("analysis",{dimensions,filters:selectedFilters})]);
   const s=summary.summary.overall;
-  const entries=[["عدد الأصناف",number(s.items)],["إجمالي الكمية",number(s.quantity)],...(activeFeatureSettings.inventory_enabled?[["إجمالي الجرد",number(s.inventory_count)]]:[]),["إجمالي التكلفة",pdfMoney(s.total_cost)],["قيمة البيع",pdfMoney(s.total_sale_price)],["قيمة التخفيض",pdfMoney(s.total_discount_price)],...(activeFeatureSettings.pricing_enabled?[["قيمة البيع الجديدة",pdfMoney(s.total_sale_price_new)],["قيمة التخفيض الجديدة",pdfMoney(s.total_discount_price_new)]]:[]),["الكميات الداخلة",number(s.qty_in)],["الكميات الخارجة",number(s.qty_out)],["الكمية السالبة",number(s.negative_qty)]];
+  const entries=[["عدد الأصناف",number(s.items)],["إجمالي الكمية",number(s.quantity)],...(activeFeatureSettings.inventory_enabled?[["إجمالي الجرد",number(s.inventory_count)]]:[]),["إجمالي التكلفة",pdfMoney(s.total_cost)],["قيمة البيع",pdfMoney(s.total_sale_price)],["قيمة التخفيض",pdfMoney(s.total_discount_price)],["الكميات الداخلة",number(s.qty_in)],["الكميات الخارجة",number(s.qty_out)],["الكمية السالبة",number(s.negative_qty)]];
   const summaryHtml='<h2 class="pdf-section-title">أولاً: تقرير الجرد العام</h2>'+pdfSummaryCards(entries);
   const groupCards=analysis.nodes.map(n=>{
-   const metrics=[["عدد الأصناف",number(n.items)],["إجمالي الكمية",number(n.quantity)],...(activeFeatureSettings.inventory_enabled?[["إجمالي الجرد",number(n.inventory_count)]]:[]),["الكميات الداخلة",number(n.qty_in)],["الكميات الخارجة",number(n.qty_out)],["الكمية السالبة",number(n.negative_qty)],["إجمالي التكلفة",pdfMoney(n.total_cost)],["قيمة البيع",pdfMoney(n.total_sale_price)],["قيمة التخفيض",pdfMoney(n.total_discount_price)],...(activeFeatureSettings.pricing_enabled?[["قيمة البيع الجديدة",pdfMoney(n.total_sale_price_new)],["قيمة التخفيض الجديدة",pdfMoney(n.total_discount_price_new)]]:[])];
+   const metrics=[["عدد الأصناف",number(n.items)],["إجمالي الكمية",number(n.quantity)],...(activeFeatureSettings.inventory_enabled?[["إجمالي الجرد",number(n.inventory_count)]]:[]),["الكميات الداخلة",number(n.qty_in)],["الكميات الخارجة",number(n.qty_out)],["الكمية السالبة",number(n.negative_qty)],["إجمالي التكلفة",pdfMoney(n.total_cost)],["قيمة البيع",pdfMoney(n.total_sale_price)],["قيمة التخفيض",pdfMoney(n.total_discount_price)],];
    const table=pdfTable(metrics.map(([label])=>label),[metrics.map(([,value])=>value)],true,{weights:metrics.map(()=>1)}).replace("pdf-wide-table","pdf-wide-table pdf-analysis-table");
    return '<section class="pdf-analysis-group"><h3>'+escapeHtml(n.name||"بدون تصنيف")+'</h3>'+table+'</section>';
   }).join("");
@@ -368,10 +368,9 @@ async function exportItemsPdf(items,filters=[]){
     ["السالب",x=>number(x.negative_qty)],["الداخل",x=>number(x.qty_in)],["الخارج",x=>number(x.qty_out)],
     ["التكلفة",x=>pdfMoney(x.cost)],["اج التكلفة",x=>pdfMoney(x.total_cost)],
     ["البيع",x=>pdfMoney(x.sale_price)],["اج البيع",x=>pdfMoney(x.total_sale_price)],
-    ...(activeFeatureSettings.inventory_enabled?[["الجرد",x=>number(x.inventory_count)]]:[]),
     ["التخفيض",x=>pdfMoney(x.discount_price)],["اج التخفيض",x=>pdfMoney(x.total_discount_price)]
    ];
-   const columnWidths={"#":5,"رقم الصنف":9.5,"الباركود":9.5,"اسم الصنف":30,"الوحدة":6,"الكمية":6,"السالب":6,"الداخل":6,"الخارج":6,"التكلفة":8.5,"اج التكلفة":10.5,"البيع":8.5,"اج البيع":10.5,"التخفيض":8.5,"اج التخفيض":10.5};
+   const columnWidths={"#":5,"رقم الصنف":9.5,"الباركود":9.5,"اسم الصنف":30,"الوحدة":6,"الكمية":6,"الجرد":6,"السالب":6,"الداخل":6,"الخارج":6,"التكلفة":8.5,"اج التكلفة":10.5,"البيع":8.5,"اج البيع":10.5,"التخفيض":8.5,"اج التخفيض":10.5};
    const visibleColumns=columns;
    const weights=visibleColumns.map(([label])=>columnWidths[label]||0);
    const headers=visibleColumns.map(([label])=>label);
@@ -399,7 +398,7 @@ async function exportItemsPdf(items,filters=[]){
 async function exportItemPdf(item,features={inventory_enabled:false,pricing_enabled:false}){
  const button=$("item-pdf-btn");if(button){button.disabled=true;button.classList.add("is-loading");}
  try{
-  const rows=PDF_FIELD_LABELS.filter(([key])=>(features.inventory_enabled||!["inventory_detail","inventory_count"].includes(key))&&(features.pricing_enabled||!["sale_price_new","discount_price_new"].includes(key))).map(([key,label])=>{let value=item[key]??"—";if(key==="row_no"||["quantity","negative_qty","qty_in","qty_out","inventory_count"].includes(key))value=number(value);else if(["cost","total_cost","sale_price","total_sale_price","discount_price","total_discount_price","sale_price_new","discount_price_new"].includes(key))value=pdfMoney(value);return [label,value];});
+  const rows=PDF_FIELD_LABELS.filter(([key])=>features.inventory_enabled||key!=="inventory_count").map(([key,label])=>{let value=item[key]??"—";if(key==="row_no"||["quantity","negative_qty","qty_in","qty_out","inventory_count"].includes(key))value=number(value);else if(["cost","total_cost","sale_price","total_sale_price","discount_price","total_discount_price"].includes(key))value=pdfMoney(value);return [label,value];});
   const content='<h2 class="pdf-section-title">بيانات الصنف</h2>'+pdfTable(["البيان","القيمة"],rows);
   await exportPdfDocument({name:"Stock-Item-"+String(item.item_no||item.id),title:"بطاقة بيانات صنف",subtitle:item.item_name||"بيانات الصنف",content});
  }catch(error){showToast(error.message||"تعذر إنشاء تقرير PDF.");}
@@ -407,10 +406,10 @@ async function exportItemPdf(item,features={inventory_enabled:false,pricing_enab
 }
 
 function reportRows(items){
- const labels=["الاسم","الأصناف","الكمية","الجرد","الداخل","الخارج","السالب","التكلفة","البيع","التخفيض","البيع الجديد","التخفيض الجديد"];
+ const labels=["الاسم","الأصناف","الكمية","الجرد","الداخل","الخارج","السالب","التكلفة","البيع","التخفيض"];
  if(!items.length)return '<tr><td colspan="'+labels.length+'">لا توجد بيانات.</td></tr>';
  return items.map(x=>{
-  const values=[escapeHtml(x.name),number(x.items),number(x.quantity),number(x.inventory_count),number(x.qty_in),number(x.qty_out),number(x.negative_qty),pdfMoney(x.total_cost),pdfMoney(x.total_sale_price),pdfMoney(x.total_discount_price),pdfMoney(x.total_sale_price_new),pdfMoney(x.total_discount_price_new)];
+  const values=[escapeHtml(x.name),number(x.items),number(x.quantity),number(x.inventory_count),number(x.qty_in),number(x.qty_out),number(x.negative_qty),pdfMoney(x.total_cost),pdfMoney(x.total_sale_price),pdfMoney(x.total_discount_price)];
   return '<tr>'+values.map((value,index)=>'<td data-label="'+labels[index]+'">'+value+'</td>').join("")+'</tr>';
  }).join("");
 }
@@ -452,7 +451,7 @@ function clearAnalysisPreferences(){
 const initialAnalysisPreferences=readAnalysisPreferences();
 let selectedDimensions=initialAnalysisPreferences.dimensions,selectedFilters=initialAnalysisPreferences.filters;
 function metricTiles(m){
- const values=[["عدد الأصناف",number(m.items)],["إجمالي الكمية",number(m.quantity)],...(activeFeatureSettings.inventory_enabled?[["إجمالي الجرد",number(m.inventory_count)]]:[]),["الكميات الداخلة",number(m.qty_in)],["الكميات الخارجة",number(m.qty_out)],["الكمية السالبة",number(m.negative_qty)],["إجمالي التكلفة",money(m.total_cost)],["قيمة البيع",money(m.total_sale_price)],["قيمة التخفيض",money(m.total_discount_price)],...(activeFeatureSettings.pricing_enabled?[["قيمة البيع الجديدة",money(m.total_sale_price_new)],["قيمة التخفيض الجديدة",money(m.total_discount_price_new)]]:[])];
+ const values=[["عدد الأصناف",number(m.items)],["إجمالي الكمية",number(m.quantity)],...(activeFeatureSettings.inventory_enabled?[["إجمالي الجرد",number(m.inventory_count)]]:[]),["الكميات الداخلة",number(m.qty_in)],["الكميات الخارجة",number(m.qty_out)],["الكمية السالبة",number(m.negative_qty)],["إجمالي التكلفة",money(m.total_cost)],["قيمة البيع",money(m.total_sale_price)],["قيمة التخفيض",money(m.total_discount_price)]];
  return '<div class="analysis-metrics">'+values.map(v=>'<div><span>'+v[0]+'</span><strong>'+v[1]+'</strong></div>').join("")+'</div>';
 }
 function renderAnalysisNode(node){
@@ -551,7 +550,6 @@ async function initDashboard(){
    ...(activeFeatureSettings.inventory_enabled?[statCard("إجمالي الجرد",number(s.inventory_count),"مجموع كميات الجرد المسجلة","inventory")]:[]),
    statCard("إجمالي التكلفة",pdfMoney(s.total_cost),"قيمة المخزون بالتكلفة","cost"),
    statCard("إجمالي قيمة البيع",pdfMoney(s.total_sale_price),"قيمة المخزون بسعر البيع","sales"),
-   ...(activeFeatureSettings.pricing_enabled?[statCard("قيمة البيع الجديدة",pdfMoney(s.total_sale_price_new),"إجمالي البيع بالسعر الجديد","sales"),statCard("قيمة التخفيض الجديدة",pdfMoney(s.total_discount_price_new),"إجمالي التخفيض بالسعر الجديد","discount")]:[]),
    statCard("إجمالي قيمة التخفيض",pdfMoney(s.total_discount_price),"قيمة المخزون بسعر التخفيض","discount"),
    statCard("إجمالي الكميات الداخلة",number(s.qty_in),"مجموع حركة الإدخال","in"),
    statCard("إجمالي الكميات الخارجة",number(s.qty_out),"مجموع حركة الإخراج","out"),
@@ -987,7 +985,7 @@ async function exportInventoryBackup(){
  const XLSX=await import("xlsx"),result=await api("export_inventory");
  if(!Array.isArray(result?.items))throw new Error("تعذر قراءة بيانات الأصناف من SQLite.");
  if(!result.items.length)throw new Error("لا توجد أصناف لتصديرها. لم يتم إنشاء ملف فارغ.");
- const labels={row_no:"رقم الصف",group_name:"المجموعة",barcode:"الباركود",item_no:"رقم الصنف",item_name:"اسم الصنف",unit:"الوحدة",quantity:"الكمية",cost:"تكلفة الوحدة",total_cost:"إجمالي التكلفة",sale_price:"سعر البيع",total_sale_price:"إجمالي سعر البيع",brand:"الماركة",negative_qty:"الكمية السالبة",qty_in:"الكميات الداخلة",qty_out:"الكميات الخارجة",discount_price:"سعر التخفيض",total_discount_price:"إجمالي سعر التخفيض",sale_price_new:"سعر البيع الجديد",discount_price_new:"سعر التخفيض الجديد",inventory_detail:"تفصيل الجرد",inventory_count:"الجرد",item_category:"الفئة",item_status:"الحالة"};
+ const labels={row_no:"رقم الصف",group_name:"المجموعة",barcode:"الباركود",item_no:"رقم الصنف",item_name:"اسم الصنف",unit:"الوحدة",quantity:"الكمية",cost:"تكلفة الوحدة",total_cost:"إجمالي التكلفة",sale_price:"سعر البيع",total_sale_price:"إجمالي سعر البيع",brand:"الماركة",negative_qty:"الكمية السالبة",qty_in:"الكميات الداخلة",qty_out:"الكميات الخارجة",discount_price:"سعر التخفيض",total_discount_price:"إجمالي سعر التخفيض",inventory_count:"الجرد",item_category:"الفئة",item_status:"الحالة"};
  const fields=Object.keys(labels),rows=result.items.map(item=>Object.fromEntries(fields.map(key=>[labels[key],item[key]??""])));
  const sheet=XLSX.utils.json_to_sheet(rows);sheet["!cols"]=fields.map(key=>({wch:Math.max(14,Math.min(32,labels[key].length+5))}));sheet["!rows"]=[{hpt:26}];sheet["!autofilter"]={ref:sheet["!ref"]};
  const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,sheet,"الأصناف");const name="Stock-Inventory-"+new Date().toISOString().slice(0,10)+".xlsx";
