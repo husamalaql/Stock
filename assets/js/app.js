@@ -760,20 +760,45 @@ async function initItem(){
   }
   if(!await ensurePageSession())return;
   const searchInput=$("item-search-input"),searchStatus=$("item-search-status");
-  let searchTimer=null;
+  const searchResults=$("item-search-results"),itemContent=$("item-content");
+  let searchTimer=null,searchRequest=0;
   async function searchFromItemPage(){
     const query=searchInput?.value.trim()||"";
-    if(!query){if(searchStatus)searchStatus.textContent="";return;}
-    if(searchStatus)searchStatus.textContent="";
+    const requestId=++searchRequest;
+    if(!query){
+      if(searchStatus)searchStatus.textContent="";
+      if(searchResults)searchResults.innerHTML="";
+      if(itemContent)itemContent.classList.remove("hidden");
+      return;
+    }
+    if(itemContent)itemContent.classList.add("hidden");
+    if(searchStatus)searchStatus.textContent="جارٍ البحث...";
+    if(searchResults)searchResults.innerHTML="";
     try{
       const result=await api("search",{query});
-      if(result.items.length===1){
-        const foundId=String(result.items[0].id);
+      if(requestId!==searchRequest)return;
+      const matches=result.items||[];
+      if(matches.length===1){
+        const foundId=String(matches[0].id);
         location.replace("item.html?id="+encodeURIComponent(foundId)+"&from=search");
-      }else if(searchStatus){
-        searchStatus.textContent=result.items.length===0?"لا توجد نتيجة مطابقة.":"توجد "+number(result.items.length)+" أصناف مطابقة؛ أدخل رقم الصنف أو الباركود بصورة أدق.";
+        return;
       }
-    }catch(error){if(searchStatus)searchStatus.textContent=error.message||"تعذر البحث.";}
+      if(matches.length>1){
+        if(searchStatus)searchStatus.textContent=number(matches.length)+" نتيجة";
+        if(searchResults){
+          searchResults.innerHTML=matches.map(renderCard).join("");
+          searchResults.querySelectorAll(".result-card").forEach(card=>{
+            const open=()=>location.replace("item.html?id="+encodeURIComponent(card.dataset.id)+"&from=search");
+            card.addEventListener("click",open);
+            card.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();open();}});
+          });
+        }
+      }else{
+        if(searchStatus)searchStatus.textContent="لا توجد أصناف مطابقة.";
+      }
+    }catch(error){
+      if(requestId===searchRequest&&searchStatus)searchStatus.textContent=error.message||"تعذر البحث.";
+    }
   }
   searchInput?.addEventListener("input",()=>{
     clearTimeout(searchTimer);
