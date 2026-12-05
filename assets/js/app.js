@@ -842,7 +842,7 @@ async function initInventoryDetails(){
  const showEntryMenu=(row,x,y,entryId)=>{
   closeEntryMenu();
   const menu=document.createElement("div");menu.className="inventory-entry-menu";menu.setAttribute("role","menu");
-  const remove=document.createElement("button");remove.type="button";remove.className="inventory-entry-delete";remove.textContent="حذف";remove.setAttribute("role","menuitem");
+  const remove=document.createElement("button");remove.type="button";remove.disabled=true;remove.className="inventory-entry-delete";remove.textContent="حذف";remove.setAttribute("role","menuitem");
   remove.addEventListener("click",async()=>{
    closeEntryMenu();
    const confirmed=await showStockChoice("تنبيه: سيتم حذف حركة الجرد المحددة نهائيًا. البيانات المحذوفة لا يمكن استعادتها. هل تريد المتابعة؟","حذف","إلغاء","warning");
@@ -857,9 +857,10 @@ async function initInventoryDetails(){
    }catch(error){showToast(error.message||"تعذر حذف حركة الجرد.","error");}
   });
   menu.append(remove);document.body.append(menu);
-  const left=Math.max(8,Math.min(x,window.innerWidth-menu.offsetWidth-8));
-  const top=Math.max(8,Math.min(y,window.innerHeight-menu.offsetHeight-8));
+  const left=Math.max(8,Math.min(x+14,window.innerWidth-menu.offsetWidth-8));
+  const top=Math.max(8,Math.min(y+14,window.innerHeight-menu.offsetHeight-8));
   menu.style.left=left+"px";menu.style.top=top+"px";
+  setTimeout(()=>{if(remove.isConnected)remove.disabled=false;},350);
   menu.addEventListener("pointerdown",event=>event.stopPropagation());
   menu.addEventListener("click",event=>event.stopPropagation());
  };
