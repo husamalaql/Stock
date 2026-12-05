@@ -1328,7 +1328,7 @@ if(isNativeApp){
         location.replace("item.html?id="+encodeURIComponent(new URLSearchParams(location.search).get("id")||""));
         return;
       }
-      if(page==="items"||page==="settings"||page==="import"){
+      if(page==="items"||page==="settings"||page==="import"||page==="inventoried-items"){
         location.replace(page==="import"?"settings.html":"dashboard.html");
         return;
       }
@@ -1348,3 +1348,4 @@ if(page==="import")initImport();
 if(page==="item")initItem();
 if(page==="items")initItems();
 if(page==="inventory-details")initInventoryDetails();
+if(page==="inventoried-items")initInventoriedItems();
