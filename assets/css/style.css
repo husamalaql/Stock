@@ -2130,3 +2130,87 @@ body[data-page="inventoried-items"] .inventoried-items-page{width:100%;max-width
  .inventoried-items-table thead th{font-size:12px}
  .inventoried-items-table tbody td{font-size:13px}
 }
+
+
+/* Match the inventoried-items report table styling on inventory details. */
+body[data-page="inventory-details"] .inventory-history-table-area{
+  flex:1 1 0!important;
+  min-height:0!important;
+  width:100%!important;
+  overflow:hidden!important;
+  background:#fff!important;
+  border:1.5px solid #aebaca!important;
+  border-radius:12px!important;
+  box-shadow:0 3px 12px rgba(18,34,56,.07)!important;
+}
+body[data-page="inventory-details"] .inventory-history-scroll{
+  width:100%!important;
+  height:100%!important;
+  min-height:0!important;
+  overflow:auto!important;
+  -webkit-overflow-scrolling:touch;
+}
+body[data-page="inventory-details"] .inventory-history-table{
+  width:100%!important;
+  min-width:600px!important;
+  border-collapse:collapse!important;
+  table-layout:auto!important;
+  white-space:nowrap!important;
+  font-size:13px!important;
+  color:#17263d!important;
+}
+body[data-page="inventory-details"] .inventory-history-table th,
+body[data-page="inventory-details"] .inventory-history-table td{
+  padding:12px 9px!important;
+  text-align:center!important;
+  vertical-align:middle!important;
+  border-bottom:1px solid #e1e7ef!important;
+  overflow-wrap:normal!important;
+}
+body[data-page="inventory-details"] .inventory-history-table thead th{
+  position:sticky!important;
+  top:0!important;
+  z-index:3!important;
+  background:#eaf0f8!important;
+  color:#263950!important;
+  font-size:13px!important;
+  font-weight:900!important;
+}
+body[data-page="inventory-details"] .inventory-history-table tbody tr{
+  background:#fff!important;
+  transition:background .12s ease;
+}
+body[data-page="inventory-details"] .inventory-history-table tbody tr:nth-child(even){
+  background:#f8fafd!important;
+}
+body[data-page="inventory-details"] .inventory-history-table tbody td{
+  color:#17263d!important;
+  font-size:14px!important;
+  font-weight:600!important;
+  padding-top:12px!important;
+  padding-bottom:12px!important;
+}
+body[data-page="inventory-details"] .inventory-history-table tbody td.inventory-remaining-deficit{
+  background:#fff0f1!important;
+  color:#8f1020!important;
+  font-size:15px!important;
+  font-weight:900!important;
+}
+body[data-page="inventory-details"] .inventory-history-table tbody td.inventory-remaining-surplus{
+  background:#eaf7ef!important;
+  color:#075b35!important;
+  font-size:15px!important;
+  font-weight:900!important;
+}
+body[data-page="inventory-details"] .inventory-history-table tbody td.inventory-remaining-balanced{
+  background:#edf3fc!important;
+  color:#24558e!important;
+  font-weight:900!important;
+}
+@media(max-width:520px){
+ body[data-page="inventory-details"] .inventory-history-table{min-width:600px!important}
+ body[data-page="inventory-details"] .inventory-history-table th,
+ body[data-page="inventory-details"] .inventory-history-table td{padding:10px 7px!important}
+ body[data-page="inventory-details"] .inventory-history-table thead th{font-size:12px!important}
+ body[data-page="inventory-details"] .inventory-history-table tbody td{font-size:13px!important}
+}
