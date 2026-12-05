@@ -216,6 +216,22 @@ export async function localStockApi(action,payload={}){
   },{items:items.length,quantity:0,inventory_count:0,remaining:0});
   return {items,summary};
  }
+ if(action==="delete_inventory_entry"){
+  const id=Number(payload.id),entryId=Number(payload.entryId);
+  if(!Number.isInteger(id)||!Number.isInteger(entryId))throw new Error("بيانات حركة الجرد غير صالحة.");
+  const entry=(await rows('SELECT entry_id FROM "جرد" WHERE entry_id=? AND id=? LIMIT 1',[entryId,id]))[0];
+  if(!entry)throw new Error("حركة الجرد غير موجودة أو سبق حذفها.");
+  await db.beginTransaction();
+  try{
+   await run('DELETE FROM "جرد" WHERE entry_id=? AND id=?',[entryId,id],false);
+   const history=await rows('SELECT inventory FROM "جرد" WHERE id=? ORDER BY entry_id',[id]);
+   const detail=history.map(x=>Number(x.inventory)).join(",");
+   const total=history.reduce((sum,x)=>sum+Number(x.inventory||0),0);
+   await run("UPDATE stock_items SET inventory_detail=?,inventory_count=? WHERE id=?",[detail,total,id],false);
+   await db.commitTransaction();
+  }catch(error){try{await db.rollbackTransaction();}catch(_){}throw error;}
+  return {deleted:true,inventory_count:total,remaining_entries:history.length};
+ }
  if(action==="save_inventory"){
   const id=Number(payload.id),amount=Number(payload.inventory);
   if(!Number.isInteger(id)||!Number.isFinite(amount)||amount===0)throw new Error("أدخل كمية جرد صحيحة لا تساوي صفرًا.");
