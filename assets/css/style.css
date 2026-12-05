@@ -1696,3 +1696,13 @@ button:focus:not(:focus-visible),a:focus:not(:focus-visible),[role="button"]:foc
  #filtered-items-grid .result-bottom-row>.result-data-cell strong,
  #item-search-results .result-bottom-row>.result-data-cell strong{font-size:14px!important}
 }
+
+
+/* Reduce vertical padding in search result metric cells. */
+#results-grid .result-bottom-row>.result-data-cell,
+#filtered-items-grid .result-bottom-row>.result-data-cell,
+#item-search-results .result-bottom-row>.result-data-cell{
+ min-height:40px!important;
+ padding:2px 3px!important;
+ gap:2px!important;
+}
