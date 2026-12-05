@@ -558,6 +558,16 @@ async function initDashboard(){
    statCard("إجمالي الكميات الخارجة",number(s.qty_out),"مجموع حركة الإخراج","out"),
    statCard("إجمالي الكمية السالبة",number(s.negative_qty),"الكمية المسجلة بالسالب","negative")
   ].join("");
+  const inventoryStat=[...$("stats-grid").querySelectorAll(".stat-card")].find(card=>card.querySelector(".stat-top span")?.textContent.trim()==="إجمالي الجرد");
+  if(inventoryStat){
+   inventoryStat.classList.add("stat-card-clickable");
+   inventoryStat.setAttribute("role","link");
+   inventoryStat.setAttribute("tabindex","0");
+   inventoryStat.setAttribute("aria-label","عرض الأصناف التي تم جردها");
+   const openInventoried=()=>location.href="inventoried-items.html";
+   inventoryStat.addEventListener("click",openInventoried);
+   inventoryStat.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();openInventoried();}});
+  }
  }catch(e){$("stats-grid").innerHTML='<div class="loading-card">'+escapeHtml(e.message)+'</div>';}
 }
 function showToast(message,type="success"){
@@ -733,6 +743,42 @@ async function ensurePageSession(){
   sessionStorage.setItem("stock_is_admin",state.is_admin?"1":"0");startSessionGuard();return true;
  }catch(e){console.warn("SQLite session check failed:",e);requireSession();return false;}
 }
+async function initInventoriedItems(){
+ setupLogout();
+ if(!await ensurePageSession())return;
+ await loadFeatureSettings();
+ const host=$("inventoried-items-content");
+ try{
+  const result=await api("inventoried_items");
+  const items=result.items||[],summary=result.summary||{quantity:0,inventory_count:0,remaining:0};
+  const remaining=Number(summary.remaining||0);
+  const remainingClass=remaining<0?"inventory-total-deficit":remaining>0?"inventory-total-surplus":"inventory-total-balanced";
+  $("inventoried-summary").innerHTML=
+   '<article class="inventoried-stat"><span>إجمالي الكمية</span><strong>'+number(summary.quantity)+'</strong></article>'+
+   '<article class="inventoried-stat"><span>إجمالي المجرود</span><strong>'+number(summary.inventory_count)+'</strong></article>'+
+   '<article class="inventoried-stat '+remainingClass+'"><span>إجمالي المتبقي</span><strong>'+number(remaining)+'</strong></article>';
+  if(!items.length){host.innerHTML='<div class="empty-state">لا توجد أصناف تم جردها حتى الآن.</div>';return;}
+  const rowsHtml=items.map(item=>{
+   const variance=Number(item.inventory_count||0)-Number(item.quantity||0)-Number(item.negative_qty||0);
+   const cls=variance<0?"inventory-row-deficit":variance>0?"inventory-row-surplus":"inventory-row-balanced";
+   return '<tr class="inventoried-item-row" data-id="'+item.id+'" tabindex="0" role="link">'+
+    '<td>'+escapeHtml(item.barcode||"—")+'</td>'+
+    '<td>'+escapeHtml(item.item_no||"—")+'</td>'+
+    '<td class="inventoried-item-name">'+escapeHtml(item.item_name||"—")+'</td>'+
+    '<td>'+escapeHtml(item.unit||"—")+'</td>'+
+    '<td>'+number(item.quantity)+'</td>'+
+    '<td>'+number(item.inventory_count)+'</td>'+
+    '<td class="'+cls+'">'+(variance>0?"+":"")+number(variance)+'</td></tr>';
+  }).join("");
+  host.innerHTML='<div class="inventoried-table-scroll"><table class="inventoried-items-table"><thead><tr><th>الباركود</th><th>رقم الصنف</th><th>اسم الصنف</th><th>الوحدة</th><th>الكمية</th><th>الجرد</th><th>المتبقي</th></tr></thead><tbody>'+rowsHtml+'</tbody></table></div>';
+  host.querySelectorAll(".inventoried-item-row").forEach(row=>{
+   const open=()=>location.href="inventory-details.html?id="+encodeURIComponent(row.dataset.id);
+   row.addEventListener("click",open);
+   row.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();open();}});
+  });
+ }catch(error){host.innerHTML='<div class="loading-card">'+escapeHtml(error.message||"تعذر تحميل الأصناف المجردة.")+'</div>';}
+}
+
 async function initInventoryDetails(){
  setupLogout();
  if(!await ensurePageSession())return;
