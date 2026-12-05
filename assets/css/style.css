@@ -1231,3 +1231,22 @@ button:focus:not(:focus-visible),a:focus:not(:focus-visible),[role="button"]:foc
   .password-settings-card{padding:11px}
   .password-settings-card h2{margin-bottom:8px}
 }
+
+
+/* Settings typography: larger text with tighter inner spacing */
+.settings-home .settings-action-card{padding:7px 5px;gap:6px}
+.settings-home .settings-action-card strong{font-size:16px}
+.settings-home .password-settings-card{padding:9px}
+.settings-home .password-settings-card h2{font-size:18px;margin-bottom:8px}
+.settings-home .passwordless-setting-row{padding:5px 8px;font-size:15px}
+.settings-home .password-change-form label{font-size:14px}
+.settings-home .password-change-form .password-pin-entry input{padding-inline:8px;font-size:17px}
+.settings-home .password-change-form .confirm-import-btn,
+.settings-home .stock-update-button{padding:8px 10px;font-size:15px}
+.settings-home .stock-app-version{font-size:13px}
+@media(max-width:420px){
+ .settings-home .password-settings-card{padding:8px}
+ .settings-home .settings-action-card strong{font-size:15px}
+ .settings-home .password-settings-card h2{font-size:17px}
+ .settings-home .passwordless-setting-row{font-size:14px}
+}
