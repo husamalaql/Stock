@@ -572,7 +572,7 @@ function setupSharedSearchControls(input,numericButton,onSearch,delay=250){
   if(!input||!numericButton)return;
   const renderMode=(numeric)=>{
     numericButton.innerHTML=numeric
-      ? '<span>a</span><span>b</span><span>c</span><span>d</span>'
+      ? '<span class="is-highlighted-letter">a</span><span>b</span><span>c</span><span>d</span>'
       : '<span>1</span><span>2</span><span>3</span><span class="is-highlighted">4</span>';
     numericButton.inputMode=numeric?"numeric":"search";
     numericButton.setAttribute("aria-pressed",String(numeric));
