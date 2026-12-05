@@ -91,7 +91,8 @@ jobs:
           from pathlib import Path
 
           package = json.loads(Path("package.json").read_text())
-          version = package["version"]
+          # package.json stays valid npm semver; Android APK versions use the .0 suffix.
+          version = package["version"] + ".0"
           parts = [int(x) for x in version.split(".")]
           while len(parts) < 4:
               parts.append(0)
@@ -306,7 +307,7 @@ jobs:
           export APP_VERSION=$(node -p "require('./package.json').version")
           node <<'NODE'
           const fs = require("fs");
-          const version = process.env.APP_VERSION;
+          const version = process.env.APP_VERSION + ".0";
           const base = "https://github.com/husamalaql/Stock/releases/download/apk-latest/";
           const manifest = {
             version,
