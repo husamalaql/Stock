@@ -532,7 +532,22 @@ async function initDashboard(){
   }catch(e){status.textContent=e.message;}
  }
  input?.addEventListener("input",()=>{clearTimeout(timer);timer=setTimeout(search,250);});
- $("numeric-input-btn")?.addEventListener("click",()=>{input?.focus();input?.click();});
+ const numericInputButton=$("numeric-input-btn");
+ if(input)input.inputMode="search";
+ if(numericInputButton){
+  numericInputButton.setAttribute("aria-pressed","false");
+  numericInputButton.addEventListener("click",()=>{
+   if(!input)return;
+   const useNumeric=input.inputMode!=="numeric";
+   input.blur();
+   input.inputMode=useNumeric?"numeric":"search";
+   numericInputButton.setAttribute("aria-pressed",String(useNumeric));
+   numericInputButton.classList.toggle("is-active",useNumeric);
+   numericInputButton.title=useNumeric?"لوحة المفاتيح العادية":"لوحة الأرقام";
+   numericInputButton.setAttribute("aria-label",useNumeric?"إظهار لوحة المفاتيح العادية":"إظهار لوحة الأرقام");
+   setTimeout(()=>{input.focus();},80);
+  });
+ }
  initScanner(input);
  const settingsButton=$("settings-link");if(settingsButton)settingsButton.classList.toggle("hidden",sessionStorage.getItem("stock_is_admin")!=="1");
  loadAnalysis();
