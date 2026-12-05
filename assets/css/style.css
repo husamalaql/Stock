@@ -2254,3 +2254,5 @@ body[data-page="inventory-details"] .inventory-history-table tbody tr.is-long-pr
  font:inherit;font-size:14px;font-weight:900;cursor:pointer
 }
 .inventory-entry-delete:active{background:#fbdde1}
+
+.stock-message-dialog[data-type="danger"] .stock-message-primary{background:#bd3549;color:#fff}
