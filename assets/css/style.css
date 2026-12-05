@@ -1250,3 +1250,16 @@ button:focus:not(:focus-visible),a:focus:not(:focus-visible),[role="button"]:foc
  .settings-home .password-settings-card h2{font-size:17px}
  .settings-home .passwordless-setting-row{font-size:14px}
 }
+
+
+/* Larger, clearer password digits in Settings */
+.settings-home .password-change-form .password-pin-entry{
+ height:52px;
+ min-height:52px;
+}
+.settings-home .password-change-form .password-pin-entry input{
+ font-size:24px!important;
+ font-weight:600;
+ letter-spacing:10px!important;
+ padding:0 12px!important;
+}
