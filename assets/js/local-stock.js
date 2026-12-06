@@ -196,10 +196,10 @@ export async function localStockApi(action,payload={}){
  if(action==="search"){
   const terms=String(payload.query||"").split("/").map(value=>value.trim()).filter(Boolean);
   if(!terms.length)return {items:[]};
-  const columnConditions=COLUMNS.map(column=>`CAST("${column}" AS TEXT) LIKE ? ESCAPE '\\\\'`);
+  const columnConditions=COLUMNS.map(column=>\`CAST("\${column}" AS TEXT) LIKE ? ESCAPE '\\'\`);
   const where=terms.map(()=> "(" + columnConditions.join(" OR ") + ")").join(" AND ");
   const values=terms.flatMap(term=>{
-   const like="%"+term.replace(/[%_]/g,"\\\\$&")+"%";
+   const like="%"+term.replace(/[%_]/g,"\\$&")+"%";
    return COLUMNS.map(()=>like);
   });
   return {items:await rows("SELECT * FROM stock_items WHERE "+where+" ORDER BY row_no LIMIT 80",values)};
