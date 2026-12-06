@@ -2300,3 +2300,7 @@ body[data-page="inventory-details"] .inventory-history-table tbody tr.is-long-pr
 
 
 /* Back-button frame and layout are shared across every page. */
+
+/* Dashboard inventory variance colors */
+.stat-value-inventory-deficit{color:#9f1239!important}
+.stat-value-inventory-surplus{color:#16834a!important}
