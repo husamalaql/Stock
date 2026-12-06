@@ -437,6 +437,46 @@ th{background:#e9eef5;color:#33445c}
 .icon-back svg{width:21px;height:21px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .icon-back span{font-size:12px}
 
+/* Unified back button: fixed geometry and explicit icon/label order on every page. */
+.compact-topbar .icon-back{
+  box-sizing:border-box!important;
+  width:max-content!important;
+  min-width:76px!important;
+  max-width:none!important;
+  height:42px!important;
+  min-height:42px!important;
+  padding:0 13px!important;
+  display:flex!important;
+  flex:0 0 auto!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:8px!important;
+  direction:ltr!important;
+  flex-direction:row!important;
+  border:1px solid #ffffff75!important;
+  border-radius:9px!important;
+  background:#ffffff0a!important;
+  color:#fff!important;
+  white-space:nowrap!important;
+  line-height:1!important;
+}
+.compact-topbar .icon-back svg{
+  display:block!important;
+  width:21px!important;
+  height:21px!important;
+  flex:0 0 21px!important;
+}
+.compact-topbar .icon-back span{
+  display:block!important;
+  flex:0 0 auto!important;
+  line-height:1.2!important;
+  font-size:12px!important;
+}
+.compact-topbar .icon-back:hover{
+  border-color:#ffffffb0!important;
+  background:#ffffff18!important;
+}
+
 /* Filter dialog: one searchable input for each inventory dimension */
 .filter-dialog{display:grid;gap:12px}
 .filter-field{display:grid;gap:6px;min-width:0}
