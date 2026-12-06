@@ -125,8 +125,8 @@ function iconSvg(name){
   };
   return '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+(paths[name]||paths.inventory)+'</svg>';
 }
-function statCard(title,value,note,icon){
-  return `<article class="stat-card"><div class="stat-top"><span>${title}</span><span class="stat-icon">${iconSvg(icon)}</span></div><div class="stat-value">${value}</div></article>`;
+function statCard(title,value,note,icon,valueClass=""){
+  return `<article class="stat-card"><div class="stat-top"><span>${title}</span><span class="stat-icon">${iconSvg(icon)}</span></div><div class="stat-value ${valueClass}">${value}</div></article>`;
 }
 
 const PDF_FIELD_LABELS=[
