@@ -462,7 +462,7 @@ function metricTiles(m){
 function renderAnalysisNode(node){
  const linkFilters=[...selectedFilters];
  (node.filters||[]).forEach(f=>{if(!linkFilters.some(x=>x.dimension===f.dimension))linkFilters.push(f);});
- const href="items.html?filters="+encodeURIComponent(JSON.stringify(linkFilters));
+ const href="items.html?filters="+encodeURIComponent(JSON.stringify(linkFilters))+"&title="+encodeURIComponent(node.name);
  const title='<a class="analysis-node-title analysis-items-link" href="'+href+'"><strong>'+escapeHtml(node.name)+'</strong><span>'+number(node.items)+' صنف</span></a>';
  return '<article class="analysis-leaf analysis-combination">'+title+metricTiles(node)+'</article>';
 }
@@ -932,7 +932,8 @@ async function initItems(){
     host.innerHTML='<div class="empty-state">تعذّر تحديد مجموعة الأصناف المطلوبة.</div>';
     return;
   }
-  heading.textContent=filters[filters.length-1].value;
+  const reportTitle=new URLSearchParams(location.search).get("title");
+  heading.textContent=reportTitle||filters.map(f=>ANALYSIS_DIMENSIONS[f.dimension]+": "+f.value).join(" | ");
   host.innerHTML='<div class="loading-card">جارٍ تحميل الأصناف...</div>';
   try{
     const result=await api("filtered_items",{filters});
