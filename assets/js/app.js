@@ -552,7 +552,7 @@ async function initDashboard(){
   $("stats-grid").innerHTML=[
    statCard("عدد الأصناف",number(s.items),"عدد السجلات في الجرد","inventory"),
    statCard("إجمالي الكمية",number(s.quantity),"إجمالي الوحدات المتوفرة","boxes"),
-   ...(activeFeatureSettings.inventory_enabled?[statCard("إجمالي الجرد",number(s.inventory_count),"مجموع كميات الجرد المسجلة","inventory"),statCard("عجز الجرد",number(Number(s.quantity||0)+Number(s.negative_qty||0)-Number(s.inventory_count||0)),"الكمية الدفترية + الكمية السالبة − الجرد المدخل","negative")]:[]),
+   ...(activeFeatureSettings.inventory_enabled?(()=>{const variance=Number(s.inventory_count||0)-Number(s.quantity||0)-Number(s.negative_qty||0);const deficit=variance<0;const surplus=variance>0;return [statCard(deficit||!surplus?"عجز الجرد":"زيادة الجرد",number(variance),"فرق الجرد = الجرد − الكمية − الكمية السالبة","negative",deficit?"stat-value-inventory-deficit":surplus?"stat-value-inventory-surplus":"")];})():[]),
    statCard("إجمالي التكلفة",pdfMoney(s.total_cost),"قيمة المخزون بالتكلفة","cost"),
    statCard("إجمالي قيمة البيع",pdfMoney(s.total_sale_price),"قيمة المخزون بسعر البيع","sales"),
    statCard("إجمالي قيمة التخفيض",pdfMoney(s.total_discount_price),"قيمة المخزون بسعر التخفيض","discount"),
