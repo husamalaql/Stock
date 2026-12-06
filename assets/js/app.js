@@ -919,8 +919,8 @@ async function initItems(){
   if(!await ensurePageSession())return;
   await loadFeatureSettings();
   const host=$("filtered-items-grid"),heading=$("filtered-items-title"),count=$("filtered-items-count");
-  let filteredItemsForPdf=[];
-  $("items-pdf-btn")?.addEventListener("click",()=>exportItemsPdf(filteredItemsForPdf,filters));
+  const searchInput=$("items-search-input"),searchStatus=$("items-search-status");
+  let filteredItemsForPdf=[],baseItems=[],searchRequest=0;
   let filters=[];
   try{
     filters=JSON.parse(new URLSearchParams(location.search).get("filters")||"[]");
@@ -930,22 +930,20 @@ async function initItems(){
   }catch(_){
     heading.textContent="تحديد غير صالح";
     host.innerHTML='<div class="empty-state">تعذّر تحديد مجموعة الأصناف المطلوبة.</div>';
+    searchInput?.setAttribute("disabled","disabled");
+    $("items-numeric-input-btn")?.setAttribute("disabled","disabled");
+    $("items-camera-btn")?.setAttribute("disabled","disabled");
     return;
   }
+  $("items-pdf-btn")?.addEventListener("click",()=>exportItemsPdf(filteredItemsForPdf,filters));
   const reportTitle=new URLSearchParams(location.search).get("title");
   heading.textContent=reportTitle||filters.map(f=>ANALYSIS_DIMENSIONS[f.dimension]+": "+f.value).join(" | ");
-  host.innerHTML='<div class="loading-card">جارٍ تحميل الأصناف...</div>';
-  try{
-    const result=await api("filtered_items",{filters});
-    filteredItemsForPdf=result.items||[];
-     count.textContent=number(result.count)+" صنف";
-    host.innerHTML=result.items.length?result.items.map(renderCard).join(""):'<div class="empty-state">لا توجد أصناف ضمن هذا التصنيف.</div>';
-    const returnUrl=location.pathname+location.search;
-    const selectedId=sessionStorage.getItem("stock_items_selected_id")||"";
+  const returnUrl=location.pathname+location.search;
+  const selectedId=sessionStorage.getItem("stock_items_selected_id")||"";
+  function bindItemCards(){
     host.querySelectorAll(".result-card").forEach(card=>{
       if(card.dataset.id===selectedId)card.classList.add("is-selected");
       const open=()=>{
-        // Persist the exact list URL and viewport position before leaving the list.
         sessionStorage.setItem("stock_items_return_url",returnUrl);
         sessionStorage.setItem("stock_items_scroll_y",String(window.scrollY));
         sessionStorage.setItem("stock_items_selected_id",card.dataset.id);
@@ -955,10 +953,23 @@ async function initItems(){
       card.addEventListener("click",open);
       card.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();open();}});
     });
+  }
+  function renderItems(items,emptyMessage){
+    filteredItemsForPdf=items;
+    count.textContent=number(items.length)+" صنف";
+    host.innerHTML=items.length?items.map(renderCard).join(""):'<div class="empty-state">'+emptyMessage+'</div>';
+    bindItemCards();
+  }
+  host.innerHTML='<div class="loading-card">جارٍ تحميل الأصناف...</div>';
+  try{
+    const result=await api("filtered_items",{filters});
+    baseItems=result.items||[];
+    renderItems(baseItems,"لا توجد أصناف ضمن هذا التصنيف.");
+    setupSharedSearchControls(searchInput,$("items-numeric-input-btn"),searchItems);
+    initScanner(searchInput,"items-camera-btn");
     const restoreScroll=sessionStorage.getItem("stock_items_scroll_y");
     if(restoreScroll!==null){
       const y=Math.max(0,Number(restoreScroll)||0);
-      // Wait for the filtered cards to be laid out, then restore the saved window scroll.
       requestAnimationFrame(()=>requestAnimationFrame(()=>{
         window.scrollTo({top:y,left:0,behavior:"instant"});
         setTimeout(()=>window.scrollTo({top:y,left:0,behavior:"instant"}),120);
@@ -968,8 +979,27 @@ async function initItems(){
     count.textContent="";
     host.innerHTML='<div class="loading-card">'+escapeHtml(error.message)+'</div>';
   }
+  async function searchItems(){
+    const query=searchInput?.value.trim()||"",requestId=++searchRequest;
+    if(!query){
+      searchStatus.textContent="";
+      renderItems(baseItems,"لا توجد أصناف ضمن هذا التصنيف.");
+      return;
+    }
+    searchStatus.textContent="جارٍ البحث...";
+    host.innerHTML="";
+    try{
+      const result=await api("search",{query});
+      if(requestId!==searchRequest)return;
+      const matches=new Set((result.items||[]).map(item=>String(item.id)));
+      const items=baseItems.filter(item=>matches.has(String(item.id)));
+      searchStatus.textContent=items.length?number(items.length)+" نتيجة":"لا توجد أصناف مطابقة.";
+      renderItems(items,"لا توجد أصناف مطابقة لعبارة البحث داخل هذه المجموعة.");
+    }catch(error){
+      if(requestId===searchRequest)searchStatus.textContent=error.message||"تعذر البحث.";
+    }
+  }
 }
-
 async function initItem(){
  setupLogout();
  const params=new URLSearchParams(location.search),backLink=document.querySelector(".item-topbar .icon-back");
