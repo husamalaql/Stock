@@ -2256,3 +2256,19 @@ body[data-page="inventory-details"] .inventory-history-table tbody tr.is-long-pr
 .inventory-entry-delete:active{background:#fbdde1}
 
 .stock-message-dialog[data-type="danger"] .stock-message-primary{background:#bd3549;color:#fff}
+
+
+/* Inventory details back button: outlined frame and swapped icon/label order. */
+body[data-page="inventory-details"] .icon-back{
+  min-height:40px;
+  padding:0 12px;
+  border:1px solid #ffffff75;
+  border-radius:9px;
+  background:#ffffff0a;
+  flex-direction:row!important;
+  gap:8px;
+}
+body[data-page="inventory-details"] .icon-back:hover{
+  border-color:#ffffffb0;
+  background:#ffffff18;
+}
