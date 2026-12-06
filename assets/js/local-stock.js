@@ -194,8 +194,15 @@ export async function localStockApi(action,payload={}){
   return {ok:true,passwordless:false};
  }
  if(action==="search"){
-  const q=String(payload.query||"").trim();if(!q)return {items:[]};const like="%"+q.replace(/[%_]/g,"\\$&")+"%";
-  return {items:await rows("SELECT * FROM stock_items WHERE barcode LIKE ? ESCAPE '\\' OR item_no LIKE ? ESCAPE '\\' OR item_name LIKE ? ESCAPE '\\' OR brand LIKE ? ESCAPE '\\' OR item_category LIKE ? ESCAPE '\\' OR group_name LIKE ? ESCAPE '\\' ORDER BY row_no LIMIT 80",[like,like,like,like,like,like])};
+  const terms=String(payload.query||"").split("/").map(value=>value.trim()).filter(Boolean);
+  if(!terms.length)return {items:[]};
+  const columnConditions=COLUMNS.map(column=>`CAST("${column}" AS TEXT) LIKE ? ESCAPE '\\\\'`);
+  const where=terms.map(()=> "(" + columnConditions.join(" OR ") + ")").join(" AND ");
+  const values=terms.flatMap(term=>{
+   const like="%"+term.replace(/[%_]/g,"\\\\$&")+"%";
+   return COLUMNS.map(()=>like);
+  });
+  return {items:await rows("SELECT * FROM stock_items WHERE "+where+" ORDER BY row_no LIMIT 80",values)};
  }
  if(action==="item"){const item=(await rows('SELECT s.*,h.previous_sale_price,h.previous_discount_price FROM stock_items s LEFT JOIN "تخفيض" h ON h.id=s.id WHERE s.id=? LIMIT 1',[Number(payload.id)]))[0];if(!item)throw new Error("الصنف غير موجود في قاعدة SQLite.");return {item};}
  if(action==="inventory_history"){
