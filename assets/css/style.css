@@ -451,7 +451,7 @@ th{background:#e9eef5;color:#33445c}
   align-items:center!important;
   justify-content:center!important;
   gap:8px!important;
-  direction:ltr!important;
+  direction:rtl!important;
   flex-direction:row!important;
   border:1px solid #ffffff75!important;
   border-radius:9px!important;
