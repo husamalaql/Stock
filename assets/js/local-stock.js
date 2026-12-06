@@ -196,7 +196,7 @@ export async function localStockApi(action,payload={}){
  if(action==="search"){
   const terms=String(payload.query||"").split("/").map(value=>value.trim()).filter(Boolean);
   if(!terms.length)return {items:[]};
-  const columnConditions=COLUMNS.map(column=>\`CAST("\${column}" AS TEXT) LIKE ? ESCAPE '\\'\`);
+  const columnConditions=COLUMNS.map(column=>"CAST(\""+column+"\" AS TEXT) LIKE ? ESCAPE char(92)");
   const where=terms.map(()=> "(" + columnConditions.join(" OR ") + ")").join(" AND ");
   const values=terms.flatMap(term=>{
    const like="%"+term.replace(/[%_]/g,"\\$&")+"%";
