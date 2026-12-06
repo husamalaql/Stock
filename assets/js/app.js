@@ -1,3 +1,4 @@
+import "./components.js";
 import { otaReady } from "./ota-readiness.js";
 import { isNativeApp, initLocalStock, localStockApi } from "./local-stock.js";
 import { Capacitor, registerPlugin } from "@capacitor/core";
