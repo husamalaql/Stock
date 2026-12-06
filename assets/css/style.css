@@ -426,12 +426,14 @@ th{background:#e9eef5;color:#33445c}
 .compact-topbar .logout-btn svg{width:23px;height:23px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .compact-topbar .logout-btn span{font-size:12px;font-weight:800;white-space:nowrap}
 .icon-back{
-  width:auto;min-width:40px;height:40px;padding:0 10px;
-  display:flex;align-items:center;justify-content:center;gap:6px;
-  border:0;border-radius:9px;color:#fff;text-decoration:none;
+  min-width:40px;height:40px;padding:0 12px;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  border:1px solid #ffffff75;border-radius:9px;
+  background:#ffffff0a;color:#fff;text-decoration:none;
   font-size:12px;font-weight:700;white-space:nowrap;
+  flex-direction:row;
 }
-.icon-back:hover{background:#ffffff12}
+.icon-back:hover{border-color:#ffffffb0;background:#ffffff18}
 .icon-back svg{width:21px;height:21px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .icon-back span{font-size:12px}
 
@@ -444,8 +446,7 @@ th{background:#e9eef5;color:#33445c}
 .filter-field .filter-suggestion{justify-content:flex-start;min-height:36px}
 
 /* Reverse icon and label order for header actions */
-.compact-topbar .logout-btn,
-.compact-topbar .icon-back{flex-direction:row-reverse}
+.compact-topbar .logout-btn{flex-direction:row-reverse}
 
 
 /* Filter fields: labels beside inputs and suggestion lists floating above other fields */
@@ -2258,17 +2259,4 @@ body[data-page="inventory-details"] .inventory-history-table tbody tr.is-long-pr
 .stock-message-dialog[data-type="danger"] .stock-message-primary{background:#bd3549;color:#fff}
 
 
-/* Inventory details back button: outlined frame and swapped icon/label order. */
-body[data-page="inventory-details"] .icon-back{
-  min-height:40px;
-  padding:0 12px;
-  border:1px solid #ffffff75;
-  border-radius:9px;
-  background:#ffffff0a;
-  flex-direction:row!important;
-  gap:8px;
-}
-body[data-page="inventory-details"] .icon-back:hover{
-  border-color:#ffffffb0;
-  background:#ffffff18;
-}
+/* Back-button frame and layout are shared across every page. */
