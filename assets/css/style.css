@@ -2304,3 +2304,25 @@ body[data-page="inventory-details"] .inventory-history-table tbody tr.is-long-pr
 /* Dashboard inventory variance colors */
 .stat-value-inventory-deficit{color:#9f1239!important}
 .stat-value-inventory-surplus{color:#16834a!important}
+
+
+/* يثبت إشعارات Toast أعلى الشاشة بهامش 6px مع شريط يعكس الوقت المتبقي. */
+.stock-toast {
+ position:fixed!important;z-index:2000!important;top:6px!important;right:6px!important;left:6px!important;bottom:auto!important;
+ box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:10px;
+ width:auto!important;max-width:none!important;min-height:48px;padding:10px 16px 14px;
+ border:1px solid #b9c7d8;border-right:5px solid #3568b8;border-radius:14px;
+ background:#f7faff;color:#24344e;box-shadow:0 10px 30px rgba(8,18,34,.2);
+ font-size:13px;font-weight:800;line-height:1.6;text-align:center;
+ opacity:0;visibility:hidden;pointer-events:none;transform:translateY(-10px);
+ transition:opacity .18s ease,transform .18s ease,visibility .18s;
+ touch-action:pan-y;
+}
+.stock-toast.visible{opacity:1;visibility:visible;pointer-events:auto;transform:translateY(0)}
+.stock-toast-icon{display:grid;place-items:center;flex:0 0 25px;width:25px;height:25px;border-radius:50%;background:#dceaff;color:#3568b8;font-size:16px;font-weight:900;line-height:1}
+.stock-toast-text{min-width:0;overflow-wrap:anywhere}
+.stock-toast-progress{position:absolute;right:0;bottom:0;left:0;height:3px;width:100%;background:#3568b8;transition:width 5s linear}
+.stock-toast[data-type="success"] .stock-toast-progress{background:#16834f}
+.stock-toast[data-type="warning"] .stock-toast-progress{background:#c18a18}
+.stock-toast[data-type="error"] .stock-toast-progress{background:#c2384d}
+.stock-toast[data-type="info"] .stock-toast-progress{background:#3568b8}

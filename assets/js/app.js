@@ -578,33 +578,80 @@ function showToast(message,type="success"){
     toast=document.createElement("div");toast.id="stock-toast";toast.className="stock-toast";
     toast.setAttribute("role","status");toast.setAttribute("aria-live","polite");
     const icon=document.createElement("span");icon.className="stock-toast-icon";icon.setAttribute("aria-hidden","true");
-    const text=document.createElement("span");text.className="stock-toast-text";toast.append(icon,text);document.body.appendChild(toast);
+    const text=document.createElement("span");text.className="stock-toast-text";
+    const progress=document.createElement("span");progress.className="stock-toast-progress";progress.setAttribute("aria-hidden","true");
+    toast.append(icon,text,progress);document.body.appendChild(toast);
     const pause=reason=>{
       const state=toast._toastState;if(!state||state.reasons.has(reason))return;
-      if(!state.reasons.size&&state.timer!==null){clearTimeout(state.timer);state.timer=null;state.remaining=Math.max(0,state.remaining-(Date.now()-state.startedAt));}
+      if(!state.reasons.size&&state.timer!==null){
+        clearTimeout(state.timer);state.timer=null;
+        state.remaining=Math.max(0,state.remaining-(Date.now()-state.startedAt));
+        const width=parseFloat(getComputedStyle(state.progress).width)||0;
+        const total=state.progress.parentElement.getBoundingClientRect().width||1;
+        state.progress.style.transition="none";
+        state.progress.style.width=Math.max(0,Math.min(100,width/total*100))+"%";
+      }
       state.reasons.add(reason);
     };
     const resume=reason=>{
       const state=toast._toastState;if(!state)return;state.reasons.delete(reason);
       if(!state.reasons.size&&state.timer===null&&toast.classList.contains("visible")){
         if(state.remaining<=0){toast.classList.remove("visible");return;}
-        state.startedAt=Date.now();state.timer=setTimeout(()=>{toast.classList.remove("visible");state.timer=null;},state.remaining);
+        state.startedAt=Date.now();
+        state.progress.style.transition="width "+state.remaining+"ms linear";
+        requestAnimationFrame(()=>{state.progress.style.width="0%";});
+        state.timer=setTimeout(()=>{toast.classList.remove("visible");state.timer=null;},state.remaining);
       }
     };
+    toast._toastPause=pause;toast._toastResume=resume;
     toast.addEventListener("pointerenter",event=>{if(event.pointerType!=="touch")pause("hover");});
     toast.addEventListener("pointerleave",event=>{if(event.pointerType!=="touch")resume("hover");});
-    toast.addEventListener("pointerdown",()=>pause("press"));
-    ["pointerup","pointercancel"].forEach(name=>toast.addEventListener(name,()=>resume("press")));
     toast.addEventListener("focusin",()=>pause("focus"));toast.addEventListener("focusout",()=>resume("focus"));
+    let startX=0,startY=0,activePointer=null,moved=false;
+    toast.addEventListener("pointerdown",event=>{
+      if(!event.isPrimary||(event.pointerType==="mouse"&&event.button!==0))return;
+      activePointer=event.pointerId;startX=event.clientX;startY=event.clientY;moved=false;
+      pause("press");
+      try{toast.setPointerCapture(event.pointerId);}catch(_){}
+    });
+    toast.addEventListener("pointermove",event=>{
+      if(event.pointerId!==activePointer)return;
+      const dx=event.clientX-startX,dy=event.clientY-startY;
+      if(Math.abs(dx)<=Math.abs(dy)||Math.abs(dx)<8)return;
+      moved=true;toast.style.transition="none";
+      toast.style.transform="translateX("+dx+"px)";
+      toast.style.opacity=String(Math.max(.35,1-Math.abs(dx)/(toast.offsetWidth||1)));
+    });
+    const finishSwipe=(event,cancelled=false)=>{
+      if(event.pointerId!==activePointer)return;
+      const dx=event.clientX-startX,threshold=Math.max(72,toast.offsetWidth*.22);
+      activePointer=null;
+      if(!cancelled&&moved&&Math.abs(dx)>=threshold){
+        const state=toast._toastState;if(state?.timer!==null){clearTimeout(state.timer);state.timer=null;}
+        toast.style.transition="transform 180ms ease,opacity 180ms ease";
+        toast.style.transform="translateX("+(dx>0?"110%":"-110%")+")";toast.style.opacity="0";
+        setTimeout(()=>toast.classList.remove("visible"),180);return;
+      }
+      if(moved){toast.style.transition="transform 180ms ease,opacity 180ms ease";toast.style.transform="";toast.style.opacity="";}
+      resume("press");
+    };
+    toast.addEventListener("pointerup",event=>finishSwipe(event));
+    toast.addEventListener("pointercancel",event=>finishSwipe(event,true));
   }
-  const state=toast._toastState||{timer:null,remaining:3000,startedAt:0,reasons:new Set()};
+  const state=toast._toastState||{timer:null,remaining:5000,startedAt:0,reasons:new Set(),progress:toast.querySelector(".stock-toast-progress")};
   if(state.timer!==null)clearTimeout(state.timer);
-  state.timer=null;state.remaining=3000;state.startedAt=0;toast._toastState=state;
+  state.timer=null;state.remaining=5000;state.startedAt=0;state.progress=toast.querySelector(".stock-toast-progress");toast._toastState=state;
+  state.progress.style.transition="none";state.progress.style.width="100%";
   const types={success:{icon:"✓"},warning:{icon:"!"},error:{icon:"×"},info:{icon:"i"}};
   const selected=types[type]?type:"success";
   toast.dataset.type=selected;toast.querySelector(".stock-toast-icon").textContent=types[selected].icon;
-  toast.querySelector(".stock-toast-text").textContent=String(message??"");toast.classList.add("visible");
-  if(!state.reasons.size){state.startedAt=Date.now();state.timer=setTimeout(()=>{toast.classList.remove("visible");state.timer=null;},state.remaining);}
+  toast.querySelector(".stock-toast-text").textContent=String(message??"");
+  toast.classList.add("visible");
+  if(!state.reasons.size){
+    state.startedAt=Date.now();state.progress.style.transition="width 5000ms linear";
+    requestAnimationFrame(()=>{state.progress.style.width="0%";});
+    state.timer=setTimeout(()=>{toast.classList.remove("visible");state.timer=null;},state.remaining);
+  }
 }
 function setupSharedSearchControls(input,numericButton,onSearch,delay=250){
   let timer=null;
