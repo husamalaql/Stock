@@ -1,5 +1,4 @@
-import seedData from "../../data/local-seed.json";
-const DB_NAME="stock_local",DB_VERSION=1;
+const DB_NAME="stock_local",DB_VERSION=1,LOCAL_SCHEMA_VERSION=2;
 const COLUMNS=["id","row_no","group_name","barcode","item_no","item_name","unit","quantity","cost","total_cost","sale_price","total_sale_price","brand","negative_qty","qty_in","qty_out","discount_price","total_discount_price","inventory_detail","inventory_count","item_category","item_status"];
 const NUMERIC=new Set(["id","row_no","quantity","cost","total_cost","sale_price","total_sale_price","negative_qty","qty_in","qty_out","discount_price","total_discount_price","inventory_count"]);
 const DIMENSIONS=["item_category","group_name","brand","item_status"];
@@ -26,9 +25,13 @@ export async function initLocalStock(){
    "CREATE INDEX IF NOT EXISTS idx_stock_item_name ON stock_items(item_name)"
   ];
   for(const statement of schemaStatements)await db.execute(statement);
-  await ensureInventoryColumns();
-  await ensurePriceHistory();
-  await migrateCompactSchema();
+  const savedSchemaVersion=Number((await rows("SELECT value FROM app_settings WHERE key='local_schema_version' LIMIT 1"))[0]?.value||0);
+  if(savedSchemaVersion<LOCAL_SCHEMA_VERSION){
+   await ensureInventoryColumns();
+   await ensurePriceHistory();
+   await migrateCompactSchema();
+   await run("INSERT INTO app_settings(key,value) VALUES('local_schema_version',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",[String(LOCAL_SCHEMA_VERSION)]);
+  }
   return true;
  })().catch(e=>{db=null;throw e;}).finally(()=>{initPromise=null;});
  return initPromise;
@@ -112,7 +115,10 @@ async function migrateCompactSchema(){
  const seedMarker=tables.has("app_meta")?(await rows("SELECT value FROM app_meta WHERE key='initial_seed_v1' LIMIT 1"))[0]:null;
  const applicationId=Number((await rows("PRAGMA application_id"))[0]?.application_id||0);
  const inventoryCount=Number((await rows("SELECT COUNT(*) AS count FROM stock_items"))[0]?.count||0);
- if(!inventoryCount&&applicationId!==1398035011&&!seedMarker&&seedData.inventory?.length)await writeInventory(seedData.inventory);
+ if(!inventoryCount&&applicationId!==1398035011&&!seedMarker){
+  const {default:seedData}=await import("../../data/local-seed.json");
+  if(seedData.inventory?.length)await writeInventory(seedData.inventory);
+ }
  await db.execute("PRAGMA application_id=1398035011");
  for(const table of ["pass_log","app_sessions","app_meta"])if(tables.has(table))await db.execute("DROP TABLE IF EXISTS "+table);
 }
