@@ -130,6 +130,9 @@ public class StockBarcodeScannerPlugin extends Plugin {
                 // تضع لوحة الكاميرا داخل طبقة تغطي الشاشة وتحجب اللمسات عن التطبيق الخلفي.
                 FrameLayout overlay = new FrameLayout(getContext());
                 overlay.setBackgroundColor(0x99081222);
+                overlay.setClickable(true);
+                overlay.setFocusable(true);
+                overlay.setOnTouchListener((view, event) -> true);
                 FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(
                     (int)(getContext().getResources().getDisplayMetrics().widthPixels * 0.94),
                     (int)(getContext().getResources().getDisplayMetrics().heightPixels * 0.66),
