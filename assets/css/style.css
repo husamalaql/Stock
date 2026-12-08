@@ -2332,3 +2332,10 @@ body[data-page="inventory-details"] .inventory-history-table tbody tr.is-long-pr
 .scanner-modal{position:fixed;z-index:2100;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(8,18,34,.62);touch-action:none}
 .scanner-modal.hidden{display:none}
 .scanner-card{position:relative;z-index:1;max-width:100%;max-height:100%;touch-action:auto}
+
+/* يزيل تموضع Toast القديم حتى يبقى داخل حاوية الإشعارات الجديدة. */
+.stock-toast{
+ position:relative!important;z-index:auto!important;top:auto!important;right:auto!important;
+ bottom:auto!important;left:auto!important;transform:none;width:100%!important;
+ max-width:none!important;min-height:0;border:0!important;border-radius:12px;
+}
