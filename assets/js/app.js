@@ -528,7 +528,7 @@ function setupAnalysisControls(){
   });
  });
  $("filter-done").addEventListener("click",()=>{persistAnalysisPreferences();closeModal("filter-modal");loadAnalysis();});
- ["sort-modal","filter-modal"].forEach(id=>$(id).addEventListener("click",e=>{if(e.target.id===id)closeModal(id);}));
+
  document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeModal("sort-modal");closeModal("filter-modal");}});
 }
 async function initDashboard(){
@@ -726,7 +726,7 @@ function initScanner(input,cameraButtonId="camera-btn"){
     }
   });
   $("close-scanner")?.addEventListener("click",stopWebScanner);
-  modal?.addEventListener("click",e=>{if(e.target===modal)stopWebScanner();});
+
   window.addEventListener("pagehide",()=>{
     stopWebScanner();
     nativeScanListener?.remove();
@@ -1230,7 +1230,7 @@ function showStockChoice(message,yesLabel,noLabel,type="warning"){
   const button=(label,primary,value)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.className=primary?"stock-message-primary":"stock-message-secondary";b.addEventListener("click",()=>finish(value));return b;};
   actions.append(button(yesLabel,true,true),button(noLabel,false,false));panel.append(contentFrame,actions);dialog.append(panel);document.body.append(dialog);
   dialog.addEventListener("cancel",event=>{event.preventDefault();finish(false);});
-  dialog.addEventListener("click",event=>{if(event.target===dialog)finish(false);});dialog.showModal();
+  dialog.showModal();
  });
 }
 async function exportInventoryBackup(){
@@ -1437,6 +1437,23 @@ const page=document.body.dataset.page;
 if(isNativeApp){
   import("@capacitor/app").then(({ App }) => {
     App.addListener("backButton", () => {
+      // يغلق النافذة المفتوحة أولاً، ثم ينفذ مسار الرجوع المعتاد للصفحة.
+      const activeDialog = document.querySelector("dialog[open]");
+      if (activeDialog) {
+        activeDialog.dispatchEvent(new Event("cancel", { cancelable: true }));
+        return;
+      }
+      const scannerModal = $("scanner-modal");
+      if (scannerModal && !scannerModal.classList.contains("hidden")) {
+        $("close-scanner")?.click();
+        return;
+      }
+      const activeModal = ["sort-modal", "filter-modal"]
+        .find(id => $(id) && !$(id).classList.contains("hidden"));
+      if (activeModal) {
+        $(activeModal).classList.add("hidden");
+        return;
+      }
       // Follow explicit app destinations; never traverse stale WebView history.
       if(page==="item"){
         const params=new URLSearchParams(location.search);

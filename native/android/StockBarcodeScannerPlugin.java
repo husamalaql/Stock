@@ -130,6 +130,7 @@ public class StockBarcodeScannerPlugin extends Plugin {
                 dialog = new Dialog(getActivity());
                 dialog.setContentView(root);
                 dialog.setCancelable(true);
+                dialog.setCanceledOnTouchOutside(false);
                 dialog.setOnDismissListener(d -> stopCamera());
                 android.view.Window window = dialog.getWindow();
                 if (window != null) {
