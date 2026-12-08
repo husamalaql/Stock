@@ -1619,32 +1619,7 @@ button:focus:not(:focus-visible),a:focus:not(:focus-visible),[role="button"]:foc
 .stock-message-dialog[data-type="info"] .stock-message-primary{background:#3568b8}
 @media(max-width:380px){.stock-message-panel{padding:22px 16px 0}.stock-message-content{padding:16px 13px 13px}.stock-message-text{font-size:13px}}
 
-/* Toast messages: semantic colors and a three-second pausable lifetime. */
-.stock-toast{
- position:fixed!important;z-index:2000!important;left:50%!important;bottom:calc(18px + env(safe-area-inset-bottom))!important;
- display:flex;align-items:center;justify-content:center;gap:10px;
- width:max-content;max-width:calc(100vw - 28px);min-height:48px;padding:10px 16px;
- border:1px solid #b9c7d8;border-right:5px solid #3568b8;border-radius:14px;
- background:#f7faff;color:#24344e;box-shadow:0 10px 30px rgba(8,18,34,.2);
- font-size:13px;font-weight:800;line-height:1.6;text-align:center;
- opacity:0;visibility:hidden;pointer-events:none;transform:translate(-50%,12px);
- transition:opacity .18s ease,transform .18s ease,visibility .18s;
-}
-.stock-toast.visible{opacity:1;visibility:visible;pointer-events:auto;transform:translate(-50%,0)}
-.stock-toast-icon{
- display:grid;place-items:center;flex:0 0 25px;width:25px;height:25px;border-radius:50%;
- background:#dceaff;color:#3568b8;font-size:16px;font-weight:900;line-height:1
-}
-.stock-toast-text{min-width:0;overflow-wrap:anywhere}
-.stock-toast[data-type="success"]{border-color:#b9e5cc;border-right-color:#16834f;background:#effbf4;color:#155d3b}
-.stock-toast[data-type="success"] .stock-toast-icon{background:#d7f3e2;color:#16834f}
-.stock-toast[data-type="warning"]{border-color:#f0d69c;border-right-color:#c18a18;background:#fff9e9;color:#78530d}
-.stock-toast[data-type="warning"] .stock-toast-icon{background:#ffedc2;color:#a46b05}
-.stock-toast[data-type="error"]{border-color:#f0bdc5;border-right-color:#c2384d;background:#fff1f3;color:#8f2638}
-.stock-toast[data-type="error"] .stock-toast-icon{background:#ffdde2;color:#c2384d}
-.stock-toast[data-type="info"]{border-color:#c4d6f4;border-right-color:#3568b8;background:#f2f7ff;color:#294e85}
-.stock-toast[data-type="info"] .stock-toast-icon{background:#dceaff;color:#3568b8}
-@media(prefers-reduced-motion:reduce){.stock-toast,.stock-message-actions button{transition:none}}
+
 
 
 /* Search result metrics: show enabled fields in one compact horizontal row. */

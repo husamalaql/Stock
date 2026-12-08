@@ -580,7 +580,7 @@ const TOAST_ICONS={
 };
 
 /* يعرض إشعاراً موحداً بلون يناسب نوع العملية ويزيله تلقائياً بعد خمس ثوانٍ. */
-function showToast(message,type="success"){
+function showToast(message,type="info"){
   let root=$("stock-toast-root");
   if(!root){
     root=document.createElement("div");
