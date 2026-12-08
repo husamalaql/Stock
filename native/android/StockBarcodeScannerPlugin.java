@@ -127,16 +127,30 @@ public class StockBarcodeScannerPlugin extends Plugin {
                 cameraParams.topMargin = dp(2);
                 root.addView(cameraFrame, cameraParams);
 
+                // تضع لوحة الكاميرا داخل طبقة تغطي الشاشة وتحجب اللمسات عن التطبيق الخلفي.
+                FrameLayout overlay = new FrameLayout(getContext());
+                overlay.setBackgroundColor(0x99081222);
+                FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(
+                    (int)(getContext().getResources().getDisplayMetrics().widthPixels * 0.94),
+                    (int)(getContext().getResources().getDisplayMetrics().heightPixels * 0.66),
+                    Gravity.CENTER
+                );
+                overlay.addView(root, panelParams);
+
                 dialog = new Dialog(getActivity());
-                dialog.setContentView(root);
+                dialog.setContentView(overlay);
                 dialog.setCancelable(true);
                 dialog.setCanceledOnTouchOutside(false);
                 dialog.setOnDismissListener(d -> stopCamera());
                 android.view.Window window = dialog.getWindow();
                 if (window != null) {
                     window.setBackgroundDrawableResource(android.R.color.transparent);
-                    window.setLayout((int)(getContext().getResources().getDisplayMetrics().widthPixels * 0.94), (int)(getContext().getResources().getDisplayMetrics().heightPixels * 0.56));
-                    window.setGravity(Gravity.CENTER);
+                    android.view.WindowManager.LayoutParams windowParams = window.getAttributes();
+                    windowParams.width = android.view.WindowManager.LayoutParams.MATCH_PARENT;
+                    windowParams.height = android.view.WindowManager.LayoutParams.MATCH_PARENT;
+                    windowParams.gravity = Gravity.CENTER;
+                    windowParams.dimAmount = 0f;
+                    window.setAttributes(windowParams);
                 }
                 close.setOnClickListener(v -> dialog.dismiss());
                 flash.setOnClickListener(v -> {
@@ -147,7 +161,7 @@ public class StockBarcodeScannerPlugin extends Plugin {
                     }
                 });
                 dialog.show();
-                if (window != null) window.setLayout((int)(getContext().getResources().getDisplayMetrics().widthPixels * 0.94), (int)(getContext().getResources().getDisplayMetrics().heightPixels * 0.66));
+
                 startCamera(previewView);
                 JSObject result = new JSObject();
                 result.put("opened", true);
